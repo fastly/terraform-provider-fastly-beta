@@ -174,3 +174,18 @@ resource "fastly_service_vcl" "demo" {
 		t.Fatal("provider credential expression not preserved")
 	}
 }
+
+func TestSensitiveFieldNameTreatsBackendClientCertAsPublic(t *testing.T) {
+	t.Parallel()
+	for name, want := range map[string]bool{
+		"ssl_client_cert":    false,
+		"ssl_client_key":     true,
+		"ssl_client_secrets": true,
+		"ssl_ca_cert":        true,
+		"tls_client_cert":    true,
+	} {
+		if got := sensitiveFieldName(name); got != want {
+			t.Errorf("sensitiveFieldName(%q) = %t, want %t", name, got, want)
+		}
+	}
+}
