@@ -42,7 +42,7 @@ The 28 target-supported types are divided among VCL-05, VCL-06 and VCL-07; Logen
 - Papertrail and Sumo Logic retain their compatible flat endpoint fields. Sumo Logic pins the SDKv2 `message_type = "classic"` default (Framework defaults to `"blank"`).
 - FOS exists in the published **SDKv2 10.3.0** schema and already has a Framework target block and legacy state decoder. Only **CDN FOS** is enabled here. The Compute FOS rule remains blocked pending CDTOOL-1867.
 - The migrator preserves configured `format` expressions. For omitted or explicit-null VCL log formats, it pins byte-exact SDKv2 defaults. FTP, Datadog, New Relic, New Relic OTLP and Honeycomb have distinct historical formats; the other VCL-07 endpoints reuse the SDKv2 shared JSON format.
-- Invalid/ambiguous SFTP credentials, unknown flat attributes, invalid static compression, missing required fields, blank formats and unsupported placement are rejected **before writing**. Nonliteral expressions are kept for target validation.
+- Missing SFTP credentials, unknown flat attributes, invalid static compression, missing required fields, blank formats and unsupported placement are rejected **before writing**. Nonliteral expressions are kept for target validation.
 - Migrator previews suppress all raw HCL diffs containing these endpoint types. Do not copy Terraform state, trace logs, or secrets into PR comments.
 
 ## Verification and remaining gaps

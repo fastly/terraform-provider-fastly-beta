@@ -72,11 +72,15 @@ func analyzeRemainingCDNLoggingBlock(state *analysisState, block *hclsyntax.Bloc
 		}
 	}
 	if block.Type == "logging_sftp" {
-		// Exactly one credential mechanism must be specified. An expression
-		// is treated as configured unless it is statically known to be null.
-		p, k := present("password"), present("secret_key")
-		if p == k {
-			reject(block.TypeRange, "password/secret_key", "Configure exactly one SFTP password or SSH private key; ambiguous configurations are blocked.")
+		hasCredential := func(name string) bool {
+			value, ok := known(name)
+			if !ok {
+				return attrs[name] != nil
+			}
+			return !value.IsNull() && value.Type() == cty.String && value.AsString() != ""
+		}
+		if !hasCredential("password") && !hasCredential("secret_key") {
+			reject(block.TypeRange, "password/secret_key", "Supply an SFTP password or SSH private key.")
 		}
 	}
 	for _, name := range []string{"format", "format_version", "placement", "processing_region", "region", "message_type", "compression_codec", "gzip_level", "project_id", "timestamp_format", "port"} {

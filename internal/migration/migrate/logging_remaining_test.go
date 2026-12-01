@@ -188,7 +188,7 @@ func TestPlanRemainingCDNLoggingRejectsUnsafeConfiguration(t *testing.T) {
 		{"logging_datadog", "    token = var.credential", "    token = null", "token"},
 		{"logging_ftp", "    password = var.credential\n", "", "password"},
 		{"logging_sftp", "    secret_key = var.credential\n", "", "password/secret_key"},
-		{"logging_sftp", "    secret_key = var.credential", "    secret_key = var.credential\n    password = var.credential", "password/secret_key"},
+		{"logging_sftp", "    secret_key = var.credential", `    secret_key = ""`, "password/secret_key"},
 		{"logging_fos", "    region = \"us-east\"\n", "", "region"},
 		{"logging_heroku", "    url = \"https://heroku.example.invalid\"\n", "", "url"},
 		{"logging_heroku", "    url = \"https://heroku.example.invalid\"", "    url = null", "url"},
@@ -432,6 +432,28 @@ func TestPlanRemainingCDNLoggingSFTPPasswordAlternative(t *testing.T) {
 		t.Fatal("SFTP password was not moved to the authentication object")
 	}
 	requireStableAfterApply(t, dir, plan)
+}
+
+func TestPlanRemainingCDNLoggingSFTPPreservesBothFields(t *testing.T) {
+	t.Parallel()
+	for _, password := range []string{`""`, "var.credential"} {
+		t.Run(password, func(t *testing.T) {
+			source := oneRemainingCDNFixture(t, remainingCDNFixture(t, "legacy.tf"), "logging_sftp")
+			field := "password = " + password
+			source = strings.Replace(source, "secret_key = var.credential", "secret_key = var.credential\n    "+field, 1)
+			dir := t.TempDir()
+			writeConfig(t, dir, "main.tf", source)
+			plan := newPlan(t, dir)
+			if plan.Blocked() {
+				t.Fatal("valid SFTP credential combination blocked")
+			}
+			got := changedFile(t, plan, "main.tf")
+			if !strings.Contains(got, field) || !strings.Contains(got, "secret_key = var.credential") {
+				t.Fatal("SFTP credential fields were lost")
+			}
+			requireStableAfterApply(t, dir, plan)
+		})
+	}
 }
 
 // TestRemainingVCLLoggingInventoryHasExact29PublishedTypes keeps the ticket
