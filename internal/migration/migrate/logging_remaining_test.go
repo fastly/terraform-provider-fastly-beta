@@ -194,6 +194,10 @@ func TestPlanRemainingCDNLoggingRejectsUnsafeConfiguration(t *testing.T) {
 		{"logging_heroku", "    url = \"https://heroku.example.invalid\"", "    url = null", "url"},
 		{"logging_heroku", "    url = \"https://heroku.example.invalid\"", `    url = ""`, "url"},
 		{"logging_datadog", "    format = var.format", `    format = ""`, "format"},
+		{"logging_fos", "    format = var.format", "    gzip_level = -1", "gzip_level"},
+		{"logging_scalyr", "    format = var.format", `    project_id = ""`, "project_id"},
+		{"logging_sftp", "    format = var.format", `    timestamp_format = ""`, "timestamp_format"},
+		{"logging_papertrail", "    port = 514", "    port = 0", "port"},
 		{"logging_datadog", "    format = var.format", `    format = var.format
     placement = "invalid"`, "placement"},
 		{"logging_ftp", "    format = var.format", `    format = var.format

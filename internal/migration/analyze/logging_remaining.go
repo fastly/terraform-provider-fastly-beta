@@ -79,7 +79,7 @@ func analyzeRemainingCDNLoggingBlock(state *analysisState, block *hclsyntax.Bloc
 			reject(block.TypeRange, "password/secret_key", "Configure exactly one SFTP password or SSH private key; ambiguous configurations are blocked.")
 		}
 	}
-	for _, name := range []string{"format", "format_version", "placement", "processing_region", "region", "message_type", "compression_codec", "gzip_level"} {
+	for _, name := range []string{"format", "format_version", "placement", "processing_region", "region", "message_type", "compression_codec", "gzip_level", "project_id", "timestamp_format", "port"} {
 		value, ok := known(name)
 		if !ok || value.IsNull() {
 			continue
@@ -121,23 +121,24 @@ func analyzeRemainingCDNLoggingBlock(state *analysisState, block *hclsyntax.Bloc
 			if value.Type() != cty.String || !slices.Contains([]string{"gzip", "snappy", "zstd"}, value.AsString()) {
 				reject(attrs[name].NameRange, name, "Use a compression codec supported by the Framework logging endpoint.")
 			}
+		case "project_id", "timestamp_format":
+			if value.Type() != cty.String || value.AsString() == "" {
+				reject(attrs[name].NameRange, name, "Supply a nonempty string or omit the attribute.")
+			}
+		case "port":
+			if block.Type == "logging_papertrail" && (value.Type() != cty.Number || !value.AsBigFloat().IsInt() ||
+				value.LessThan(cty.NumberIntVal(1)).True()) {
+				reject(attrs[name].NameRange, name, "Use a positive integer for the Papertrail port.")
+			}
 		case "gzip_level":
 			if value.Type() != cty.Number || !value.AsBigFloat().IsInt() ||
-				value.LessThan(cty.NumberIntVal(-1)).True() || value.GreaterThan(cty.NumberIntVal(9)).True() {
-				reject(attrs[name].NameRange, name, "Use the legacy unset sentinel -1 or a gzip level between 0 and 9.")
+				value.LessThan(cty.NumberIntVal(0)).True() || value.GreaterThan(cty.NumberIntVal(9)).True() {
+				reject(attrs[name].NameRange, name, "Omit gzip_level to use the default, or set a level between 0 and 9.")
 			}
 		}
 	}
-	if attrs["compression_codec"] != nil && attrs["gzip_level"] != nil &&
-		present("compression_codec") && present("gzip_level") {
-		gzip, gzipOK := known("gzip_level")
-		// Explicit -1 represents the unset SDKv2 default, not a competing
-		// configured compression choice.
-		isUnset := gzipOK && !gzip.IsNull() && gzip.Type() == cty.Number &&
-			gzip.RawEquals(cty.NumberIntVal(-1))
-		if !isUnset {
-			reject(attrs["gzip_level"].NameRange, "gzip_level",
-				"Choose either a configured gzip_level or compression_codec, not both.")
-		}
+	if present("compression_codec") && present("gzip_level") {
+		reject(attrs["gzip_level"].NameRange, "gzip_level",
+			"Choose either a configured gzip_level or compression_codec, not both.")
 	}
 }
