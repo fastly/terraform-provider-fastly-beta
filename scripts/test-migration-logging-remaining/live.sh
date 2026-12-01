@@ -184,7 +184,7 @@ jq -e --arg address "$LEGACY_ADDRESS" --arg id "$SERVICE_ID" \
     --arg endpoint "$LOGGING_BLOCK" --arg endpoint_name "$ENDPOINT_NAME" '
     [.values.root_module.resources[]?
        | select(.address==$address and .values.id==$id)
-       | .[$endpoint][]? | select(.name==$endpoint_name)] | length==1
+       | .values[$endpoint][]? | select(.name==$endpoint_name)] | length==1
 ' "$WORK_DIR/legacy-state.json" >/dev/null ||
     fail "Legacy logging endpoint not found in state"
 
@@ -293,7 +293,7 @@ jq -e --arg address "$TARGET_ADDRESS" --arg id "$SERVICE_ID" \
     --arg endpoint "$LOGGING_BLOCK" --arg endpoint_name "$ENDPOINT_NAME" '
     [.values.root_module.resources[]?
        | select(.address==$address and .values.id==$id)
-       | .[$endpoint][]? | select(.name==$endpoint_name)] | length==1
+       | .values[$endpoint][]? | select(.name==$endpoint_name)] | length==1
 ' "$WORK_DIR/target-state.json" >/dev/null ||
     fail "Logging endpoint missing after state move"
 
