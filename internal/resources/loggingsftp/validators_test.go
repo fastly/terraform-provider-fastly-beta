@@ -144,6 +144,12 @@ func TestRequireOneCredential(t *testing.T) {
 			secretKey: types.StringNull(),
 		},
 		{
+			name:      "unknown password and empty secret_key",
+			user:      types.StringValue("username"),
+			password:  types.StringUnknown(),
+			secretKey: types.StringValue(""),
+		},
+		{
 			name:      "unknown secret_key",
 			user:      types.StringValue("username"),
 			password:  types.StringNull(),
