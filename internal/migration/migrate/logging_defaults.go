@@ -30,11 +30,9 @@ func legacyVCLLoggingFormat(block string) string {
 	return legacyJSONLoggingFormat
 }
 
-// These SDKv2 block defaults are "classic" in both the VCL and Compute
-// schemas (fastly/block_fastly_service_logging_{s3,cloudfiles}.go).
-// The target provider defaults both to "blank". An omitted or literal-null
-// message_type must therefore be pinned when migrating either service family.
-// Other storage endpoints already have matching defaults or no message_type.
+// For these endpoints, SDKv2 defaults message_type to "classic" on both VCL
+// and Compute. Pin that value when the source omits it or specifies null,
+// because the Framework defaults to "blank".
 var legacyLoggingMessageTypeDefaults = map[string]string{
 	"logging_s3":         "classic",
 	"logging_cloudfiles": "classic",
