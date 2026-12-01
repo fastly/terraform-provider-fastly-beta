@@ -43,6 +43,7 @@ func defaultNestedModel() NestedModel {
 		SSLCertHostname:     types.StringValue(""),
 		SSLCheckCert:        types.BoolValue(true),
 		SSLCiphers:          types.StringValue(""),
+		SSLClientCert:       types.StringValue(""),
 		SSLClientSecrets:    defaultSSLClientSecretsObject(),
 		SSLSNIHostname:      types.StringValue(""),
 		UseSSL:              types.BoolValue(false),
@@ -77,13 +78,11 @@ func fullNestedModel() NestedModel {
 		SSLCertHostname:     types.StringValue("cert.example.com"),
 		SSLCheckCert:        types.BoolValue(false),
 		SSLCiphers:          types.StringValue("ECDHE-RSA-AES128-GCM-SHA256"),
-		SSLClientSecrets: NewSSLClientSecretsObject(
-			types.StringValue("client-cert-content"),
-			types.StringValue("client-key-content"),
-		),
-		SSLSNIHostname: types.StringValue("sni.example.com"),
-		UseSSL:         types.BoolValue(true),
-		Weight:         types.Int64Value(75),
+		SSLClientCert:       types.StringValue("client-cert-content"),
+		SSLClientSecrets:    NewSSLClientKeyObject(types.StringValue("client-key-content")),
+		SSLSNIHostname:      types.StringValue("sni.example.com"),
+		UseSSL:              types.BoolValue(true),
+		Weight:              types.Int64Value(75),
 	}
 }
 
@@ -198,8 +197,9 @@ func TestFlattenToNestedModel(t *testing.T) {
 }
 
 // Unconfigured backend mTLS must match an omitted optional object in HCL.
-// Preserve a partially returned credential instead of silently dropping it.
-func TestFlattenSSLClientSecretsNullOnlyWhenBothEmpty(t *testing.T) {
+// Preserve a returned key instead of silently dropping it; the certificate is
+// a top-level attribute and is always kept.
+func TestFlattenSSLClientSecretsNullOnlyWhenKeyEmpty(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name     string
@@ -209,7 +209,7 @@ func TestFlattenSSLClientSecretsNullOnlyWhenBothEmpty(t *testing.T) {
 	}{
 		{name: "both omitted", wantNull: true},
 		{name: "both API empty strings", cert: new(""), key: new(""), wantNull: true},
-		{name: "only certificate returned", cert: new("cert-content")},
+		{name: "only certificate returned", cert: new("cert-content"), wantNull: true},
 		{name: "only key returned", key: new("key-content")},
 		{name: "both returned", cert: new("cert-content"), key: new("key-content")},
 	} {
@@ -219,11 +219,11 @@ func TestFlattenSSLClientSecretsNullOnlyWhenBothEmpty(t *testing.T) {
 			if m.SSLClientSecrets.IsNull() != tc.wantNull {
 				t.Fatal("unexpected backend TLS object nullability")
 			}
-			if !tc.wantNull {
-				if m.SSLClientCert().ValueString() != derefOrEmpty(tc.cert) ||
-					m.SSLClientKey().ValueString() != derefOrEmpty(tc.key) {
-					t.Fatal("API-returned client certificate or key was discarded")
-				}
+			if m.SSLClientCert.ValueString() != derefOrEmpty(tc.cert) {
+				t.Fatal("API-returned client certificate was discarded")
+			}
+			if !tc.wantNull && m.SSLClientKey().ValueString() != derefOrEmpty(tc.key) {
+				t.Fatal("API-returned client key was discarded")
 			}
 		})
 	}
@@ -233,8 +233,8 @@ func TestFlattenSSLClientSecretsNullOnlyWhenBothEmpty(t *testing.T) {
 // configuration must remain an object after Create, Read, and Update.
 func TestPreserveExplicitEmptySSLClientSecrets(t *testing.T) {
 	t.Parallel()
-	empty := NewSSLClientSecretsObject(types.StringValue(""), types.StringValue(""))
-	populated := NewSSLClientSecretsObject(types.StringValue("sensitive-cert"), types.StringValue("sensitive-key"))
+	empty := NewSSLClientKeyObject(types.StringValue(""))
+	populated := NewSSLClientKeyObject(types.StringValue("sensitive-key"))
 	remote := FlattenToNestedModel(&fastly.Backend{
 		Name: new("origin"), SSLClientCert: new(""), SSLClientKey: new(""),
 	})
@@ -605,18 +605,16 @@ func TestSetCreateOnlyNonEmptyStrings(t *testing.T) {
 		{
 			name: "all SSL fields populated",
 			model: NestedModel{
-				MinTLSVersion:   types.StringValue("1.2"),
-				MaxTLSVersion:   types.StringValue("1.3"),
-				OverrideHost:    types.StringValue("override.example.com"),
-				ShareKey:        types.StringValue("share-key-1"),
-				SSLCACert:       types.StringValue("ca-cert-content"),
-				SSLCertHostname: types.StringValue("cert.example.com"),
-				SSLCiphers:      types.StringValue("ECDHE-RSA-AES128-GCM-SHA256"),
-				SSLClientSecrets: NewSSLClientSecretsObject(
-					types.StringValue("client-cert-content"),
-					types.StringValue("client-key-content"),
-				),
-				SSLSNIHostname: types.StringValue("sni.example.com"),
+				MinTLSVersion:    types.StringValue("1.2"),
+				MaxTLSVersion:    types.StringValue("1.3"),
+				OverrideHost:     types.StringValue("override.example.com"),
+				ShareKey:         types.StringValue("share-key-1"),
+				SSLCACert:        types.StringValue("ca-cert-content"),
+				SSLCertHostname:  types.StringValue("cert.example.com"),
+				SSLCiphers:       types.StringValue("ECDHE-RSA-AES128-GCM-SHA256"),
+				SSLClientCert:    types.StringValue("client-cert-content"),
+				SSLClientSecrets: NewSSLClientKeyObject(types.StringValue("client-key-content")),
+				SSLSNIHostname:   types.StringValue("sni.example.com"),
 			},
 			validate: func(t *testing.T, input *fastly.CreateBackendInput) {
 				assert.NotNil(t, input.MinTLSVersion)
@@ -660,18 +658,16 @@ func TestSetCreateOnlyNonEmptyStrings(t *testing.T) {
 		{
 			name: "mixed empty and populated fields",
 			model: NestedModel{
-				MinTLSVersion:   types.StringValue("1.2"),
-				MaxTLSVersion:   types.StringValue(""),
-				OverrideHost:    types.StringValue("override.example.com"),
-				ShareKey:        types.StringValue(""),
-				SSLCACert:       types.StringValue("ca-cert-content"),
-				SSLCertHostname: types.StringValue(""),
-				SSLCiphers:      types.StringValue(""),
-				SSLClientSecrets: NewSSLClientSecretsObject(
-					types.StringValue("client-cert-content"),
-					types.StringValue("client-key-content"),
-				),
-				SSLSNIHostname: types.StringValue(""),
+				MinTLSVersion:    types.StringValue("1.2"),
+				MaxTLSVersion:    types.StringValue(""),
+				OverrideHost:     types.StringValue("override.example.com"),
+				ShareKey:         types.StringValue(""),
+				SSLCACert:        types.StringValue("ca-cert-content"),
+				SSLCertHostname:  types.StringValue(""),
+				SSLCiphers:       types.StringValue(""),
+				SSLClientCert:    types.StringValue("client-cert-content"),
+				SSLClientSecrets: NewSSLClientKeyObject(types.StringValue("client-key-content")),
+				SSLSNIHostname:   types.StringValue(""),
 			},
 			validate: func(t *testing.T, input *fastly.CreateBackendInput) {
 				assert.NotNil(t, input.MinTLSVersion)
@@ -764,6 +760,7 @@ func TestModelToNested(t *testing.T) {
 					SSLCertHostname:     types.StringValue(""),
 					SSLCheckCert:        types.BoolValue(true),
 					SSLCiphers:          types.StringValue(""),
+					SSLClientCert:       types.StringValue(""),
 					SSLClientSecrets:    defaultSSLClientSecretsObject(),
 					SSLSNIHostname:      types.StringValue(""),
 					UseSSL:              types.BoolValue(false),
@@ -798,6 +795,7 @@ func TestModelToNested(t *testing.T) {
 				SSLCertHostname:     types.StringValue(""),
 				SSLCheckCert:        types.BoolValue(true),
 				SSLCiphers:          types.StringValue(""),
+				SSLClientCert:       types.StringValue(""),
 				SSLClientSecrets:    defaultSSLClientSecretsObject(),
 				SSLSNIHostname:      types.StringValue(""),
 				UseSSL:              types.BoolValue(false),
@@ -1112,14 +1110,19 @@ func TestBackendTLSMigrationSchemaContract(t *testing.T) {
 			if !ok || !object.Optional || !object.Computed {
 				t.Fatal("backend TLS target must be an optional computed object attribute")
 			}
-			for _, name := range []string{"ssl_client_cert", "ssl_client_key"} {
-				if _, exists := attributes[name]; exists {
-					t.Fatal("legacy flat TLS field remains in target schema")
-				}
-				field, ok := object.Attributes[name].(schema.StringAttribute)
-				if !ok || !field.Sensitive || !field.Optional || !field.Computed {
-					t.Fatal("TLS object field must be an optional computed sensitive string")
-				}
+			if _, exists := attributes["ssl_client_key"]; exists {
+				t.Fatal("legacy flat TLS key remains in target schema")
+			}
+			cert, ok := attributes["ssl_client_cert"].(schema.StringAttribute)
+			if !ok || cert.Sensitive || !cert.Optional || !cert.Computed {
+				t.Fatal("client certificate must be an optional computed non-sensitive top-level string")
+			}
+			if _, exists := object.Attributes["ssl_client_cert"]; exists {
+				t.Fatal("client certificate must not be nested in the TLS object")
+			}
+			field, ok := object.Attributes["ssl_client_key"].(schema.StringAttribute)
+			if !ok || !field.Sensitive || !field.Optional || !field.Computed {
+				t.Fatal("TLS object key must be an optional computed sensitive string")
 			}
 		})
 	}

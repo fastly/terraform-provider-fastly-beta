@@ -157,7 +157,7 @@ resource "fastly_service_compute_auto" "example" {
 
 Optional:
 
-- `access_key` (String, Sensitive) The AWS access key to be used to write to the stream. Not required if `iam_role` is provided.
+- `access_key` (String) The AWS access key to be used to write to the stream. Not required if `iam_role` is provided.
 - `iam_role` (String) The Amazon Resource Name (ARN) for the IAM role granting Fastly access to Kinesis. Not required if `access_key` and `secret_key` are provided.
 - `secret_key` (String, Sensitive) The secret key associated with the target Amazon Kinesis stream. Not required if `iam_role` is provided.
 

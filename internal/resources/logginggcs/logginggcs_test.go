@@ -878,7 +878,7 @@ func TestAuthenticationAttribute(t *testing.T) {
 
 	email, ok := auth.Attributes["email"].(schema.StringAttribute)
 	require.True(t, ok, "authentication.email must be a StringAttribute")
-	assert.True(t, email.Sensitive, "the GCS service account email must never be rendered in plan output")
+	assert.False(t, email.Sensitive, "the GCS service account email is an identifier, not a secret")
 
 	secretKey, ok := auth.Attributes["secret_key"].(schema.StringAttribute)
 	require.True(t, ok, "authentication.secret_key must be a StringAttribute")

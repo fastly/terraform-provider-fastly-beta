@@ -169,7 +169,6 @@ func sharedAttributes() map[string]schema.Attribute {
 				"access_key": schema.StringAttribute{
 					Optional:    true,
 					Computed:    true,
-					Sensitive:   true,
 					Default:     stringdefault.StaticString(DefaultAccessKey),
 					Description: "The AWS access key to be used to write to the stream. Not required if `iam_role` is provided.",
 				},
