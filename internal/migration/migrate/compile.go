@@ -98,7 +98,7 @@ func compileResource(
 				if edit != nil {
 					edits = append(edits, edit)
 				}
-				// The SDKv2 S3 and Cloud Files message type defaults differ
+				// The SDKv2 S3, Cloud Files and Sumo Logic message type defaults differ
 				// from their Framework defaults for both CDN and Compute.
 				// Pin the old default only for an authorized block move.
 				block := strings.TrimPrefix(rule.Legacy, key.typ+".")

@@ -32,7 +32,7 @@ The 28 target-supported types are divided among VCL-05, VCL-06 and VCL-07; Logen
 | VCL-07 | `logging_honeycomb` | Automatic (VCL-07) | Blocked for nested authentication; CDTOOL-1867 |
 | VCL-07 | `logging_logshuttle` | Automatic (VCL-07) | Blocked for nested authentication; CDTOOL-1867 |
 | VCL-07 | `logging_papertrail` | Automatic (VCL-07) | Existing rules; verify separately |
-| VCL-07 | `logging_sumologic` | Automatic (VCL-07) | Existing rules; verify separately |
+| VCL-07 | `logging_sumologic` | Automatic (VCL-07) | Pins `message_type = "classic"` when omitted or null |
 | VCL-07 | `logging_fos` | Automatic (VCL-07) | Blocked; CDTOOL-1867 |
 | Unsupported | `logging_logentries` | **Rejected; no target block** | **Rejected; no target block** |
 
