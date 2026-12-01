@@ -59,7 +59,8 @@ output "id" {
 			after := changedFile(t, result, "main.tf")
 			for _, want := range []string{
 				`resource "` + family.target + `" "demo"`,
-				"ssl_client_secrets = {\n      ssl_client_cert = file(var.cert)\n      ssl_client_key = local.secret\n    }",
+				"ssl_client_cert = file(var.cert)",
+				"ssl_client_secrets = {\n      ssl_client_key = local.secret\n    }",
 				"ssl_client_secrets = {\n      ssl_client_key = \"SYNTHETIC_LITERAL_KEY\"\n    }",
 				"    name = \"third\"\n    address = \"example.org\"\n  }",
 			} {
@@ -171,5 +172,20 @@ resource "fastly_service_vcl" "demo" {
 	}
 	if !strings.Contains(changedFile(t, result, "main.tf"), `api_token = "SYNTHETIC_PROVIDER_CREDENTIAL"`) {
 		t.Fatal("provider credential expression not preserved")
+	}
+}
+
+func TestSensitiveFieldNameTreatsBackendClientCertAsPublic(t *testing.T) {
+	t.Parallel()
+	for name, want := range map[string]bool{
+		"ssl_client_cert":    false,
+		"ssl_client_key":     true,
+		"ssl_client_secrets": true,
+		"ssl_ca_cert":        true,
+		"tls_client_cert":    true,
+	} {
+		if got := sensitiveFieldName(name); got != want {
+			t.Errorf("sensitiveFieldName(%q) = %t, want %t", name, got, want)
+		}
 	}
 }

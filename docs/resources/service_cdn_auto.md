@@ -124,7 +124,8 @@ Optional:
 - `ssl_cert_hostname` (String) Hostname used for certificate validation. Does not affect SNI.
 - `ssl_check_cert` (Boolean) Whether to strictly check SSL certificates. Default `true`.
 - `ssl_ciphers` (String) Cipher list for TLS connections to this backend.
-- `ssl_client_secrets` (Attributes) Sensitive client certificate and key values used when connecting to the backend. (see [below for nested schema](#nestedatt--backend--ssl_client_secrets))
+- `ssl_client_cert` (String) Client certificate used when connecting to the backend. This is a public certificate and is not marked sensitive; the matching private key belongs in `ssl_client_secrets`.
+- `ssl_client_secrets` (Attributes) Sensitive client key value used when connecting to the backend. (see [below for nested schema](#nestedatt--backend--ssl_client_secrets))
 - `ssl_sni_hostname` (String) Hostname used for SNI in the TLS handshake.
 - `use_ssl` (Boolean) Whether to use SSL to reach the backend. Default `false`.
 - `weight` (Number) Portion of traffic to send to this backend. Default `100`.
@@ -134,7 +135,6 @@ Optional:
 
 Optional:
 
-- `ssl_client_cert` (String, Sensitive) Client certificate used when connecting to the backend.
 - `ssl_client_key` (String, Sensitive) Client key used when connecting to the backend.
 
 
@@ -294,7 +294,7 @@ Optional:
 
 - `check_interval` (Number) How often to run the health check in milliseconds. Must be between `1000` and `3600000`. Default `5000`.
 - `expected_response` (Number) The status code expected from the host. Default `200`.
-- `headers` (Set of String) Custom health check HTTP headers, each in `Name: value` form. This attribute is not marked sensitive, so values are shown in plan output and stored in state; avoid placing secrets such as API keys or bearer tokens here.
+- `headers` (Set of String, Sensitive) Custom health check HTTP headers, each in `Name: value` form. The whole set is marked sensitive because header values may contain secrets such as API keys or bearer tokens.
 - `http_version` (String) Whether to use version `1.0` or `1.1` HTTP. Default `1.1`.
 - `initial` (Number) When loading a config, the initial number of probes to be seen as OK. Default `3`.
 - `method` (String) Which HTTP method to use. Default `HEAD`.
@@ -343,7 +343,7 @@ Optional:
 Optional:
 
 - `account_name` (String) The name of the Google Cloud Platform service account associated with the target log collection service. Not required if `email` and `secret_key` are provided. Can be set via the `FASTLY_GOOGLE_SERVICE_ACCOUNT_NAME` environment variable, shared with Fastly's GCS and Pub/Sub logging endpoints.
-- `email` (String, Sensitive) The `client_email` field in your service account authentication JSON. Not required if `account_name` is provided. Can be set via the `FASTLY_BQ_EMAIL` environment variable.
+- `email` (String) The `client_email` field in your service account authentication JSON. Not required if `account_name` is provided. Can be set via the `FASTLY_BQ_EMAIL` environment variable.
 - `secret_key` (String, Sensitive) The `private_key` field in your service account authentication JSON. Not required if `account_name` is provided. Can be set via the `FASTLY_BQ_SECRET_KEY` environment variable.
 
 
@@ -474,7 +474,7 @@ Optional:
 
 Required:
 
-- `access_key` (String, Sensitive) Your DigitalOcean Spaces account access key.
+- `access_key` (String) Your DigitalOcean Spaces account access key.
 - `secret_key` (String, Sensitive) Your DigitalOcean Spaces account secret key.
 
 
@@ -613,7 +613,7 @@ Optional:
 Optional:
 
 - `account_name` (String) The name of the Google Cloud Platform service account associated with the target log collection service. Not required if `email` and `secret_key` are provided. Can be set via the `FASTLY_GOOGLE_SERVICE_ACCOUNT_NAME` environment variable (shared with Fastly's BigQuery and Pub/Sub logging endpoints), falling back to `FASTLY_GCS_ACCOUNT_NAME`.
-- `email` (String, Sensitive) The `client_email` field in your service account authentication JSON. Not required if `account_name` is provided. Can be set via the `FASTLY_GCS_EMAIL` environment variable.
+- `email` (String) The `client_email` field in your service account authentication JSON. Not required if `account_name` is provided. Can be set via the `FASTLY_GCS_EMAIL` environment variable.
 - `secret_key` (String, Sensitive) The `private_key` field in your service account authentication JSON. Not required if `account_name` is provided. Can be set via the `FASTLY_GCS_SECRET_KEY` environment variable.
 
 
@@ -642,7 +642,7 @@ Optional:
 Optional:
 
 - `account_name` (String) The name of the Google Cloud Platform service account associated with the target log collection service. Not required if `email` and `secret_key` are provided. Can be set via the `FASTLY_GOOGLE_SERVICE_ACCOUNT_NAME` environment variable (shared with Fastly's GCS and BigQuery logging endpoints), falling back to `FASTLY_GCS_ACCOUNT_NAME`.
-- `email` (String, Sensitive) The `client_email` field in your service account authentication JSON. Not required if `account_name` is provided. Can be set via the `FASTLY_GOOGLE_PUBSUB_EMAIL` environment variable.
+- `email` (String) The `client_email` field in your service account authentication JSON. Not required if `account_name` is provided. Can be set via the `FASTLY_GOOGLE_PUBSUB_EMAIL` environment variable.
 - `secret_key` (String, Sensitive) The `private_key` field in your service account authentication JSON. Not required if `account_name` is provided. Can be set via the `FASTLY_GOOGLE_PUBSUB_SECRET_KEY` environment variable.
 
 
@@ -743,7 +743,7 @@ Optional:
 - `format_version` (Number) The version of the custom logging format used for the configured endpoint. The logging call gets placed by default in `vcl_log` if `format_version` is set to `2` and in `vcl_deliver` if `format_version` is set to `1`.
 - `gzip_level` (Number) The level of gzip encoding when sending logs. Valid values are `0` (no compression) through `9`. To compress at a specific gzip level, leave `compression_codec` unset and set this. Conflicts with `compression_codec`: setting both in the same request will result in an error.
 - `header_name` (String) Custom header sent with the request.
-- `header_value` (String) Value of the custom header sent with the request.
+- `header_value` (String, Sensitive) Value of the custom header sent with the request.
 - `json_format` (String) Enforces valid JSON formatting for log entries. Can be either disabled (`0`), array of JSON (`1`), or newline delimited JSON (`2`). Default `0`.
 - `message_type` (String) How the message should be formatted. Valid values are `classic`, `loggly`, `logplex`, and `blank`. Default `blank`.
 - `method` (String) HTTP method used for request. Can be either `POST` or `PUT`. Default `POST`.
@@ -836,7 +836,7 @@ Optional:
 
 Optional:
 
-- `access_key` (String, Sensitive) The AWS access key to be used to write to the stream. Not required if `iam_role` is provided.
+- `access_key` (String) The AWS access key to be used to write to the stream. Not required if `iam_role` is provided.
 - `iam_role` (String) The Amazon Resource Name (ARN) for the IAM role granting Fastly access to Kinesis. Not required if `access_key` and `secret_key` are provided.
 - `secret_key` (String, Sensitive) The secret key associated with the target Amazon Kinesis stream. Not required if `iam_role` is provided.
 
@@ -1034,7 +1034,7 @@ Optional:
 
 Optional:
 
-- `access_key` (String, Sensitive) The access key for your S3 account. Not required if `iam_role` is provided. Can be set via the `FASTLY_S3_ACCESS_KEY` environment variable.
+- `access_key` (String) The access key for your S3 account. Not required if `iam_role` is provided. Can be set via the `FASTLY_S3_ACCESS_KEY` environment variable.
 - `iam_role` (String) The Amazon Resource Name (ARN) for the IAM role granting Fastly access to S3. Not required if `access_key` and `secret_key` are provided. Can be set via the `FASTLY_S3_IAM_ROLE` environment variable.
 - `secret_key` (String, Sensitive) The secret key for your S3 account. Not required if `iam_role` is provided. Can be set via the `FASTLY_S3_SECRET_KEY` environment variable.
 
@@ -1154,7 +1154,7 @@ Optional:
 Required:
 
 - `name` (String) The name for the real-time logging configuration. Must be unique within the service.
-- `url` (String) The URL to post logs to.
+- `url` (String, Sensitive) The URL to post logs to.
 
 Optional:
 

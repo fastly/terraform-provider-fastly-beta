@@ -247,7 +247,6 @@ func sharedAttributes() map[string]schema.Attribute {
 				"access_key": schema.StringAttribute{
 					Optional:    true,
 					Computed:    true,
-					Sensitive:   true,
 					Default:     defaults.EnvString("FASTLY_S3_ACCESS_KEY", ""),
 					Description: "The access key for your S3 account. Not required if `iam_role` is provided. Can be set via the `FASTLY_S3_ACCESS_KEY` environment variable.",
 				},

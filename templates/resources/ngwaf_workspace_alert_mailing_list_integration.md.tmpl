@@ -26,9 +26,7 @@ resource "fastly_ngwaf_workspace_alert_mailing_list_integration" "example" {
   workspace_id = fastly_ngwaf_workspace.example.id
   description  = "Managed by Terraform"
 
-  authentication = {
-    address = "alerts@example.com"
-  }
+  address = "alerts@example.com"
 }
 ```
 

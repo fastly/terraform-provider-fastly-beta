@@ -2,9 +2,13 @@
 
 ### BREAKING:
 
+- breaking(backend): `ssl_client_cert` is now a top-level, non-sensitive `backend` attribute (`fastly_service_backend`, `fastly_service_cdn_auto`, `fastly_service_compute_auto`); `ssl_client_secrets` now holds only `ssl_client_key` ([#259](https://github.com/fastly/terraform-provider-fastly-beta/pull/259))
+- breaking(ngwaf): `fastly_ngwaf_workspace_alert_mailing_list_integration` `authentication.address` is now a top-level, non-sensitive `address` and the `authentication` block is removed ([#259](https://github.com/fastly/terraform-provider-fastly-beta/pull/259))
+
 ### ENHANCEMENTS:
 
 - feat(migration): preserve name-keyed dynamic snippet content references during VCL service migration and flag conflicting content ownership before writing configuration ([#261](https://github.com/fastly/terraform-provider-fastly-beta/pull/261))
+- feat(sensitive): mark HTTPS logging `header_value`, Sumo Logic `url` and healthcheck `headers` sensitive, and stop marking `authentication.email` (BigQuery, GCS, Google Pub/Sub) and `authentication.access_key` (DigitalOcean, Kinesis, S3) sensitive, aligning with the sensitive fields coverage ([#259](https://github.com/fastly/terraform-provider-fastly-beta/pull/259))
 - feat(migration): migrate the remaining 14 CDN logging endpoints, including Fastly Object Storage with SDKv2 10.3.0, and preserve the legacy Sumo Logic message type on CDN and Compute ([#258](https://github.com/fastly/terraform-provider-fastly-beta/pull/258))
 - feat(migration): add guarded storage/cloud logging authentication migrations for S3, GCS, BigQuery, Blob Storage, Cloud Files, DigitalOcean, OpenStack, Google Pub/Sub and Kinesis in CDN and Compute services, preserving expression-based credentials and rejecting ambiguous configurations ([#252](https://github.com/fastly/terraform-provider-fastly-beta/pull/252))
 - feat(migration): migrate legacy VCL condition, healthcheck, header, gzip, cache, request, response object and director blocks to `fastly_service_cdn_auto` ([#253](https://github.com/fastly/terraform-provider-fastly-beta/pull/253))

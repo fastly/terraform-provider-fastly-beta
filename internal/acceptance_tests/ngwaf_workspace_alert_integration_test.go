@@ -89,7 +89,7 @@ func ngwafWorkspaceAlertIntegrationAcceptanceCases() []ngwafWorkspaceAlertIntegr
 			basicBlock:      "ngwaf_workspace_alert_mailing_list_integration_basic.tf",
 			updatedBlock:    "ngwaf_workspace_alert_mailing_list_integration_updated.tf",
 			dataSourceBlock: "ngwaf_workspace_alert_mailing_list_integration_datasource.tf",
-			updateAttr:      "authentication.address",
+			updateAttr:      "address",
 			updatedValue:    "alerts-updated@example.com",
 		},
 		{

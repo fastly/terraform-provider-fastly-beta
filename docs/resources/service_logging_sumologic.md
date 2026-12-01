@@ -111,7 +111,7 @@ resource "fastly_service_compute_auto" "example" {
 
 - `name` (String) The name for the real-time logging configuration. Must be unique within the service.
 - `service_id` (String) Fastly service ID.
-- `url` (String) The URL to post logs to.
+- `url` (String, Sensitive) The URL to post logs to.
 - `version` (Number) Writable Fastly service version to modify.
 
 ### Optional

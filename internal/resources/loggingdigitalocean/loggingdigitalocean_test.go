@@ -887,7 +887,7 @@ func TestAuthenticationAttribute(t *testing.T) {
 	accessKey, ok := auth.Attributes["access_key"].(schema.StringAttribute)
 	require.True(t, ok, "authentication.access_key must be a StringAttribute")
 	assert.True(t, accessKey.Required)
-	assert.True(t, accessKey.Sensitive, "the DigitalOcean access key must never be rendered in plan output")
+	assert.False(t, accessKey.Sensitive, "the DigitalOcean access key is an identifier, not a secret")
 
 	secretKey, ok := auth.Attributes["secret_key"].(schema.StringAttribute)
 	require.True(t, ok, "authentication.secret_key must be a StringAttribute")

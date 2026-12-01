@@ -42,18 +42,18 @@ func FlattenToNestedModel(b *fastly.Backend) NestedModel {
 	m.SSLCertHostname = service.StringPointerOrDefault(b.SSLCertHostname, DefaultSSLCertHostname)
 	m.SSLCheckCert = service.BoolPointerOrDefault(b.SSLCheckCert, DefaultSSLCheckCert)
 	m.SSLCiphers = service.StringPointerOrDefault(b.SSLCiphers, DefaultSSLCiphers)
-	// Absent client credentials should be represented as a null optional
-	// object, not an object containing two empty strings. The latter is returned by
-	// the API for ordinary non-mTLS backends but Terraform plans null when the
-	// nested object is omitted from HCL, causing a spurious service update.
-	// Keep an object whenever either credential has a non-empty value: that
-	// must remain visible so an unsafe or redacted migration still fails.
-	cert := service.StringPointerOrDefault(b.SSLClientCert, DefaultSSLClientCert)
+	m.SSLClientCert = service.StringPointerOrDefault(b.SSLClientCert, DefaultSSLClientCert)
+	// Absent client key should be represented as a null optional object, not an
+	// object containing an empty string. The latter is returned by the API for
+	// ordinary non-mTLS backends but Terraform plans null when the nested object
+	// is omitted from HCL, causing a spurious service update. Keep an object
+	// whenever the key has a non-empty value so an unsafe or redacted migration
+	// still fails.
 	key := service.StringPointerOrDefault(b.SSLClientKey, DefaultSSLClientKey)
-	if cert.ValueString() == "" && key.ValueString() == "" {
+	if key.ValueString() == "" {
 		m.SSLClientSecrets = types.ObjectNull(sslClientSecretsAttributeTypes)
 	} else {
-		m.SSLClientSecrets = NewSSLClientSecretsObject(cert, key)
+		m.SSLClientSecrets = NewSSLClientKeyObject(key)
 	}
 	m.SSLSNIHostname = service.StringPointerOrDefault(b.SSLSNIHostname, DefaultSSLSNIHostname)
 	m.UseSSL = service.BoolPointerOrDefault(b.UseSSL, DefaultUseSSL)

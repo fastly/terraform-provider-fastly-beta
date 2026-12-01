@@ -362,9 +362,7 @@ resource "fastly_ngwaf_workspace_alert_${alert}_integration" "demo" {
   description  = "$alert alert"
   ${ALERT_EXTRA[$alert]:-}
 
-  authentication = {
-    ${ALERT_SECRET[$alert]}
-  }
+$(if [[ "$alert" == mailing_list ]]; then echo "  ${ALERT_SECRET[$alert]}"; else printf '  authentication = {\n    %s\n  }' "${ALERT_SECRET[$alert]}"; fi)
 }
 
 EOF

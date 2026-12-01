@@ -161,7 +161,7 @@ resource "fastly_service_compute_auto" "example" {
 
 Required:
 
-- `access_key` (String, Sensitive) Your DigitalOcean Spaces account access key.
+- `access_key` (String) Your DigitalOcean Spaces account access key.
 - `secret_key` (String, Sensitive) Your DigitalOcean Spaces account secret key.
 
 ## Import
@@ -190,8 +190,8 @@ service version.
 
 - `authentication` groups credentials as the other logging endpoints do. It is
   required — there is no `FASTLY_DIGITALOCEAN_*` environment variable to
-  default from. Both `access_key` and `secret_key` are sensitive and never
-  appear in plan output.
+  default from. `secret_key` is sensitive and never appears in plan
+  output; `access_key` is an identifier and is not marked sensitive.
 - Leaving `placement` unset is not the same as setting it to `none`: unset lets
   Fastly place the logging call automatically (`vcl_log` for `format_version` 2,
   `vcl_deliver` for `format_version` 1), while `none` suppresses the generated

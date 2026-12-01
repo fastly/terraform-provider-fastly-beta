@@ -108,7 +108,8 @@ func sharedAttributes() map[string]schema.Attribute {
 			Description: "The name for the real-time logging configuration. Must be unique within the service.",
 		},
 		"url": schema.StringAttribute{
-			Required: true,
+			Required:  true,
+			Sensitive: true,
 			Validators: []validator.String{
 				isURL{},
 			},

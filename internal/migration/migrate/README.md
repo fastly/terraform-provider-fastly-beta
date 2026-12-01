@@ -96,8 +96,9 @@ hand, then run the migration again.
 
 ## Sensitive nested object transformations
 
-Legacy static CDN and Compute backend `ssl_client_cert` and `ssl_client_key`
-attributes are moved into the target `ssl_client_secrets = { ... }` object.
+Legacy static CDN and Compute backend `ssl_client_key` attributes are moved
+into the target `ssl_client_secrets = { ... }` object. `ssl_client_cert` is
+public material and stays a top-level backend attribute.
 The writer uses the exact original expression bytes and does not evaluate
 them, read referenced files, or resolve variables. Repeated backends are
 handled independently, preserving absent fields, explicit `null`, comments,
@@ -120,8 +121,8 @@ backend {
 backend {
   name = "origin"
   address = var.origin
+  ssl_client_cert = file(var.cert_file)
   ssl_client_secrets = {
-    ssl_client_cert = file(var.cert_file)
     ssl_client_key = local.client_key
   }
 }
@@ -293,8 +294,9 @@ For S3 and Cloud Files in both VCL and Compute, omitted or literal-null
 the Framework provider defaults these two endpoints to `"blank"`.
 Explicit message-type expressions and values are preserved.
 The target provider also represents *absent* backend TLS client credentials
-as a null optional `ssl_client_secrets` object rather than two empty
-strings; any nonempty API-returned certificate or key remains in state.
+as a null optional `ssl_client_secrets` object rather than an object holding an
+empty key; any nonempty API-returned key remains in state, and the top-level
+`ssl_client_cert` is always kept.
 BigQuery's omitted or null VCL format is pinned to its verified SDKv2
 default. The target exposes a defaulted BigQuery `format_version` which
 the legacy schema did not: review this extra default for your actual
