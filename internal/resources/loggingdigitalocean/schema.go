@@ -176,7 +176,6 @@ func sharedAttributes() map[string]schema.Attribute {
 			Attributes: map[string]schema.Attribute{
 				"access_key": schema.StringAttribute{
 					Required:    true,
-					Sensitive:   true,
 					Description: "Your DigitalOcean Spaces account access key.",
 				},
 				"secret_key": schema.StringAttribute{

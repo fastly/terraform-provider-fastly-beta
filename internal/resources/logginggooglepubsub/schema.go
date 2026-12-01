@@ -249,7 +249,6 @@ func sharedAttributes() map[string]schema.Attribute {
 				"email": schema.StringAttribute{
 					Optional:    true,
 					Computed:    true,
-					Sensitive:   true,
 					Default:     defaults.EnvString("FASTLY_GOOGLE_PUBSUB_EMAIL", ""),
 					Description: "The `client_email` field in your service account authentication JSON. Not required if `account_name` is provided. Can be set via the `FASTLY_GOOGLE_PUBSUB_EMAIL` environment variable.",
 				},

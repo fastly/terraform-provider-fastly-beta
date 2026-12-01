@@ -160,11 +160,10 @@ func backendTLSField(rule compatibility.Rule, legacyType, targetType string) (re
 		rule.State != compatibility.StateMove {
 		return rewrite.ObjectField{}, false
 	}
-	for _, name := range []string{"ssl_client_cert", "ssl_client_key"} {
-		if rule.Legacy == legacyType+".backend."+name &&
-			rule.Target == targetType+".backend.ssl_client_secrets."+name {
-			return rewrite.ObjectField{From: name, To: name}, true
-		}
+	const name = "ssl_client_key"
+	if rule.Legacy == legacyType+".backend."+name &&
+		rule.Target == targetType+".backend.ssl_client_secrets."+name {
+		return rewrite.ObjectField{From: name, To: name}, true
 	}
 	return rewrite.ObjectField{}, false
 }

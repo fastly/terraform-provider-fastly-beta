@@ -669,7 +669,7 @@ func TestAuthenticationAttribute(t *testing.T) {
 	require.True(t, ok, "authentication.access_key must be a StringAttribute")
 	assert.True(t, accessKey.Optional)
 	assert.True(t, accessKey.Computed)
-	assert.True(t, accessKey.Sensitive, "the AWS access key must never be rendered in plan output")
+	assert.False(t, accessKey.Sensitive, "the AWS access key is an identifier, not a secret")
 
 	secretKey, ok := auth.Attributes["secret_key"].(schema.StringAttribute)
 	require.True(t, ok, "authentication.secret_key must be a StringAttribute")

@@ -111,7 +111,8 @@ func CommonAttributes() map[string]schema.Attribute {
 		"headers": schema.SetAttribute{
 			ElementType: types.StringType,
 			Optional:    true,
-			Description: "Custom health check HTTP headers, each in `Name: value` form. This attribute is not marked sensitive, so values are shown in plan output and stored in state; avoid placing secrets such as API keys or bearer tokens here.",
+			Sensitive:   true,
+			Description: "Custom health check HTTP headers, each in `Name: value` form. The whole set is marked sensitive because header values may contain secrets such as API keys or bearer tokens.",
 		},
 		"http_version": schema.StringAttribute{
 			Optional:    true,

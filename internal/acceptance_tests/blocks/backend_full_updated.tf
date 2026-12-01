@@ -8,9 +8,7 @@ resource "fastly_service_backend" "origin" {
   ssl_check_cert        = false
   ssl_cert_hostname     = "cert.example.com"
   ssl_sni_hostname      = "sni.example.com"
-  ssl_client_secrets = {
-    # generated solely for this test fixture; not tied to any real account or service.
-    ssl_client_cert = <<-EOT
+  ssl_client_cert = <<-EOT
 -----BEGIN CERTIFICATE-----
 MIIDQTCCAimgAwIBAgIUKp4VT3Ue7gL5L3MIYbexM0+MQNIwDQYJKoZIhvcNAQEL
 BQAwMDEuMCwGA1UEAwwldGVycmFmb3JtLXByb3ZpZGVyLWZhc3RseS10ZXN0LWNs
@@ -32,6 +30,7 @@ N2vwnZfyOYTxgVf2oN9v33KBvFM2esVVdHHDLb81MS0cr0z9Tz+JO04GzE8LNM48
 dJmR5YwzXAbyvuekuRVzwqcroKii
 -----END CERTIFICATE-----
 EOT
+  ssl_client_secrets = {
     # generated solely for this test fixture; not tied to any real account or service.
     ssl_client_key = <<-EOT
 -----BEGIN PRIVATE KEY-----

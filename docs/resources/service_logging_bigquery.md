@@ -172,7 +172,7 @@ resource "fastly_service_compute_auto" "example" {
 Optional:
 
 - `account_name` (String) The name of the Google Cloud Platform service account associated with the target log collection service. Not required if `email` and `secret_key` are provided. Can be set via the `FASTLY_GOOGLE_SERVICE_ACCOUNT_NAME` environment variable, shared with Fastly's GCS and Pub/Sub logging endpoints.
-- `email` (String, Sensitive) The `client_email` field in your service account authentication JSON. Not required if `account_name` is provided. Can be set via the `FASTLY_BQ_EMAIL` environment variable.
+- `email` (String) The `client_email` field in your service account authentication JSON. Not required if `account_name` is provided. Can be set via the `FASTLY_BQ_EMAIL` environment variable.
 - `secret_key` (String, Sensitive) The `private_key` field in your service account authentication JSON. Not required if `account_name` is provided. Can be set via the `FASTLY_BQ_SECRET_KEY` environment variable.
 
 ## Import
@@ -206,8 +206,8 @@ activate a service version.
   the `FASTLY_GOOGLE_SERVICE_ACCOUNT_NAME`, `FASTLY_BQ_EMAIL`, and
   `FASTLY_BQ_SECRET_KEY` environment variables — `FASTLY_GOOGLE_SERVICE_ACCOUNT_NAME`
   is shared with Fastly's GCS and Pub/Sub logging endpoints, since all three use
-  the same Google Cloud service account. `email` and `secret_key` are
-  sensitive and never appear in plan output. Once `account_name` is set, it
+  the same Google Cloud service account. `secret_key` is
+  sensitive and never appears in plan output; `email` is not marked sensitive. Once `account_name` is set, it
   can only be changed to a different value — not cleared back to unset —
   since an explicit empty `account_name` is rejected on update.
   `account_name` also falls back to the deprecated `FASTLY_GCS_ACCOUNT_NAME`

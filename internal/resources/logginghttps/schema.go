@@ -261,6 +261,7 @@ func sharedAttributes() map[string]schema.Attribute {
 		"header_value": schema.StringAttribute{
 			Optional:    true,
 			Computed:    true,
+			Sensitive:   true,
 			Default:     stringdefault.StaticString(DefaultHeaderValue),
 			Description: "Value of the custom header sent with the request.",
 		},

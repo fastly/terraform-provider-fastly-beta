@@ -28,7 +28,7 @@ func definition() ngwafalertintegration.Definition {
 		DisplayName: "Mailing List",
 		Description: "Manages a Fastly Next-Gen WAF Mailing List alert integration scoped to a single workspace.",
 		ConfigAttrs: []ngwafalertintegration.ConfigAttribute{
-			{Name: "address", Description: "Email address that receives alert notifications.", Sensitive: true},
+			{Name: "address", Description: "Email address that receives alert notifications.", Sensitive: false},
 		},
 		Operations: operations{},
 	}

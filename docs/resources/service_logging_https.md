@@ -131,7 +131,7 @@ resource "fastly_service_compute_auto" "example" {
 - `format_version` (Number) The version of the custom logging format used for the configured endpoint. The logging call gets placed by default in `vcl_log` if `format_version` is set to `2` and in `vcl_deliver` if `format_version` is set to `1`.
 - `gzip_level` (Number) The level of gzip encoding when sending logs. Valid values are `0` (no compression) through `9`. To compress at a specific gzip level, leave `compression_codec` unset and set this. Conflicts with `compression_codec`: setting both in the same request will result in an error.
 - `header_name` (String) Custom header sent with the request.
-- `header_value` (String) Value of the custom header sent with the request.
+- `header_value` (String, Sensitive) Value of the custom header sent with the request.
 - `json_format` (String) Enforces valid JSON formatting for log entries. Can be either disabled (`0`), array of JSON (`1`), or newline delimited JSON (`2`). Default `0`.
 - `message_type` (String) How the message should be formatted. Valid values are `classic`, `loggly`, `logplex`, and `blank`. Default `blank`.
 - `method` (String) HTTP method used for request. Can be either `POST` or `PUT`. Default `POST`.

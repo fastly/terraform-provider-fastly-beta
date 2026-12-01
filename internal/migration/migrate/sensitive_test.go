@@ -59,7 +59,8 @@ output "id" {
 			after := changedFile(t, result, "main.tf")
 			for _, want := range []string{
 				`resource "` + family.target + `" "demo"`,
-				"ssl_client_secrets = {\n      ssl_client_cert = file(var.cert)\n      ssl_client_key = local.secret\n    }",
+				"ssl_client_cert = file(var.cert)",
+				"ssl_client_secrets = {\n      ssl_client_key = local.secret\n    }",
 				"ssl_client_secrets = {\n      ssl_client_key = \"SYNTHETIC_LITERAL_KEY\"\n    }",
 				"    name = \"third\"\n    address = \"example.org\"\n  }",
 			} {

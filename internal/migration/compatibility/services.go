@@ -47,7 +47,7 @@ var serviceRules = []Rule{
 		HCL:            HCLReshape,
 		State:          StateMove,
 		ImportIdentity: ImportNone,
-		Notes:          "Sensitive client certificate/key fields move under `ssl_client_secrets`; family-specific attribute differences are recorded separately.",
+		Notes:          "The sensitive client key field moves under `ssl_client_secrets`; family-specific attribute differences are recorded separately.",
 	},
 	{
 		ID:             "cdn-block-product-enablement",
@@ -586,7 +586,7 @@ var serviceRules = []Rule{
 		HCL:            HCLReshape,
 		State:          StateMove,
 		ImportIdentity: ImportNone,
-		Notes:          "Sensitive client certificate/key fields move under `ssl_client_secrets`; family-specific attribute differences are recorded separately.",
+		Notes:          "The sensitive client key field moves under `ssl_client_secrets`; family-specific attribute differences are recorded separately.",
 	},
 	{
 		ID:             "compute-block-product-enablement",

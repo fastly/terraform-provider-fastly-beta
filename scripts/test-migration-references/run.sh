@@ -252,7 +252,7 @@ run_migrator "$WORK_DIR/write.txt" migrate --write --backup-dir "$WORK_DIR/backu
 if [[ "$BACKEND_TLS" == true ]]; then
     grep -Fq 'HCL diff withheld' "$WORK_DIR/write.txt"
     [[ "$(grep -Fc 'ssl_client_secrets = {' services/main.tf)" == 2 ]]
-    if grep -Eq '^    ssl_client_(cert|key) =' services/main.tf; then
+    if grep -Eq '^    ssl_client_key =' services/main.tf; then
         echo "Legacy flat client credential field remains" >&2
         exit 1
     fi
@@ -305,7 +305,7 @@ if [[ "$BACKEND_TLS" == true ]]; then
       [.resources[] | select(.type=="fastly_service_cdn_auto" or .type=="fastly_service_compute_auto") |
         {family: (if .type=="fastly_service_cdn_auto" then "cdn" else "compute" end),
          backends: [.instances[].attributes.backend[] |
-           {name,cert:.ssl_client_secrets.ssl_client_cert,key:.ssl_client_secrets.ssl_client_key}]}
+           {name,cert:.ssl_client_cert,key:.ssl_client_secrets.ssl_client_key}]}
       ] | sort_by(.family)
     ' > "$WORK_DIR/ssl-after.json"
     cmp -s "$WORK_DIR/ssl-before.json" "$WORK_DIR/ssl-after.json" || {
