@@ -87,7 +87,7 @@ var sslClientSecretsAttributeTypes = map[string]attr.Type{
 	"ssl_client_key": types.StringType,
 }
 
-func NewSSLClientSecretsObject(key types.String) types.Object {
+func NewSSLClientKeyObject(key types.String) types.Object {
 	return types.ObjectValueMust(
 		sslClientSecretsAttributeTypes,
 		map[string]attr.Value{
@@ -97,7 +97,7 @@ func NewSSLClientSecretsObject(key types.String) types.Object {
 }
 
 func defaultSSLClientSecretsObject() types.Object {
-	return NewSSLClientSecretsObject(types.StringValue(DefaultSSLClientKey))
+	return NewSSLClientKeyObject(types.StringValue(DefaultSSLClientKey))
 }
 
 func sslClientSecretValue(secrets types.Object, name string, fallback string) types.String {

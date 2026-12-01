@@ -79,7 +79,7 @@ func fullNestedModel() NestedModel {
 		SSLCheckCert:        types.BoolValue(false),
 		SSLCiphers:          types.StringValue("ECDHE-RSA-AES128-GCM-SHA256"),
 		SSLClientCert:       types.StringValue("client-cert-content"),
-		SSLClientSecrets:    NewSSLClientSecretsObject(types.StringValue("client-key-content")),
+		SSLClientSecrets:    NewSSLClientKeyObject(types.StringValue("client-key-content")),
 		SSLSNIHostname:      types.StringValue("sni.example.com"),
 		UseSSL:              types.BoolValue(true),
 		Weight:              types.Int64Value(75),
@@ -233,8 +233,8 @@ func TestFlattenSSLClientSecretsNullOnlyWhenKeyEmpty(t *testing.T) {
 // configuration must remain an object after Create, Read, and Update.
 func TestPreserveExplicitEmptySSLClientSecrets(t *testing.T) {
 	t.Parallel()
-	empty := NewSSLClientSecretsObject(types.StringValue(""))
-	populated := NewSSLClientSecretsObject(types.StringValue("sensitive-key"))
+	empty := NewSSLClientKeyObject(types.StringValue(""))
+	populated := NewSSLClientKeyObject(types.StringValue("sensitive-key"))
 	remote := FlattenToNestedModel(&fastly.Backend{
 		Name: new("origin"), SSLClientCert: new(""), SSLClientKey: new(""),
 	})
@@ -613,7 +613,7 @@ func TestSetCreateOnlyNonEmptyStrings(t *testing.T) {
 				SSLCertHostname:  types.StringValue("cert.example.com"),
 				SSLCiphers:       types.StringValue("ECDHE-RSA-AES128-GCM-SHA256"),
 				SSLClientCert:    types.StringValue("client-cert-content"),
-				SSLClientSecrets: NewSSLClientSecretsObject(types.StringValue("client-key-content")),
+				SSLClientSecrets: NewSSLClientKeyObject(types.StringValue("client-key-content")),
 				SSLSNIHostname:   types.StringValue("sni.example.com"),
 			},
 			validate: func(t *testing.T, input *fastly.CreateBackendInput) {
@@ -666,7 +666,7 @@ func TestSetCreateOnlyNonEmptyStrings(t *testing.T) {
 				SSLCertHostname:  types.StringValue(""),
 				SSLCiphers:       types.StringValue(""),
 				SSLClientCert:    types.StringValue("client-cert-content"),
-				SSLClientSecrets: NewSSLClientSecretsObject(types.StringValue("client-key-content")),
+				SSLClientSecrets: NewSSLClientKeyObject(types.StringValue("client-key-content")),
 				SSLSNIHostname:   types.StringValue(""),
 			},
 			validate: func(t *testing.T, input *fastly.CreateBackendInput) {

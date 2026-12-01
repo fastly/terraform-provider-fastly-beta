@@ -53,7 +53,7 @@ func FlattenToNestedModel(b *fastly.Backend) NestedModel {
 	if key.ValueString() == "" {
 		m.SSLClientSecrets = types.ObjectNull(sslClientSecretsAttributeTypes)
 	} else {
-		m.SSLClientSecrets = NewSSLClientSecretsObject(key)
+		m.SSLClientSecrets = NewSSLClientKeyObject(key)
 	}
 	m.SSLSNIHostname = service.StringPointerOrDefault(b.SSLSNIHostname, DefaultSSLSNIHostname)
 	m.UseSSL = service.BoolPointerOrDefault(b.UseSSL, DefaultUseSSL)
