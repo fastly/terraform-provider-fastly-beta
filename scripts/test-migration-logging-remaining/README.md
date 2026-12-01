@@ -1,4 +1,4 @@
-# CDTOOL-1925 VCL-07 test harness
+# CDN logging migration tests
 
 **Offline configuration verification**
 
@@ -35,13 +35,10 @@ service**, not the storage bucket. It requires exact SDKv2 10.3.0 by default.
 Check manually that no objects were written to the test bucket and delete
 any test data as appropriate. The script does **not** verify object delivery.
 
-Both scripts require `go`, `terraform`, `jq`, `curl` and a working SDKv2
-registry install. On a failed run they attempt cleanup of their own
-uniquely named test service and retain private logs; inspect those logs
-locally. Do **not** attach Terraform state, plans, traces or credential
-values to Jira/GitHub.
+The live scenarios also require `jq`, `curl`, and access to the SDKv2
+provider in the Terraform registry. On failure, the live harness attempts
+cleanup and retains private logs for local inspection. Keep Terraform
+state, plans, traces, and credential values out of issue reports.
 
-Both live scenarios are opt-in and not run by routine CI. They are **not**
-claimed as executed in the patch preparation environment. Authentication
-and actual receiver delivery for the other twelve endpoints require
-separate account-owned integrations and should not be claimed as tested.
+Routine CI skips the live scenarios. Receiver authentication and log
+delivery are outside the scope of these migration tests.
