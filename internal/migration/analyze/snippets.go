@@ -106,8 +106,16 @@ func selectedSnippetName(expr hclsyntax.Expression, service string) (string, boo
 	case *hclsyntax.IndexExpr:
 		collection, key = e.Collection, e.Key
 	case *hclsyntax.FunctionCallExpr:
-		if e.Name != "lookup" || len(e.Args) != 2 {
+		if e.Name != "lookup" || e.ExpandFinal || (len(e.Args) != 2 && len(e.Args) != 3) {
 			return "", false
+		}
+		// A missing key with a null default cannot select another snippet.
+		// Any other fallback might supply the inline snippet's ID.
+		if len(e.Args) == 3 {
+			fallback, ok := e.Args[2].(*hclsyntax.LiteralValueExpr)
+			if !ok || !fallback.Val.IsNull() {
+				return "", false
+			}
 		}
 		collection, key = e.Args[0], e.Args[1]
 	default:

@@ -69,6 +69,11 @@ func TestPlanSnippetOwnership(t *testing.T) {
 		{"unknown ID", `"private-marker"`, "var.external_id", true},
 		{"distinct ID", `"private-marker"`, collection + `["other"]`, false},
 		{"distinct lookup", `"private-marker"`, "lookup(" + collection + `, "other")`, false},
+		{"distinct lookup with null default", `"private-marker"`, "lookup(" + collection + `, "other", null)`, false},
+		{"same lookup with null default", `"private-marker"`, "lookup(" + collection + `, "dynamic-header", null)`, true},
+		{"missing key falls back to inline ID", `"private-marker"`, "lookup(" + collection + `, "missing", ` + collection + `["dynamic-header"])`, true},
+		{"unknown lookup default", `"private-marker"`, "lookup(" + collection + `, "missing", var.fallback_id)`, true},
+		{"expanded lookup arguments", `"private-marker"`, "lookup(" + collection + `, "other", [null]...)`, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
