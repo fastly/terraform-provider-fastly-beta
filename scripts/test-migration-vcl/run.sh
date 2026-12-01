@@ -84,8 +84,8 @@ check_prerequisites() {
     [[ "$API_BASE" == https://* ]] || fail "FASTLY_API_URL must be an HTTPS URL"
     [[ "$LEGACY_PROVIDER_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
         fail "LEGACY_PROVIDER_VERSION must be an exact published release (for example 10.3.0)"
-    [[ "$VCL_MIGRATION_SCENARIO" == basic || "$VCL_MIGRATION_SCENARIO" == traffic ]] ||
-        fail "VCL_MIGRATION_SCENARIO must be basic or traffic"
+    [[ "$VCL_MIGRATION_SCENARIO" == basic || "$VCL_MIGRATION_SCENARIO" == traffic || "$VCL_MIGRATION_SCENARIO" == snippets ]] ||
+        fail "VCL_MIGRATION_SCENARIO must be basic, traffic or snippets"
     local cmd
     for cmd in terraform go jq curl cksum; do
         command -v "$cmd" >/dev/null 2>&1 || fail "Missing prerequisite: $cmd"
@@ -133,6 +133,14 @@ terraform {
 provider "fastly" {}
 
 EOF
+    if [[ "$VCL_MIGRATION_SCENARIO" == snippets ]]; then
+        local fixture="$REPO_ROOT/internal/migration/migrate/testdata/snippets"
+        cat "$fixture/legacy/main.tf" >> "$PROJECT_DIR/main.tf"
+        cp "$fixture/legacy/content.tf" "$PROJECT_DIR/"
+        cp -R "$fixture/vcl" "$PROJECT_DIR/"
+        export TF_VAR_service_name="$SERVICE_NAME"
+        return
+    fi
     if [[ "$VCL_MIGRATION_SCENARIO" == traffic ]]; then
         sed -e 's/^resource "fastly_service_vcl" "traffic"/resource "fastly_service_vcl" "demo"/' \
             -e "s/\"traffic-migration\"/\"$SERVICE_NAME\"/" \
@@ -170,6 +178,11 @@ apply_legacy() {
       .provider_selections["registry.terraform.io/fastly/fastly"] == $version
     ' >/dev/null || fail "Terraform did not select pinned legacy provider $LEGACY_PROVIDER_VERSION"
     info "Selected exact SDKv2 version $LEGACY_PROVIDER_VERSION"
+    # SDKv2 exposes snippet IDs only after the service exists. Seed the
+    # metadata before Terraform expands the name-keyed content instances.
+    if [[ "$VCL_MIGRATION_SCENARIO" == snippets ]]; then
+        terraform apply -target=fastly_service_vcl.demo -auto-approve -input=false
+    fi
     terraform apply -auto-approve -input=false
     # The supported SDKv2 persisted schema is 1, not merely provider >= 9.1.
     terraform apply -refresh-only -auto-approve -input=false
@@ -221,6 +234,10 @@ snapshot_live_service() {
         jq -S '{id, name, active_version: ([.versions[]? | select(.active == true) | .number] | max)}' > "$destination"
     jq -e '.active_version | type == "number"' "$destination" >/dev/null ||
         fail "Live service has no active version"
+    if [[ "$VCL_MIGRATION_SCENARIO" == snippets ]]; then
+        "$REPO_ROOT/scripts/test-migration-snippets/snapshot.sh" "$destination" "$PROJECT_DIR"
+        return
+    fi
     [[ "$VCL_MIGRATION_SCENARIO" == traffic ]] || return 0
 
     # Traffic blocks on the active version, including director backend

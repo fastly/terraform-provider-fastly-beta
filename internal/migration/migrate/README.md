@@ -414,6 +414,20 @@ rename where the registry authorizes it. Other collection projections, numeric
 positions into former sets, whole resource values and arbitrary nested output
 paths require explicit semantic evidence.
 
+For `fastly_service_dynamic_snippet_content`, the CLI also recognizes the
+SDKv2 `for_each` example keyed by snippet name, optionally filtered by
+`s.name == "literal"`, with `snippet_id = each.value.snippet_id`. The
+content resource retains its instance keys and `manage_snippets` setting.
+A legacy dynamic snippet with configured inline content and a separate
+potential writer for the same snippet blocks migration. Assign the content
+to one owner or select distinct snippets by service and name.
+
+Run `make test-migration-snippets-config` for local schema validation.
+With custom VCL enabled on an isolated Fastly test account, set
+`FASTLY_API_TOKEN` and run `make test-migration-snippets` to exercise
+the state move and compare the active version, VCL sources, snippet IDs
+and versionless content before and after migration.
+
 The following are deliberately blocked before any write:
 
 - Removed lifecycle outputs without a verified equivalent.

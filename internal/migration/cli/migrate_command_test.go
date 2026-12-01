@@ -838,3 +838,48 @@ func TestMigrateReferenceRewriteTransaction(t *testing.T) {
 		})
 	}
 }
+
+func TestMigrateSnippetOwnershipBlockedBeforeWrite(t *testing.T) {
+	t.Parallel()
+	dir, backups := t.TempDir(), privateBackupDir(t)
+	input := []byte(`resource "fastly_service_vcl" "demo" {
+  name = "migration"
+  dynamicsnippet {
+    name    = "header"
+    type    = "recv"
+    content = "private-inline-body"
+  }
+}
+resource "fastly_service_dynamic_snippet_content" "writer" {
+  service_id = fastly_service_vcl.demo.id
+  snippet_id = var.snippet_id
+  content    = "private-external-body"
+}
+`)
+	path := filepath.Join(dir, "main.tf")
+	if err := writeConfigFile(path, input); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{commandName, "migrate", "--dry-run", dir},
+		{commandName, "migrate", "--write", "--backup-dir", backups, dir},
+	} {
+		var out bytes.Buffer
+		err := NewCommand(Config{Writer: &out, ErrWriter: &out}).Run(context.Background(), args)
+		var coder interface{ ExitCode() int }
+		if !errors.As(err, &coder) || coder.ExitCode() != exitCodeAnalysisBlocked ||
+			!strings.Contains(out.String(), "BLOCKED") || strings.Contains(out.String(), "private-") {
+			t.Fatalf("unexpected blocked response for %v: %v", args, err)
+		}
+	}
+	got, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(got, input) {
+		t.Fatal("blocked migration modified source")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "migration.tf")); !os.IsNotExist(err) {
+		t.Fatalf("unexpected migration.tf: %v", err)
+	}
+	if entries, err := os.ReadDir(backups); err != nil || len(entries) != 0 {
+		t.Fatal("blocked migration created a backup")
+	}
+}
