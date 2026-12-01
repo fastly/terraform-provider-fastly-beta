@@ -822,7 +822,7 @@ Required:
 Required:
 
 - `address` (String) A hostname or IPv4 address of the SFTP server.
-- `authentication` (Attributes) Authentication credentials for the SFTP server. Exactly one of `password` or `secret_key` must be set; if both are set, `secret_key` is preferred by the API. (see [below for nested schema](#nestedatt--logging_sftp--authentication))
+- `authentication` (Attributes) Authentication credentials for the SFTP server. Supply a nonempty `password` or `secret_key`. When both are set, `secret_key` is preferred by the API. (see [below for nested schema](#nestedatt--logging_sftp--authentication))
 - `name` (String) The name for the real-time logging configuration. Must be unique within the service.
 - `path` (String) The path to upload log files to. If the path ends in `/` then it is treated as a directory.
 - `ssh_known_hosts` (String) A list of host keys for all hosts we can connect to over SFTP.

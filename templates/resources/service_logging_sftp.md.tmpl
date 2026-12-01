@@ -164,7 +164,7 @@ service version.
 
 - `authentication` groups credentials as the other logging endpoints do. It is
   required — there is no `FASTLY_SFTP_*` environment variable to default from.
-  Exactly one of `password` or `secret_key` must be set; if both are set, the
+  Supply a nonempty `password` or `secret_key`. When both are set, the
   API prefers `secret_key`. Both are sensitive and never appear in plan output.
 - `ssh_known_hosts` is required: a list of host keys for the hosts Terraform is
   allowed to connect to over SFTP.

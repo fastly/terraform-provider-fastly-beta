@@ -176,7 +176,7 @@ func sharedAttributes() map[string]schema.Attribute {
 		// Required, not Optional+Computed: no FASTLY_SFTP_* env var to fall back to.
 		"authentication": schema.SingleNestedAttribute{
 			Required:    true,
-			Description: "Authentication credentials for the SFTP server. Exactly one of `password` or `secret_key` must be set; if both are set, `secret_key` is preferred by the API.",
+			Description: "Authentication credentials for the SFTP server. Supply a nonempty `password` or `secret_key`. When both are set, `secret_key` is preferred by the API.",
 			Attributes: map[string]schema.Attribute{
 				"user": schema.StringAttribute{
 					Required:    true,
