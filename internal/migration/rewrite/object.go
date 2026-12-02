@@ -26,6 +26,7 @@ type NestObject struct {
 	Parents      []string
 	Target       string
 	Fields       []ObjectField
+	FromBlock    bool // Convert a same-named singleton block, preserving its body verbatim.
 }
 
 func (e NestObject) file() string    { return e.File }
@@ -34,6 +35,9 @@ func (e NestObject) canCreate() bool { return false }
 func (e NestObject) apply(source []byte, filename string) ([]byte, error) {
 	if err := validateIdentifier(e.Target); err != nil {
 		return nil, err
+	}
+	if e.FromBlock && len(e.Fields) != 0 {
+		return nil, fmt.Errorf("singleton block conversion cannot also move flat fields")
 	}
 	fields := make(map[string]string, len(e.Fields))
 	targets := make(map[string]bool, len(e.Fields))
@@ -49,7 +53,7 @@ func (e NestObject) apply(source []byte, filename string) ([]byte, error) {
 		}
 		fields[field.From], targets[field.To] = field.To, true
 	}
-	if len(fields) == 0 {
+	if !e.FromBlock && len(fields) == 0 {
 		return nil, fmt.Errorf("empty object attribute mapping")
 	}
 
@@ -63,6 +67,21 @@ func (e NestObject) apply(source []byte, filename string) ([]byte, error) {
 	}
 	var edits []replacement
 	for _, parent := range parents {
+		if e.FromBlock {
+			seen := false
+			for _, block := range parent.Body.Blocks {
+				if block.Type != e.Target {
+					continue
+				}
+				if seen || len(block.Labels) != 0 || len(block.Body.Blocks) != 0 || parent.Body.Attributes[e.Target] != nil {
+					return nil, fmt.Errorf("ambiguous singleton object %q", e.Target)
+				}
+				seen = true
+				pos := block.TypeRange.End.Byte
+				edits = append(edits, replacement{start: pos, end: pos, value: []byte(" =")})
+			}
+			continue
+		}
 		parentEdits, err := nestObjectInBody(source, parent.Body, e.Target, fields)
 		if err != nil {
 			return nil, err

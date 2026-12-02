@@ -1,6 +1,7 @@
 package rewrite
 
 import (
+	"bytes"
 	"fmt"
 	"strings"
 
@@ -251,4 +252,60 @@ func LiteralKey(expr hclsyntax.Expression) (value string, isString bool, ok bool
 // literalNameError explains why a nested block cannot be keyed by name.
 func literalNameError(block *hclsyntax.Block) error {
 	return fmt.Errorf("%s block at %s does not have a literal string name", block.Type, block.TypeRange.String())
+}
+
+// SplitCSV preserves SDKv2's comma splitting and order. Computed strings
+// remain Terraform expressions and are evaluated only by Terraform.
+type SplitCSV struct {
+	File, ResourceType, ResourceName string
+	Parent, Attribute                string
+}
+
+func (e SplitCSV) file() string    { return e.File }
+func (e SplitCSV) canCreate() bool { return false }
+
+func (e SplitCSV) apply(source []byte, filename string) ([]byte, error) {
+	resource, err := requireResource(source, filename, e.ResourceType, e.ResourceName)
+	if err != nil {
+		return nil, err
+	}
+	var edits []replacement
+	for _, body := range matchingBodies(resource.Body, []string{e.Parent}) {
+		attr := body.Attributes[e.Attribute]
+		if attr == nil {
+			continue
+		}
+		r := attr.Expr.Range()
+		raw := string(source[r.Start.Byte:r.End.Byte])
+		var value string
+		if literal, str, ok := LiteralKey(attr.Expr); ok && str {
+			items := strings.Split(literal, ",")
+			for i, item := range items {
+				items[i] = string(hclwrite.TokensForValue(cty.StringVal(item)).Bytes())
+			}
+			value = "[" + strings.Join(items, ", ") + "]"
+		} else {
+			// The closing heredoc marker must remain on its own line even
+			// when HCL leaves its newline outside the expression range.
+			if strings.HasPrefix(raw, "<<") && !strings.HasSuffix(raw, "\n") {
+				trailer := source[r.End.Byte:]
+				switch {
+				case bytes.HasPrefix(trailer, []byte("\r\n")):
+					raw += "\r\n"
+				case bytes.HasPrefix(trailer, []byte("\n")):
+					raw += "\n"
+				}
+			}
+			value = `split(",", replace(` + raw + `, " ", ""))`
+		}
+		// A heredoc's expression range can include its terminating newline.
+		switch original := source[r.Start.Byte:r.End.Byte]; {
+		case bytes.HasSuffix(original, []byte("\r\n")):
+			value += "\r\n"
+		case bytes.HasSuffix(original, []byte("\n")):
+			value += "\n"
+		}
+		edits = append(edits, replacement{start: r.Start.Byte, end: r.End.Byte, value: []byte(value)})
+	}
+	return replace(source, edits)
 }

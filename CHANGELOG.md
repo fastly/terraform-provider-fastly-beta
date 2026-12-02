@@ -7,6 +7,7 @@
 
 ### ENHANCEMENTS:
 
+- feat(migration): migrate CDN rate limiter client keys, HTTP methods and custom responses while preserving rate limiter ID references ([#262](https://github.com/fastly/terraform-provider-fastly-beta/pull/262))
 - feat(sensitive): mark HTTPS logging `header_value`, Sumo Logic `url` and healthcheck `headers` sensitive, and stop marking `authentication.email` (BigQuery, GCS, Google Pub/Sub) and `authentication.access_key` (DigitalOcean, Kinesis, S3) sensitive, aligning with the sensitive fields coverage ([#259](https://github.com/fastly/terraform-provider-fastly-beta/pull/259))
 - feat(migration): migrate the remaining 14 CDN logging endpoints, including Fastly Object Storage with SDKv2 10.3.0, and preserve the legacy Sumo Logic message type on CDN and Compute ([#258](https://github.com/fastly/terraform-provider-fastly-beta/pull/258))
 - feat(migration): add guarded storage/cloud logging authentication migrations for S3, GCS, BigQuery, Blob Storage, Cloud Files, DigitalOcean, OpenStack, Google Pub/Sub and Kinesis in CDN and Compute services, preserving expression-based credentials and rejecting ambiguous configurations ([#252](https://github.com/fastly/terraform-provider-fastly-beta/pull/252))
