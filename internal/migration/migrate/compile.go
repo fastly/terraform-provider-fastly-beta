@@ -76,7 +76,9 @@ func compileResource(
 	// Group every authorized flat field by its parent and destination.
 	// Preserve the legacy block names until every nested edit is finished.
 	edits = append(edits, compileServiceObjects(key, actions, autoType)...)
-	// Each edit covers every limiter on this service, including repeated blocks.
+	// The registry's cdn-block-rate-limiter rule authorizes reshaping the
+	// nested rate_limiter HCL block. Schedule these edits once per service:
+	// each edit visits every matching block.
 	if slices.ContainsFunc(actions, func(a selectedAction) bool { return a.rule.ID == "cdn-block-rate-limiter" }) {
 		for _, field := range []string{"client_key", "http_methods"} {
 			edits = append(edits, rewrite.SplitCSV{File: key.file, ResourceType: key.typ, ResourceName: key.name, Parent: "rate_limiter", Attribute: field})
