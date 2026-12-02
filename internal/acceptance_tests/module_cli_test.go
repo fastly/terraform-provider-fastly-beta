@@ -85,8 +85,9 @@ func TestAccFastlyServiceCDNAuto_module(t *testing.T) {
 	two := writeVars("two.tfvars", [2]string{"origin-1", "origin-1.example.com"}, [2]string{"origin-2", "origin-2.example.com"})
 
 	mustTF("init")
+	lastApplied := one
 	t.Cleanup(func() {
-		if out, err := tf("destroy", "-auto-approve", "-var-file="+two); err != nil {
+		if out, err := tf("destroy", "-auto-approve", "-var-file="+lastApplied); err != nil {
 			t.Errorf("destroy failed, services named %s-* may be dangling: %v\n%s", prefix, err, out)
 		}
 	})
@@ -94,6 +95,7 @@ func TestAccFastlyServiceCDNAuto_module(t *testing.T) {
 	mustTF("apply", "-auto-approve", "-var-file="+one)
 	noChanges(one)
 	mustTF("apply", "-auto-approve", "-var-file="+two)
+	lastApplied = two
 	noChanges(two)
 
 	for _, o := range []string{"www_id", "api_id"} {
