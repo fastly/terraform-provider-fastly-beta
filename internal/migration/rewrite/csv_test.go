@@ -1,6 +1,7 @@
 package rewrite
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/hcl/v2"
@@ -44,5 +45,30 @@ func TestSplitCSVExpressionValues(t *testing.T) {
 		if ds.HasErrors() || !got.RawEquals(want) {
 			t.Fatalf("enabled=%v: got %v, want %v (diagnostics %v)", enabled, got, want, ds)
 		}
+	}
+}
+
+func TestSplitCSVHeredocLineEndings(t *testing.T) {
+	t.Parallel()
+	for name, nl := range map[string]string{"LF": "\n", "CRLF": "\r\n"} {
+		t.Run(name, func(t *testing.T) {
+			source := strings.Join([]string{
+				`resource "example" "demo" {`, "  rate_limiter {", "    client_key = <<CSV",
+				"${var.first},second", "CSV", "    other = true", "  }", "}", "",
+			}, nl)
+			edit := SplitCSV{ResourceType: "example", ResourceName: "demo", Parent: "rate_limiter", Attribute: "client_key"}
+			got, err := edit.apply([]byte(source), "main.tf")
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := strings.Replace(source, "= <<CSV", `= split(",", replace(<<CSV`, 1)
+			want = strings.Replace(want, nl+"CSV"+nl, nl+"CSV"+nl+`, " ", ""))`+nl, 1)
+			if string(got) != want {
+				t.Fatalf("got %q, want %q", got, want)
+			}
+			if _, err := parseBody(got, "main.tf"); err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }

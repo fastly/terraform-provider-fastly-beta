@@ -1,6 +1,7 @@
 package rewrite
 
 import (
+	"bytes"
 	"fmt"
 	"strings"
 
@@ -275,6 +276,7 @@ func (e SplitCSV) apply(source []byte, filename string) ([]byte, error) {
 			continue
 		}
 		r := attr.Expr.Range()
+		raw := string(source[r.Start.Byte:r.End.Byte])
 		var value string
 		if literal, str, ok := LiteralKey(attr.Expr); ok && str {
 			items := strings.Split(literal, ",")
@@ -283,11 +285,24 @@ func (e SplitCSV) apply(source []byte, filename string) ([]byte, error) {
 			}
 			value = "[" + strings.Join(items, ", ") + "]"
 		} else {
-			raw, _ := operandSource(source, attr.Expr)
+			// The closing heredoc marker must remain on its own line even
+			// when HCL leaves its newline outside the expression range.
+			if strings.HasPrefix(raw, "<<") && !strings.HasSuffix(raw, "\n") {
+				trailer := source[r.End.Byte:]
+				switch {
+				case bytes.HasPrefix(trailer, []byte("\r\n")):
+					raw += "\r\n"
+				case bytes.HasPrefix(trailer, []byte("\n")):
+					raw += "\n"
+				}
+			}
 			value = `split(",", replace(` + raw + `, " ", ""))`
 		}
 		// A heredoc's expression range can include its terminating newline.
-		if source[r.End.Byte-1] == '\n' {
+		switch original := source[r.Start.Byte:r.End.Byte]; {
+		case bytes.HasSuffix(original, []byte("\r\n")):
+			value += "\r\n"
+		case bytes.HasSuffix(original, []byte("\n")):
 			value += "\n"
 		}
 		edits = append(edits, replacement{start: r.Start.Byte, end: r.End.Byte, value: []byte(value)})
