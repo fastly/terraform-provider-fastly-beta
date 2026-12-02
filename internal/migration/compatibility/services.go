@@ -478,7 +478,7 @@ var serviceRules = []Rule{
 		HCL:            HCLReshape,
 		State:          StateMove,
 		ImportIdentity: ImportNone,
-		Notes:          "`ratelimiter_id` is renamed to `rate_limiter_id`.",
+		Notes:          "Split legacy CSV fields into ordered lists and convert the singleton response block to an object. Only references may use the computed ID rename.",
 	},
 	{
 		ID:             "cdn-block-request-setting",

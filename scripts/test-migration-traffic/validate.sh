@@ -22,7 +22,10 @@ provider_installation {
 }
 TFRC
 export TF_CLI_CONFIG_FILE="$WORK_DIR/override.tfrc"
-FIXTURES="$REPO_ROOT/internal/migration/migrate/testdata/traffic"
+case "${1:-traffic}" in
+    traffic|rate_limiter) FIXTURES="$REPO_ROOT/internal/migration/migrate/testdata/${1:-traffic}" ;;
+    *) exit 2 ;;
+esac
 cat > "$WORK_DIR/legacy.lock.hcl" <<'HCL'
 provider "registry.terraform.io/fastly/fastly" {
   version = "10.3.0"

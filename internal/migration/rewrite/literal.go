@@ -252,3 +252,45 @@ func LiteralKey(expr hclsyntax.Expression) (value string, isString bool, ok bool
 func literalNameError(block *hclsyntax.Block) error {
 	return fmt.Errorf("%s block at %s does not have a literal string name", block.Type, block.TypeRange.String())
 }
+
+// SplitCSV preserves SDKv2's comma splitting and order. Computed strings
+// remain Terraform expressions and are evaluated only by Terraform.
+type SplitCSV struct {
+	File, ResourceType, ResourceName string
+	Parent, Attribute                string
+}
+
+func (e SplitCSV) file() string    { return e.File }
+func (e SplitCSV) canCreate() bool { return false }
+
+func (e SplitCSV) apply(source []byte, filename string) ([]byte, error) {
+	resource, err := requireResource(source, filename, e.ResourceType, e.ResourceName)
+	if err != nil {
+		return nil, err
+	}
+	var edits []replacement
+	for _, body := range matchingBodies(resource.Body, []string{e.Parent}) {
+		attr := body.Attributes[e.Attribute]
+		if attr == nil {
+			continue
+		}
+		r := attr.Expr.Range()
+		var value string
+		if literal, str, ok := LiteralKey(attr.Expr); ok && str {
+			items := strings.Split(literal, ",")
+			for i, item := range items {
+				items[i] = string(hclwrite.TokensForValue(cty.StringVal(item)).Bytes())
+			}
+			value = "[" + strings.Join(items, ", ") + "]"
+		} else {
+			raw, _ := operandSource(source, attr.Expr)
+			value = `split(",", replace(` + raw + `, " ", ""))`
+		}
+		// A heredoc's expression range can include its terminating newline.
+		if source[r.End.Byte-1] == '\n' {
+			value += "\n"
+		}
+		edits = append(edits, replacement{start: r.Start.Byte, end: r.End.Byte, value: []byte(value)})
+	}
+	return replace(source, edits)
+}

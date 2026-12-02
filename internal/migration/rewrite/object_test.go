@@ -179,3 +179,37 @@ func TestNestObjectRejectsAmbiguousLayoutsWithoutWriting(t *testing.T) {
 		})
 	}
 }
+
+func TestNestObjectFromSingletonBlock(t *testing.T) {
+	t.Parallel()
+	edit := NestObject{ResourceType: "example", ResourceName: "demo", Parents: []string{"rule"}, Target: "response", FromBlock: true}
+	for _, tc := range []struct {
+		name, body string
+		blocked    bool
+	}{
+		{"preserve inline comment", "response /* comment */ { status = var.status }", false},
+		{"duplicate block", "response {}\n    response {}", true},
+		{"block and attribute", "response {}\n    response = {}", true},
+		{"labeled block", "response \"label\" {}", true},
+		{"nested block", "response {\n      unexpected {}\n    }", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := []byte("resource \"example\" \"demo\" {\n  rule {\n    " + tc.body + "\n  }\n}\n")
+			got, err := edit.apply(src, "main.tf")
+			if (err != nil) != tc.blocked {
+				t.Fatalf("blocked=%v, error=%v", tc.blocked, err)
+			}
+			if tc.blocked {
+				return
+			}
+			want := strings.Replace(string(src), "response ", "response = ", 1)
+			if string(got) != want {
+				t.Fatalf("unexpected source edit:\n%s", got)
+			}
+			r, err := requireResource(got, "main.tf", "example", "demo")
+			if err != nil || r.Body.Blocks[0].Body.Attributes["response"] == nil {
+				t.Fatalf("missing rendered object: %v", err)
+			}
+		})
+	}
+}

@@ -76,6 +76,16 @@ func compileResource(
 	// Group every authorized flat field by its parent and destination.
 	// Preserve the legacy block names until every nested edit is finished.
 	edits = append(edits, compileServiceObjects(key, actions, autoType)...)
+	// Each edit covers every limiter on this service, including repeated blocks.
+	if slices.ContainsFunc(actions, func(a selectedAction) bool { return a.rule.ID == "cdn-block-rate-limiter" }) {
+		for _, field := range []string{"client_key", "http_methods"} {
+			edits = append(edits, rewrite.SplitCSV{File: key.file, ResourceType: key.typ, ResourceName: key.name, Parent: "rate_limiter", Attribute: field})
+		}
+		edits = append(edits, rewrite.NestObject{
+			File: key.file, ResourceType: key.typ, ResourceName: key.name,
+			Parents: []string{"rate_limiter"}, Target: "response", FromBlock: true,
+		})
+	}
 	foundResource := false
 	for _, a := range actions {
 		rule := a.rule
@@ -267,8 +277,7 @@ func compileAttribute(key resourceKey, rule compatibility.Rule, autoType string)
 		case compatibility.HCLRename:
 			// The current provider declares the target rate_limiter_id
 			// Computed-only. Renaming a configured legacy value would make
-			// the generated HCL invalid even though the registry route is
-			// automatic; defer this to the dedicated rate-limiter migration.
+			// the generated HCL invalid. This route applies to ID references only.
 			if rule.ID == "cdn-rate-limiter-id" {
 				return nil, fmt.Errorf("rate_limiter_id is computed-only on the target provider")
 			}
