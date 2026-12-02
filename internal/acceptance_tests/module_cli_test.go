@@ -25,7 +25,8 @@ func TestAccFastlyServiceCDNAuto_module(t *testing.T) {
 	}
 
 	root := getRepoRoot()
-	work := t.TempDir()
+	tmp := t.TempDir()
+	work := filepath.Join(tmp, "module_cdn_auto")
 	binDir := t.TempDir()
 
 	if out, err := runCmd(root, os.Environ(), "go", "build", "-o", filepath.Join(binDir, "terraform-provider-fastly-beta"), "."); err != nil {
@@ -37,7 +38,9 @@ func TestAccFastlyServiceCDNAuto_module(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	copyDir(t, filepath.Join(root, "internal/acceptance_tests/testdata/module_cdn_auto"), work)
+	blocks := filepath.Join(root, "internal/acceptance_tests/blocks")
+	copyDir(t, filepath.Join(blocks, "module_cdn_auto"), work)
+	copyDir(t, filepath.Join(blocks, "module_cdn_auto_service"), filepath.Join(tmp, "module_cdn_auto_service"))
 
 	env := append(os.Environ(), "TF_CLI_CONFIG_FILE="+rc, "TF_IN_AUTOMATION=1", "TF_INPUT=0")
 	tf := func(args ...string) (string, error) { return runCmd(work, env, tfPath, args...) }
