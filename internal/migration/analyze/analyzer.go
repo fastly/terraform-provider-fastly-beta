@@ -96,6 +96,7 @@ func (a *Analyzer) Analyze(ctx context.Context, workingDir string) (Result, erro
 		}
 		a.analyzeFile(state, file)
 	}
+	checkSnippetOwnership(state)
 	a.findReferences(state)
 	a.checkSourceProviderVersion(state)
 
