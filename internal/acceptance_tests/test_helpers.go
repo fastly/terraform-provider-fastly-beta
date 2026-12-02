@@ -14,6 +14,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/hashicorp/terraform-plugin-testing/config"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
@@ -11915,4 +11916,37 @@ func ConfigComputeAutoWithLoggingFOS(serviceName, domainName, loggerName string)
 		"internal/acceptance_tests/blocks/logging_fos_nested.tf",
 		"internal/acceptance_tests/blocks/package.tf",
 	)
+}
+
+// ConfigCDNAutoVariables builds domains and backends with dynamic blocks; pair with CDNAutoVariables.
+func ConfigCDNAutoVariables() string {
+	return RenderBlock("internal/acceptance_tests/blocks/service_cdn_auto_variables.tf", nil)
+}
+
+// CDNAutoVariables builds ConfigVariables; backends are name/address pairs.
+func CDNAutoVariables(name string, domains []string, backends [][2]string) config.Variables {
+	domainVars := make([]config.Variable, 0, len(domains))
+	for _, d := range domains {
+		domainVars = append(domainVars, config.StringVariable(d))
+	}
+	backendVars := make([]config.Variable, 0, len(backends))
+	for _, b := range backends {
+		backendVars = append(backendVars, config.ObjectVariable(map[string]config.Variable{
+			"name":    config.StringVariable(b[0]),
+			"address": config.StringVariable(b[1]),
+		}))
+	}
+	return config.Variables{
+		"name":     config.StringVariable(name),
+		"domains":  config.ListVariable(domainVars...),
+		"backends": config.ListVariable(backendVars...),
+	}
+}
+
+// ConfigCDNAutoDynamicUnknownAtPlan builds backends from another resource's output.
+func ConfigCDNAutoDynamicUnknownAtPlan(serviceName, domainName string) string {
+	return RenderBlock("internal/acceptance_tests/blocks/service_cdn_auto_dynamic_unknown_at_plan.tf", map[string]string{
+		"SERVICE_NAME": serviceName,
+		"DOMAIN_NAME":  domainName,
+	})
 }
