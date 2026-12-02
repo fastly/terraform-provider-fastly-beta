@@ -676,6 +676,10 @@ func (a *Analyzer) analyzeServiceBody(
 		if block.Type != "product_enablement" {
 			a.applyRule(state, rule, block.TypeRange, resourceType, resourceName)
 		}
+		if resourceType == "fastly_service_vcl" && block.Type == "rate_limiter" {
+			analyzeRateLimiter(state, block, body)
+			continue // The enclosing reshape rule covers the response and scalar fields.
+		}
 		a.analyzeNestedBlock(state, block, resourceType, resourceName)
 	}
 }

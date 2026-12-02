@@ -655,3 +655,22 @@ unrecognized fields. Do not publish raw HCL, state, plans or recovery backups.
 Backups contain original unredacted HCL, are private outside the repository
 and remain until manually removed. Existing source file permissions are
 preserved.
+
+### CDN rate limiters
+
+The migrator preserves the order of SDKv2 client keys and HTTP methods when
+converting their comma-separated strings to lists. For a string variable it
+emits a Terraform expression that performs the SDKv2 conversion at plan time.
+A singleton `response` block becomes a `response` object. Existing
+name-to-ID comprehensions use the target's computed `rate_limiter_id`.
+
+Use a known action and the matching response shape. The analyzer rejects
+configured IDs, malformed literal lists, unsupported limit values and
+unresolved literal dictionary or response-object names. Dictionary item
+resources remain subject to their own migration rules.
+
+Run `make test-migration-rate-limiter-config` for offline schema validation.
+With Edge Rate Limiting enabled on an isolated account, set `FASTLY_API_TOKEN`
+and run `make test-migration-rate-limiter-live`. The live scenario creates
+and destroys a test service and compares its active version, rate limiter ID
+and settings across the state move.
