@@ -11972,3 +11972,20 @@ func ConfigCDNAutoImportDefaults(serviceName, domainName, extra string) string {
 		"EXTRA":        extra,
 	})
 }
+
+// ConfigCDNAutoDynamicReferences returns a CDN auto config whose conditions, healthchecks and
+// backends come from variables while a director, header and the backends reference them.
+func ConfigCDNAutoDynamicReferences() string {
+	return RenderBlock("internal/acceptance_tests/blocks/service_cdn_auto_dynamic_references.tf", nil)
+}
+
+// ConfigFastlyRoutingConfigNestedDynamic returns a CDN service and a routing config whose
+// path, rule and condition blocks are all dynamic.
+func ConfigFastlyRoutingConfigNestedDynamic(serviceName, routingConfigName string) string {
+	service := ConfigServiceCDNBasic(serviceName)
+	rc := RenderBlock("internal/acceptance_tests/blocks/fastly_routing_config_auto_nested_dynamic.tf", map[string]string{
+		"ROUTING_CONFIG_NAME": routingConfigName,
+		"SERVICE_ID_REF":      "fastly_service_cdn.test.id",
+	})
+	return joinBlocks(service, rc)
+}
