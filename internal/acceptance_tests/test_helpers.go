@@ -11950,3 +11950,25 @@ func ConfigCDNAutoDynamicUnknownAtPlan(serviceName, domainName string) string {
 		"DOMAIN_NAME":  domainName,
 	})
 }
+
+// ConfigCDNAutoCount returns a config that creates services with count.
+func ConfigCDNAutoCount() string {
+	return RenderBlock("internal/acceptance_tests/blocks/service_cdn_auto_count.tf", nil)
+}
+
+// ConfigCDNAutoConditionalNulls returns a CDN auto config whose backend attributes
+// are null-able variables and whose backend block is conditional.
+func ConfigCDNAutoConditionalNulls() string {
+	return RenderBlock("internal/acceptance_tests/blocks/service_cdn_auto_conditional_nulls.tf", nil)
+}
+
+// ConfigCDNAutoImportDefaults returns a CDN auto config that leaves force_destroy
+// and reuse at their defaults unless extra sets them, so an imported service should
+// plan as a no-op.
+func ConfigCDNAutoImportDefaults(serviceName, domainName, extra string) string {
+	return RenderBlock("internal/acceptance_tests/blocks/service_cdn_auto_import_defaults.tf", map[string]string{
+		"SERVICE_NAME": serviceName,
+		"DOMAIN_NAME":  domainName,
+		"EXTRA":        extra,
+	})
+}
