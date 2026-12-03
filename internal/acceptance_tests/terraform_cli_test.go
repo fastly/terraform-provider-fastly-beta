@@ -232,6 +232,31 @@ func TestAccFastlyServiceCDNAuto_importBlock(t *testing.T) {
 	cli.noChanges(vars)
 }
 
+// The import plan can't be empty for Compute because package.filename is local-only, but
+// applying it must not re-upload the package or create a new version.
+func TestAccFastlyServiceComputeAuto_importBlock(t *testing.T) {
+	cli := newTerraformCLI(t, "service_compute_auto_import_block")
+
+	name := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
+	cli.writeFile("inputs.tfvars", fmt.Sprintf("name         = %q\ndomain       = %q\npackage_path = %q\n", name, fmt.Sprintf("%s.example.com", acctest.RandString(10)), GetPackagePath()))
+	vars := "inputs.tfvars"
+
+	cli.must("init")
+	cli.destroyOnCleanup(name, &vars)
+	cli.must("apply", "-auto-approve", "-var-file="+vars)
+	id := strings.TrimSpace(cli.must("output", "-raw", "id"))
+	version := strings.TrimSpace(cli.must("output", "-raw", "active_version"))
+
+	cli.must("state", "rm", "fastly_service_compute_auto.www")
+	cli.writeFile("import.tf", fmt.Sprintf("import {\n  to = fastly_service_compute_auto.www\n  id = %q\n}\n", id))
+
+	cli.must("apply", "-auto-approve", "-var-file="+vars)
+	if got := strings.TrimSpace(cli.must("output", "-raw", "active_version")); got != version {
+		t.Errorf("active_version after import = %s, want %s (import re-uploaded the package and created a new version)", got, version)
+	}
+	cli.noChanges(vars)
+}
+
 func runCmd(dir string, env []string, name string, args ...string) (string, error) {
 	cmd := exec.Command(name, args...)
 	cmd.Dir = dir

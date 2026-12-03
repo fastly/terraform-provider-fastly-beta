@@ -88,6 +88,20 @@ func TestEqual(t *testing.T) {
 			expected: true,
 		},
 		{
+			name: "imported state (hash only) matches a configured filename",
+			a:    []Model{{Filename: types.StringValue("pkg.tar.gz")}},
+			b:    []Model{{SourceCodeHash: types.StringValue("abc")}},
+
+			expected: true,
+		},
+		{
+			name: "imported state with a different configured hash is a change",
+			a:    []Model{{Filename: types.StringValue("pkg.tar.gz"), SourceCodeHash: types.StringValue("new")}},
+			b:    []Model{{SourceCodeHash: types.StringValue("old")}},
+
+			expected: false,
+		},
+		{
 			name:     "different lengths",
 			a:        []Model{{}},
 			b:        []Model{},
@@ -289,5 +303,20 @@ func TestReadForVersionForceRefreshFetchesHashForEmptyState(t *testing.T) {
 	}
 	if calls.Load() != 1 {
 		t.Fatalf("refresh made %d API calls, want 1", calls.Load())
+	}
+}
+
+func TestMergeUnchanged(t *testing.T) {
+	imported := []Model{{SourceCodeHash: types.StringValue("abc")}}
+	plan := []Model{{Filename: types.StringValue("pkg.tar.gz"), SourceCodeHash: types.StringUnknown()}}
+
+	got := MergeUnchanged(imported, plan)
+	if got[0].Filename.ValueString() != "pkg.tar.gz" || got[0].SourceCodeHash.ValueString() != "abc" {
+		t.Fatalf("imported state should take the planned filename and keep its hash, got %+v", got[0])
+	}
+
+	configured := []Model{{Filename: types.StringValue("old.tar.gz"), SourceCodeHash: types.StringValue("abc")}}
+	if got := MergeUnchanged(configured, plan); got[0].Filename.ValueString() != "old.tar.gz" {
+		t.Fatalf("state with a local source must be returned unchanged, got %+v", got[0])
 	}
 }

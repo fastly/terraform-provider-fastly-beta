@@ -376,6 +376,9 @@ under `internal/acceptance_tests/blocks/`:
   `ImportBlockWithID` step only creates and checks a plan, it never applies the import. This test
   removes the service from state, applies a config-driven `import {}`, and asserts that
   `active_version` is unchanged and the follow-up plan is empty.
+- `TestAccFastlyServiceComputeAuto_importBlock` (`service_compute_auto_import_block/`): same reason as
+  above. It asserts that applying the import neither re-uploads the package nor creates a new
+  version, and that the follow-up plan is empty.
 
 They need `terraform` on `PATH` (or `TF_ACC_TERRAFORM_PATH` pointing at the binary, as the rest of
 the suite honours) as well as `FASTLY_API_TOKEN`. Inherited `TF_CLI_ARGS*`, `TF_DATA_DIR`,
