@@ -132,20 +132,22 @@ TRACE="$WORK_DIR/provider-trace.log"
 : > "$TRACE"
 export FASTLY_DEBUG_MODE=true TF_LOG=TRACE TF_LOG_PATH="$TRACE"
 terraform plan -input=false -out="$WORK_DIR/move.tfplan"
-unset FASTLY_DEBUG_MODE TF_LOG TF_LOG_PATH
 terraform show -json "$WORK_DIR/move.tfplan" > "$WORK_DIR/move-plan.json"
 jq -e '[.resource_changes[] | {from:.previous_address,to:.address,actions:.change.actions}] ==
     [{from:"fastly_compute_acl.blocklist",to:"fastly_acl.blocklist",actions:["no-op"]}]' \
     "$WORK_DIR/move-plan.json" >/dev/null ||
     { echo "Expected exactly one no-op move. Plan: $(jq -c '[.resource_changes[] | {previous_address,address,actions:.change.actions}]' "$WORK_DIR/move-plan.json")" >&2; exit 1; }
-calls="$(grep -a -E -o 'http\.Request \(dump\): \\?"[A-Z]+ [^ ]+' "$TRACE" |
-    sed -E 's/^.*"([A-Z]+ )/\1/' | sort -u || true)"
-unsafe="$(awk '$1 !~ /^(GET|HEAD)$/ {print}' <<< "$calls")"
-[[ -z "$unsafe" ]] || { echo "Unexpected mutating API requests while planning: $unsafe" >&2; exit 1; }
 
 PHASE=target-apply
 terraform apply -input=false "$WORK_DIR/move.tfplan"
 terraform plan -input=false -detailed-exitcode
+unset FASTLY_DEBUG_MODE TF_LOG TF_LOG_PATH
+calls="$(grep -a -E -o 'http\.Request \(dump\): \\?"[A-Z]+ [^ ]+' "$TRACE" |
+    sed -E 's/^.*"([A-Z]+ )/\1/' | sort -u || true)"
+awk -v id="$ACL_ID" '$1 ~ /^(GET|HEAD)$/ && index($2, "/resources/acls/" id) == 1 {found=1} END {exit !found}' <<< "$calls" ||
+    { echo "No read of ACL $ACL_ID captured in the provider trace" >&2; exit 1; }
+unsafe="$(awk '$1 !~ /^(GET|HEAD)$/ {print}' <<< "$calls")"
+[[ -z "$unsafe" ]] || { echo "Unexpected mutating API requests during migration: $unsafe" >&2; exit 1; }
 terraform output -json acl | jq -S . > "$WORK_DIR/acl-after.json"
 cmp "$WORK_DIR/acl-before.json" "$WORK_DIR/acl-after.json"
 terraform state pull | jq -e '[.resources[] | select(.mode=="managed") | .type] == ["fastly_acl"]' >/dev/null
@@ -154,7 +156,7 @@ PHASE=verify
 body="$(api GET "/resources/acls/$ACL_ID/entries")"
 jq -e '[.entries[] | select(.prefix == "203.0.113.0/24" and .action == "BLOCK")] | length == 1' >/dev/null <<< "$body" ||
     { echo "Entry added outside Terraform is missing. Response: $body" >&2; exit 1; }
-echo "[INFO] One no-op move, unchanged ID and name, no mutating requests while planning, entries untouched"
+echo "[INFO] One no-op move, unchanged ID and name, no mutating requests during migration, entries untouched"
 
 PHASE=cleanup
 terraform destroy -auto-approve -input=false
