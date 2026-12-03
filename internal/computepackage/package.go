@@ -75,19 +75,50 @@ func Equal(a, b []Model) bool {
 	aModel := a[0]
 	bModel := b[0]
 
-	// Always compare content and filename
+	// An imported package has only source_code_hash: the API never returns the local filename or content.
+	// Comparing against it would re-upload an identical package and create a new version. Without a
+	// known hash there is nothing to compare, so a source-less side is a real difference.
+	if importedWithHash(aModel) || importedWithHash(bModel) {
+		return hashesEqualIfBothSet(aModel, bModel)
+	}
+
 	if !stringValuesEqual(aModel.Content, bModel.Content) ||
 		!stringValuesEqual(aModel.Filename, bModel.Filename) {
 		return false
 	}
 
-	// Only compare SourceCodeHash if it's explicitly set in BOTH packages
-	// This allows the API to populate the hash without triggering changes
-	aHashSet := !aModel.SourceCodeHash.IsNull() && !aModel.SourceCodeHash.IsUnknown()
-	bHashSet := !bModel.SourceCodeHash.IsNull() && !bModel.SourceCodeHash.IsUnknown()
+	return hashesEqualIfBothSet(aModel, bModel)
+}
+
+// MergeUnchanged returns the state package to persist when Equal reported no change. An imported state
+// has no local source, so it takes the planned filename/content to match the config.
+func MergeUnchanged(state, plan []Model) []Model {
+	if len(state) == 0 || len(plan) == 0 || hasLocalSource(state[0]) {
+		return state
+	}
+	merged := state[0]
+	merged.Content = plan[0].Content
+	merged.Filename = plan[0].Filename
+	return []Model{merged}
+}
+
+func importedWithHash(m Model) bool {
+	return !hasLocalSource(m) && !m.SourceCodeHash.IsNull() && !m.SourceCodeHash.IsUnknown()
+}
+
+func hasLocalSource(m Model) bool {
+	return (!m.Content.IsNull() && !m.Content.IsUnknown() && m.Content.ValueString() != "") ||
+		(!m.Filename.IsNull() && !m.Filename.IsUnknown() && m.Filename.ValueString() != "")
+}
+
+// hashesEqualIfBothSet compares source_code_hash only when explicitly set in both packages,
+// so an API-populated hash does not trigger changes.
+func hashesEqualIfBothSet(a, b Model) bool {
+	aHashSet := !a.SourceCodeHash.IsNull() && !a.SourceCodeHash.IsUnknown()
+	bHashSet := !b.SourceCodeHash.IsNull() && !b.SourceCodeHash.IsUnknown()
 
 	if aHashSet && bHashSet {
-		return stringValuesEqual(aModel.SourceCodeHash, bModel.SourceCodeHash)
+		return stringValuesEqual(a.SourceCodeHash, b.SourceCodeHash)
 	}
 
 	return true

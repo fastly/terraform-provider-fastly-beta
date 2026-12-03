@@ -1579,7 +1579,7 @@ func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 		plan.Backend = backend.MatchOrder(state.Backend, plan.Backend)
 		plan.Dictionary = dictionary.MatchOrder(state.Dictionary, plan.Dictionary)
 		plan.ResourceLink = resourcelink.MatchOrder(state.ResourceLink, plan.ResourceLink)
-		plan.Package = state.Package
+		plan.Package = computepackage.MergeUnchanged(state.Package, plan.Package)
 		plan.LoggingBlobStorage = loggingblobstorage.ComputeMatchOrder(state.LoggingBlobStorage, plan.LoggingBlobStorage)
 		plan.LoggingCloudfiles = loggingcloudfiles.ComputeMatchOrder(state.LoggingCloudfiles, plan.LoggingCloudfiles)
 		plan.LoggingOpenStack = loggingopenstack.ComputeMatchOrder(state.LoggingOpenStack, plan.LoggingOpenStack)
@@ -1635,6 +1635,7 @@ func (r *Resource) Delete(ctx context.Context, req resource.DeleteRequest, resp 
 
 func (r *Resource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+	resp.Diagnostics.Append(service.SeedImportDefaults(ctx, &resp.State)...)
 	resp.Diagnostics.Append(resp.Private.SetKey(ctx, computePackageImportedPrivateKey, []byte("true"))...)
 }
 
