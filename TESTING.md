@@ -365,7 +365,7 @@ func ConfigBackendBasic(serviceName, domainName, backendName string) string {
 ### Testing Terraform Modules
 
 plugin-testing never installs local modules (`terraform init` leaves them uninstalled), so
-`TestAccFastlyServiceCDNAuto_module`, `_forEach` and `_importBlock` drive the real `terraform` CLI instead: it builds the
+`TestAccFastlyServiceCDNAuto_module`, `_forEach` and the `_importBlock` tests drive the real `terraform` CLI instead: it builds the
 provider, points `dev_overrides` at it, and runs init/validate/apply/plan/destroy against the
 fixtures in `internal/acceptance_tests/blocks/service_cdn_auto_module/` (root module) and
 `blocks/service_cdn_auto_module_child/` (child module). It needs `terraform` on

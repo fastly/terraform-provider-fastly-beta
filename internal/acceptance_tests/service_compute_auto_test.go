@@ -300,7 +300,7 @@ func TestAccFastlyServiceComputeAuto_resourceLinkImport(t *testing.T) {
 				ResourceName:            "fastly_service_compute_auto.test",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"force_destroy", "package", "reuse"},
+				ImportStateVerifyIgnore: []string{"force_destroy", "package"},
 			},
 		},
 	})
@@ -495,7 +495,7 @@ func TestAccFastlyServiceComputeAuto_ACLResourceLinkImport(t *testing.T) {
 				ResourceName:            "fastly_service_compute_auto.test",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"force_destroy", "package", "reuse"},
+				ImportStateVerifyIgnore: []string{"force_destroy", "package"},
 			},
 		},
 	})
@@ -640,7 +640,7 @@ func TestAccFastlyServiceComputeAuto_import(t *testing.T) {
 				ResourceName:            "fastly_service_compute_auto.test",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"force_destroy", "package", "reuse"},
+				ImportStateVerifyIgnore: []string{"force_destroy", "package"},
 			},
 		},
 	})
