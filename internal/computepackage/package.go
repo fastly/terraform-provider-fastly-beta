@@ -76,8 +76,9 @@ func Equal(a, b []Model) bool {
 	bModel := b[0]
 
 	// An imported package has only source_code_hash: the API never returns the local filename or content.
-	// Comparing against it would re-upload an identical package and create a new version.
-	if !hasLocalSource(aModel) || !hasLocalSource(bModel) {
+	// Comparing against it would re-upload an identical package and create a new version. Without a
+	// known hash there is nothing to compare, so a source-less side is a real difference.
+	if importedWithHash(aModel) || importedWithHash(bModel) {
 		return hashesEqualIfBothSet(aModel, bModel)
 	}
 
@@ -99,6 +100,10 @@ func MergeUnchanged(state, plan []Model) []Model {
 	merged.Content = plan[0].Content
 	merged.Filename = plan[0].Filename
 	return []Model{merged}
+}
+
+func importedWithHash(m Model) bool {
+	return !hasLocalSource(m) && !m.SourceCodeHash.IsNull() && !m.SourceCodeHash.IsUnknown()
 }
 
 func hasLocalSource(m Model) bool {

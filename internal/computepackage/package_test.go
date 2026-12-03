@@ -102,6 +102,18 @@ func TestEqual(t *testing.T) {
 			expected: false,
 		},
 		{
+			name:     "filename against a source-less state with no hash is a change",
+			a:        []Model{{Filename: types.StringValue("pkg.tar.gz")}},
+			b:        []Model{{}},
+			expected: false,
+		},
+		{
+			name:     "filename against a source-less state with an unknown hash is a change",
+			a:        []Model{{Filename: types.StringValue("pkg.tar.gz")}},
+			b:        []Model{{SourceCodeHash: types.StringUnknown()}},
+			expected: false,
+		},
+		{
 			name:     "different lengths",
 			a:        []Model{{}},
 			b:        []Model{},

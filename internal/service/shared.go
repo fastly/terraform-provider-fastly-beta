@@ -5,6 +5,9 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/fastly/go-fastly/v19/fastly"
@@ -125,6 +128,14 @@ func BoolValue(v types.Bool) bool {
 		return false
 	}
 	return v.ValueBool()
+}
+
+// SeedImportDefaults sets force_destroy and reuse to false in imported state. Schema defaults only
+// apply at plan time, so leaving them null makes the first plan after import show an update.
+func SeedImportDefaults(ctx context.Context, state *tfsdk.State) diag.Diagnostics {
+	diags := state.SetAttribute(ctx, path.Root("force_destroy"), false)
+	diags.Append(state.SetAttribute(ctx, path.Root("reuse"), false)...)
+	return diags
 }
 
 func StringPointerOrDefault(v *string, fallback string) types.String {
