@@ -4,6 +4,12 @@
 set -euo pipefail
 umask 077
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+fixture_set="${1-traffic}"
+if (( $# > 1 )) || [[ "$fixture_set" != traffic && "$fixture_set" != rate_limiter ]]; then
+    printf 'Usage: %s [traffic|rate_limiter]\n' "${0##*/}" >&2
+    exit 2
+fi
+FIXTURES="$REPO_ROOT/internal/migration/migrate/testdata/$fixture_set"
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/tf-migrate-traffic-config.XXXXXX")"
 trap 'rm -rf -- "$WORK_DIR"' EXIT
 unset TF_DATA_DIR TF_WORKSPACE TF_CLI_ARGS TF_CLI_ARGS_validate TF_LOG TF_LOG_PATH FASTLY_DEBUG_MODE
@@ -22,7 +28,6 @@ provider_installation {
 }
 TFRC
 export TF_CLI_CONFIG_FILE="$WORK_DIR/override.tfrc"
-FIXTURES="$REPO_ROOT/internal/migration/migrate/testdata/traffic"
 cat > "$WORK_DIR/legacy.lock.hcl" <<'HCL'
 provider "registry.terraform.io/fastly/fastly" {
   version = "10.3.0"

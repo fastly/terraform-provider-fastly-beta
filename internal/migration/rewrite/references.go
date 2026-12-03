@@ -94,8 +94,9 @@ func (e References) Inspect(body *hclsyntax.Body) ReferenceInspection {
 }
 
 type referenceScanner struct {
-	edit   References
-	result ReferenceInspection
+	edit              References
+	result            ReferenceInspection
+	snippetProjection *hclsyntax.ForExpr
 }
 
 func (s *referenceScanner) problem(r hcl.Range, message string) {
@@ -289,7 +290,10 @@ func (s *referenceScanner) body(body *hclsyntax.Body, blockType, self string, sh
 			maps.Copy(dynamicShadow, childShadow)
 			dynamicShadow[iterator] = true
 		}
+		previous := s.snippetProjection
+		s.snippetProjection = snippetContentProjection(block)
 		s.body(block.Body, block.Type, childSelf, childShadow, dynamicShadow)
+		s.snippetProjection = previous
 	}
 }
 
@@ -353,7 +357,9 @@ func (s *referenceScanner) chain(c referenceChain, shadow map[string]bool, self 
 				s.attribute(tail[0], path)
 			}
 		} else if block, id, newID, ok := s.edit.Registry.ReferenceIdentityCollection(sourceType, targetType, tail[0].name); ok &&
-			!splat && s.rewriteIdentityProjection(projections[c.rng.Start.Byte], id, newID) {
+			!splat && (s.rewriteIdentityProjection(projections[c.rng.Start.Byte], id, newID) ||
+			(sourceType == "fastly_service_vcl" && tail[0].name == "dynamicsnippet" && id == newID &&
+				s.snippetProjection != nil && projections[c.rng.Start.Byte] == s.snippetProjection)) {
 			if block != tail[0].name {
 				s.attribute(tail[0], block)
 			}

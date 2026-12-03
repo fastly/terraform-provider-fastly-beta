@@ -47,16 +47,19 @@ func findResource(body *hclsyntax.Body, typ, name string) *hclsyntax.Block {
 }
 
 func matchingBodies(body *hclsyntax.Body, path []string) []*hclsyntax.Body {
-	if len(path) == 0 {
-		return []*hclsyntax.Body{body}
-	}
-	var result []*hclsyntax.Body
-	for _, block := range body.Blocks {
-		if block.Type == path[0] {
-			result = append(result, matchingBodies(block.Body, path[1:])...)
+	matches := []*hclsyntax.Body{body}
+	for _, name := range path {
+		var children []*hclsyntax.Body
+		for _, parent := range matches {
+			for _, block := range parent.Blocks {
+				if block.Type == name {
+					children = append(children, block.Body)
+				}
+			}
 		}
+		matches = children
 	}
-	return result
+	return matches
 }
 
 type replacement struct {

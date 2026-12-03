@@ -76,6 +76,7 @@ type NestedModel struct {
 	SSLCertHostname     types.String `tfsdk:"ssl_cert_hostname"`
 	SSLCheckCert        types.Bool   `tfsdk:"ssl_check_cert"`
 	SSLCiphers          types.String `tfsdk:"ssl_ciphers"`
+	SSLClientCert       types.String `tfsdk:"ssl_client_cert"`
 	SSLClientSecrets    types.Object `tfsdk:"ssl_client_secrets"`
 	SSLSNIHostname      types.String `tfsdk:"ssl_sni_hostname"`
 	UseSSL              types.Bool   `tfsdk:"use_ssl"`
@@ -83,25 +84,20 @@ type NestedModel struct {
 }
 
 var sslClientSecretsAttributeTypes = map[string]attr.Type{
-	"ssl_client_cert": types.StringType,
-	"ssl_client_key":  types.StringType,
+	"ssl_client_key": types.StringType,
 }
 
-func NewSSLClientSecretsObject(cert types.String, key types.String) types.Object {
+func NewSSLClientKeyObject(key types.String) types.Object {
 	return types.ObjectValueMust(
 		sslClientSecretsAttributeTypes,
 		map[string]attr.Value{
-			"ssl_client_cert": cert,
-			"ssl_client_key":  key,
+			"ssl_client_key": key,
 		},
 	)
 }
 
 func defaultSSLClientSecretsObject() types.Object {
-	return NewSSLClientSecretsObject(
-		types.StringValue(DefaultSSLClientCert),
-		types.StringValue(DefaultSSLClientKey),
-	)
+	return NewSSLClientKeyObject(types.StringValue(DefaultSSLClientKey))
 }
 
 func sslClientSecretValue(secrets types.Object, name string, fallback string) types.String {
@@ -120,10 +116,6 @@ func sslClientSecretValue(secrets types.Object, name string, fallback string) ty
 	}
 
 	return stringValue
-}
-
-func (n NestedModel) SSLClientCert() types.String {
-	return sslClientSecretValue(n.SSLClientSecrets, "ssl_client_cert", DefaultSSLClientCert)
 }
 
 func (n NestedModel) SSLClientKey() types.String {
@@ -155,7 +147,7 @@ func (n NestedModel) ModelsEqual(other NestedModel) bool {
 		service.StringValue(n.SSLCertHostname) == service.StringValue(other.SSLCertHostname) &&
 		service.BoolValue(n.SSLCheckCert) == service.BoolValue(other.SSLCheckCert) &&
 		service.StringValue(n.SSLCiphers) == service.StringValue(other.SSLCiphers) &&
-		service.StringValue(n.SSLClientCert()) == service.StringValue(other.SSLClientCert()) &&
+		service.StringValue(n.SSLClientCert) == service.StringValue(other.SSLClientCert) &&
 		service.StringValue(n.SSLClientKey()) == service.StringValue(other.SSLClientKey()) &&
 		service.StringValue(n.SSLSNIHostname) == service.StringValue(other.SSLSNIHostname) &&
 		service.BoolValue(n.UseSSL) == service.BoolValue(other.UseSSL) &&
@@ -308,18 +300,17 @@ func CommonAttributes() map[string]schema.Attribute {
 			Default:     stringdefault.StaticString(DefaultSSLCiphers),
 			Description: "Cipher list for TLS connections to this backend.",
 		},
+		"ssl_client_cert": schema.StringAttribute{
+			Optional:    true,
+			Computed:    true,
+			Default:     stringdefault.StaticString(DefaultSSLClientCert),
+			Description: "Client certificate used when connecting to the backend. This is a public certificate and is not marked sensitive; the matching private key belongs in `ssl_client_secrets`.",
+		},
 		"ssl_client_secrets": schema.SingleNestedAttribute{
 			Optional:    true,
 			Computed:    true,
-			Description: "Sensitive client certificate and key values used when connecting to the backend.",
+			Description: "Sensitive client key value used when connecting to the backend.",
 			Attributes: map[string]schema.Attribute{
-				"ssl_client_cert": schema.StringAttribute{
-					Optional:    true,
-					Computed:    true,
-					Sensitive:   true,
-					Default:     stringdefault.StaticString(DefaultSSLClientCert),
-					Description: "Client certificate used when connecting to the backend.",
-				},
 				"ssl_client_key": schema.StringAttribute{
 					Optional:    true,
 					Computed:    true,
@@ -483,10 +474,8 @@ func preserveExplicitEmptySSLClientSecrets(current, previous NestedModel) Nested
 		return current
 	}
 	attrs := previous.SSLClientSecrets.Attributes()
-	cert, certOK := attrs["ssl_client_cert"].(types.String)
-	key, keyOK := attrs["ssl_client_key"].(types.String)
-	if !certOK || !keyOK || cert.IsNull() || key.IsNull() ||
-		cert.IsUnknown() || key.IsUnknown() || cert.ValueString() != "" || key.ValueString() != "" {
+	key, ok := attrs["ssl_client_key"].(types.String)
+	if !ok || key.IsNull() || key.IsUnknown() || key.ValueString() != "" {
 		return current
 	}
 	current.SSLClientSecrets = previous.SSLClientSecrets

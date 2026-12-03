@@ -76,6 +76,18 @@ func compileResource(
 	// Group every authorized flat field by its parent and destination.
 	// Preserve the legacy block names until every nested edit is finished.
 	edits = append(edits, compileServiceObjects(key, actions, autoType)...)
+	// The registry's cdn-block-rate-limiter rule authorizes reshaping the
+	// nested rate_limiter HCL block. Schedule these edits once per service:
+	// each edit visits every matching block.
+	if slices.ContainsFunc(actions, func(a selectedAction) bool { return a.rule.ID == "cdn-block-rate-limiter" }) {
+		for _, field := range []string{"client_key", "http_methods"} {
+			edits = append(edits, rewrite.SplitCSV{File: key.file, ResourceType: key.typ, ResourceName: key.name, Parent: "rate_limiter", Attribute: field})
+		}
+		edits = append(edits, rewrite.NestObject{
+			File: key.file, ResourceType: key.typ, ResourceName: key.name,
+			Parents: []string{"rate_limiter"}, Target: "response", FromBlock: true,
+		})
+	}
 	foundResource := false
 	for _, a := range actions {
 		rule := a.rule
@@ -98,11 +110,11 @@ func compileResource(
 				if edit != nil {
 					edits = append(edits, edit)
 				}
-				// The SDKv2 S3 and Cloud Files message type defaults differ
+				// The SDKv2 S3, Cloud Files and Sumo Logic message type defaults differ
 				// from their Framework defaults for both CDN and Compute.
 				// Pin the old default only for an authorized block move.
 				block := strings.TrimPrefix(rule.Legacy, key.typ+".")
-				if value, ok := legacyStorageMessageTypeDefaults[block]; ok &&
+				if value, ok := legacyLoggingMessageTypeDefaults[block]; ok &&
 					rule.Support == compatibility.SupportAutomatic &&
 					rule.State == compatibility.StateMove &&
 					rule.Legacy == key.typ+"."+block &&
@@ -160,11 +172,10 @@ func backendTLSField(rule compatibility.Rule, legacyType, targetType string) (re
 		rule.State != compatibility.StateMove {
 		return rewrite.ObjectField{}, false
 	}
-	for _, name := range []string{"ssl_client_cert", "ssl_client_key"} {
-		if rule.Legacy == legacyType+".backend."+name &&
-			rule.Target == targetType+".backend.ssl_client_secrets."+name {
-			return rewrite.ObjectField{From: name, To: name}, true
-		}
+	const name = "ssl_client_key"
+	if rule.Legacy == legacyType+".backend."+name &&
+		rule.Target == targetType+".backend.ssl_client_secrets."+name {
+		return rewrite.ObjectField{From: name, To: name}, true
 	}
 	return rewrite.ObjectField{}, false
 }
@@ -187,6 +198,9 @@ func serviceObjectField(rule compatibility.Rule, legacyType, targetType string) 
 	object, member, ok := compatibility.TLSLoggingObjectRoute(source[1], source[2])
 	if !ok {
 		object, member, ok = compatibility.StorageLoggingObjectRoute(source[1], source[2])
+	}
+	if !ok && legacyType == "fastly_service_vcl" {
+		object, member, ok = compatibility.RemainingCDNLoggingObjectRoute(source[1], source[2])
 	}
 	if !ok || rule.Target != targetType+"."+source[1]+"."+object+"."+member {
 		return "", "", rewrite.ObjectField{}, false
@@ -265,8 +279,7 @@ func compileAttribute(key resourceKey, rule compatibility.Rule, autoType string)
 		case compatibility.HCLRename:
 			// The current provider declares the target rate_limiter_id
 			// Computed-only. Renaming a configured legacy value would make
-			// the generated HCL invalid even though the registry route is
-			// automatic; defer this to the dedicated rate-limiter migration.
+			// the generated HCL invalid. This route applies to ID references only.
 			if rule.ID == "cdn-rate-limiter-id" {
 				return nil, fmt.Errorf("rate_limiter_id is computed-only on the target provider")
 			}
@@ -329,7 +342,7 @@ func compileServiceBlock(key resourceKey, rule compatibility.Rule, autoType stri
 		// every necessary known field-level change. The rule remains the
 		// authority for the rest of the block's compatible shape.
 		if source[1] == target[1] {
-			if key.typ == "fastly_service_vcl" && (compatibility.IsTLSLoggingBlock(source[1]) || compatibility.IsStorageLoggingBlock(source[1])) {
+			if key.typ == "fastly_service_vcl" && (compatibility.IsTLSLoggingBlock(source[1]) || compatibility.IsStorageLoggingBlock(source[1]) || compatibility.IsRemainingCDNLoggingBlock(source[1])) {
 				return rewrite.AddStringDefault{
 					File: key.file, ResourceType: key.typ, ResourceName: key.name,
 					Parents: []string{source[1]}, Attribute: "format", Value: legacyVCLLoggingFormat(source[1]),

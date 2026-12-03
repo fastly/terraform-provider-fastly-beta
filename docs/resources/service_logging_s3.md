@@ -170,7 +170,7 @@ resource "fastly_service_compute_auto" "example" {
 
 Optional:
 
-- `access_key` (String, Sensitive) The access key for your S3 account. Not required if `iam_role` is provided. Can be set via the `FASTLY_S3_ACCESS_KEY` environment variable.
+- `access_key` (String) The access key for your S3 account. Not required if `iam_role` is provided. Can be set via the `FASTLY_S3_ACCESS_KEY` environment variable.
 - `iam_role` (String) The Amazon Resource Name (ARN) for the IAM role granting Fastly access to S3. Not required if `access_key` and `secret_key` are provided. Can be set via the `FASTLY_S3_IAM_ROLE` environment variable.
 - `secret_key` (String, Sensitive) The secret key for your S3 account. Not required if `iam_role` is provided. Can be set via the `FASTLY_S3_SECRET_KEY` environment variable.
 
@@ -202,8 +202,8 @@ activate a service version.
   Provide either `access_key` and `secret_key`, or `iam_role`. When this
   block is omitted entirely, defaults to the `FASTLY_S3_ACCESS_KEY`,
   `FASTLY_S3_SECRET_KEY`, and `FASTLY_S3_IAM_ROLE` environment variables.
-  `access_key` and `secret_key` are sensitive and never appear in plan
-  output.
+  `secret_key` is sensitive and never appears in plan output; `access_key`
+  is an identifier and is not marked sensitive.
 - `compression_codec` and `gzip_level` are mutually exclusive; setting both
   is rejected.
 - `server_side_encryption_kms_key_id` is required when `server_side_encryption`

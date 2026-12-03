@@ -96,8 +96,9 @@ hand, then run the migration again.
 
 ## Sensitive nested object transformations
 
-Legacy static CDN and Compute backend `ssl_client_cert` and `ssl_client_key`
-attributes are moved into the target `ssl_client_secrets = { ... }` object.
+Legacy static CDN and Compute backend `ssl_client_key` attributes are moved
+into the target `ssl_client_secrets = { ... }` object. `ssl_client_cert` is
+public material and stays a top-level backend attribute.
 The writer uses the exact original expression bytes and does not evaluate
 them, read referenced files, or resolve variables. Repeated backends are
 handled independently, preserving absent fields, explicit `null`, comments,
@@ -120,8 +121,8 @@ backend {
 backend {
   name = "origin"
   address = var.origin
+  ssl_client_cert = file(var.cert_file)
   ssl_client_secrets = {
-    ssl_client_cert = file(var.cert_file)
     ssl_client_key = local.client_key
   }
 }
@@ -293,8 +294,9 @@ For S3 and Cloud Files in both VCL and Compute, omitted or literal-null
 the Framework provider defaults these two endpoints to `"blank"`.
 Explicit message-type expressions and values are preserved.
 The target provider also represents *absent* backend TLS client credentials
-as a null optional `ssl_client_secrets` object rather than two empty
-strings; any nonempty API-returned certificate or key remains in state.
+as a null optional `ssl_client_secrets` object rather than an object holding an
+empty key; any nonempty API-returned key remains in state, and the top-level
+`ssl_client_cert` is always kept.
 BigQuery's omitted or null VCL format is pinned to its verified SDKv2
 default. The target exposes a defaulted BigQuery `format_version` which
 the legacy schema did not: review this extra default for your actual
@@ -364,6 +366,19 @@ default lists do not appear as a change on the first refresh.
 unchanged service ID, active version and traffic configuration, and a final
 no-op plan.
 
+## Remaining VCL logging endpoints and FOS (CDTOOL-1925)
+
+The VCL-07 migration provides reviewed HCL authentication rewrites and
+legacy format defaults for 14 logging endpoints, including SDKv2 10.3.0
+`logging_fos`. Sumo Logic also pins its legacy `message_type = "classic"`.
+`logging_logentries` remains unsupported. This ticket does not enable
+Compute FOS or unreviewed Compute token/password migrations.
+
+See [LOGGING_ENDPOINT_COVERAGE.md](LOGGING_ENDPOINT_COVERAGE.md) for the
+complete 29-type inventory, prerequisites, offline and live verification
+commands, and untested/entitlement-dependent scenarios. **Never apply**
+a migration plan proposing a remote Fastly service or endpoint change.
+
 ## Terraform reference rewriting
 
 References are resolved against **enabled resource conversions in the same
@@ -400,6 +415,20 @@ includes the `dynamicsnippet` block rename and the read-only rate-limiter ID
 rename where the registry authorizes it. Other collection projections, numeric
 positions into former sets, whole resource values and arbitrary nested output
 paths require explicit semantic evidence.
+
+For `fastly_service_dynamic_snippet_content`, the CLI also recognizes the
+SDKv2 `for_each` example keyed by snippet name, optionally filtered by
+`s.name == "literal"`, with `snippet_id = each.value.snippet_id`. The
+content resource retains its instance keys and `manage_snippets` setting.
+A legacy dynamic snippet with configured inline content and a separate
+potential writer for the same snippet blocks migration. Assign the content
+to one owner or select distinct snippets by service and name.
+
+Run `make test-migration-snippets-config` for local schema validation.
+With custom VCL enabled on an isolated Fastly test account, set
+`FASTLY_API_TOKEN` and run `make test-migration-snippets` to exercise
+the state move and compare the active version, VCL sources, snippet IDs
+and versionless content before and after migration.
 
 The following are deliberately blocked before any write:
 
@@ -626,3 +655,22 @@ unrecognized fields. Do not publish raw HCL, state, plans or recovery backups.
 Backups contain original unredacted HCL, are private outside the repository
 and remain until manually removed. Existing source file permissions are
 preserved.
+
+### CDN rate limiters
+
+The migrator preserves the order of SDKv2 client keys and HTTP methods when
+converting their comma-separated strings to lists. For a string variable it
+emits a Terraform expression that performs the SDKv2 conversion at plan time.
+A singleton `response` block becomes a `response` object. Existing
+name-to-ID comprehensions use the target's computed `rate_limiter_id`.
+
+Use a known action and the matching response shape. The analyzer rejects
+configured IDs, malformed literal lists, unsupported limit values and
+unresolved literal dictionary or response-object names. Dictionary item
+resources remain subject to their own migration rules.
+
+Run `make test-migration-rate-limiter-config` for offline schema validation.
+With Edge Rate Limiting enabled on an isolated account, set `FASTLY_API_TOKEN`
+and run `make test-migration-rate-limiter-live`. The live scenario creates
+and destroys a test service and compares its active version, rate limiter ID
+and settings across the state move.

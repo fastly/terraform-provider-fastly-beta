@@ -56,7 +56,7 @@ resource "fastly_service_backend" "origin" {
 
 - `check_interval` (Number) How often to run the health check in milliseconds. Must be between `1000` and `3600000`. Default `5000`.
 - `expected_response` (Number) The status code expected from the host. Default `200`.
-- `headers` (Set of String) Custom health check HTTP headers, each in `Name: value` form. This attribute is not marked sensitive, so values are shown in plan output and stored in state; avoid placing secrets such as API keys or bearer tokens here.
+- `headers` (Set of String, Sensitive) Custom health check HTTP headers, each in `Name: value` form. The whole set is marked sensitive because header values may contain secrets such as API keys or bearer tokens.
 - `http_version` (String) Whether to use version `1.0` or `1.1` HTTP. Default `1.1`.
 - `initial` (Number) When loading a config, the initial number of probes to be seen as OK. Default `3`.
 - `method` (String) Which HTTP method to use. Default `HEAD`.

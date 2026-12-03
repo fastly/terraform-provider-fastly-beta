@@ -28,7 +28,21 @@ func analyzeVCLBlockValues(state *analysisState, body *hclsyntax.Body) {
 		counts[block.Type]++
 	}
 	names := map[string]map[string]bool{}
+	// The API uses a single name namespace for static and dynamic snippets.
+	snippetKinds := map[string]string{}
 	for _, block := range body.Blocks {
+		if block.Type == "snippet" || block.Type == "dynamicsnippet" {
+			if attr := block.Body.Attributes["name"]; attr != nil {
+				if name, str, ok := rewrite.LiteralKey(attr.Expr); ok && str {
+					key := strings.TrimSpace(name)
+					if kind := snippetKinds[key]; kind != "" && kind != block.Type {
+						reject(attr.NameRange, "Static and dynamic snippets share a name.",
+							"Give each snippet a unique name within the service before migrating.")
+					}
+					snippetKinds[key] = block.Type
+				}
+			}
+		}
 		if counts[block.Type] < 2 || !slices.Contains(compatibility.VCLNameOrderedBlocks, block.Type) {
 			continue
 		}

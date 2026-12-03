@@ -10,9 +10,7 @@ resource "fastly_ngwaf_workspace_alert_mailing_list_integration" "test" {
   workspace_id = fastly_ngwaf_workspace.test.id
   description  = "{{.ALERT_DESCRIPTION}}"
 
-  authentication = {
-    address = "alerts@example.com"
-  }
+  address = "alerts@example.com"
 }
 
 data "fastly_ngwaf_workspace_alert_mailing_list_integrations" "test" {

@@ -97,17 +97,17 @@ func TestAttributesAddressValidator(t *testing.T) {
 	attrs := Attributes(Definition{
 		Type: "mailinglist",
 		ConfigAttrs: []ConfigAttribute{
-			{Name: "address", Description: "An email address.", Sensitive: true},
+			{Name: "address", Description: "An email address."},
 		},
 	})
 
-	authentication, ok := attrs["authentication"].(schema.SingleNestedAttribute)
-	require.True(t, ok)
+	_, hasAuthentication := attrs["authentication"]
+	require.False(t, hasAuthentication)
 
-	address, ok := authentication.Attributes["address"].(schema.StringAttribute)
+	address, ok := attrs["address"].(schema.StringAttribute)
 	require.True(t, ok)
 	require.True(t, address.Required)
-	require.True(t, address.Sensitive)
+	require.False(t, address.Sensitive)
 	require.NotEmpty(t, address.Validators)
 }
 
@@ -120,7 +120,7 @@ func TestAttributesRequiredStringValidators(t *testing.T) {
 	}{
 		{name: "webhook", sensitive: true, valid: "https://example.com/webhooks/test"},
 		{name: "key", sensitive: true, valid: "secret"},
-		{name: "address", sensitive: true, valid: "alerts@example.com", tooLong: strings.Repeat("a", 321)},
+		{name: "address", sensitive: false, valid: "alerts@example.com", tooLong: strings.Repeat("a", 321)},
 		{name: "host", valid: "https://example.atlassian.net"},
 		{name: "username", valid: "terraform"},
 		{name: "project", valid: "TF"},

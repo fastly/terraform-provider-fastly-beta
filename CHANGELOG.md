@@ -2,18 +2,27 @@
 
 ### BREAKING:
 
+- breaking(backend): `ssl_client_cert` is now a top-level, non-sensitive `backend` attribute (`fastly_service_backend`, `fastly_service_cdn_auto`, `fastly_service_compute_auto`); `ssl_client_secrets` now holds only `ssl_client_key` ([#259](https://github.com/fastly/terraform-provider-fastly-beta/pull/259))
+- breaking(ngwaf): `fastly_ngwaf_workspace_alert_mailing_list_integration` `authentication.address` is now a top-level, non-sensitive `address` and the `authentication` block is removed ([#259](https://github.com/fastly/terraform-provider-fastly-beta/pull/259))
+
 ### ENHANCEMENTS:
 
+- feat(migration): preserve name-keyed dynamic snippet content references during VCL service migration and flag conflicting content ownership before writing configuration ([#261](https://github.com/fastly/terraform-provider-fastly-beta/pull/261))
+- feat(migration): migrate CDN rate limiter client keys, HTTP methods and custom responses while preserving rate limiter ID references ([#262](https://github.com/fastly/terraform-provider-fastly-beta/pull/262))
+- feat(sensitive): mark HTTPS logging `header_value`, Sumo Logic `url` and healthcheck `headers` sensitive, and stop marking `authentication.email` (BigQuery, GCS, Google Pub/Sub) and `authentication.access_key` (DigitalOcean, Kinesis, S3) sensitive, aligning with the sensitive fields coverage ([#259](https://github.com/fastly/terraform-provider-fastly-beta/pull/259))
+- feat(migration): migrate the remaining 14 CDN logging endpoints, including Fastly Object Storage with SDKv2 10.3.0, and preserve the legacy Sumo Logic message type on CDN and Compute ([#258](https://github.com/fastly/terraform-provider-fastly-beta/pull/258))
 - feat(migration): move legacy `fastly_compute_acl` state to `fastly_acl` through Terraform `moved` blocks ([#257](https://github.com/fastly/terraform-provider-fastly-beta/pull/257))
 - feat(migration): add guarded storage/cloud logging authentication migrations for S3, GCS, BigQuery, Blob Storage, Cloud Files, DigitalOcean, OpenStack, Google Pub/Sub and Kinesis in CDN and Compute services, preserving expression-based credentials and rejecting ambiguous configurations ([#252](https://github.com/fastly/terraform-provider-fastly-beta/pull/252))
 - feat(migration): migrate legacy VCL condition, healthcheck, header, gzip, cache, request, response object and director blocks to `fastly_service_cdn_auto` ([#253](https://github.com/fastly/terraform-provider-fastly-beta/pull/253))
 
 ### BUG FIXES:
 
+- fix(logging_sftp): accept a configured password or SSH private key whose value is unknown during Terraform validation ([#258](https://github.com/fastly/terraform-provider-fastly-beta/pull/258))
 - fix(migration): preserve legacy `classic` message type defaults for S3 and Cloud Files logging and normalize absent backend TLS client credentials to avoid unintended service plan changes during CDN/Compute state moves ([#252](https://github.com/fastly/terraform-provider-fastly-beta/pull/252))
 - fix(logging): accept unknown configured credentials during GCS, BigQuery, Blob Storage and Google Pub/Sub validation without requiring environment fallbacks; still reject missing or explicitly empty credentials ([#252](https://github.com/fastly/terraform-provider-fastly-beta/pull/252))
 
 ### Dependencies:
+- build(deps): `github.com/hashicorp/terraform-plugin-sdk/v2` from 2.40.1 to 2.41.1 ([#260](https://github.com/fastly/terraform-provider-fastly-beta/pull/260))
 
 ## 0.2.11 (November 24, 2026)
 

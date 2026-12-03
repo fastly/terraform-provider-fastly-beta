@@ -40,7 +40,7 @@ func sensitiveBody(body hcl.Body) bool {
 		}
 	}
 	for _, block := range syntaxBody.Blocks {
-		if compatibility.IsTLSLoggingBlock(block.Type) || compatibility.IsStorageLoggingBlock(block.Type) || sensitiveFieldName(block.Type) || sensitiveBody(block.Body) {
+		if compatibility.IsTLSLoggingBlock(block.Type) || compatibility.IsStorageLoggingBlock(block.Type) || compatibility.IsRemainingCDNLoggingBlock(block.Type) || sensitiveFieldName(block.Type) || sensitiveBody(block.Body) {
 			return true
 		}
 	}
@@ -49,10 +49,15 @@ func sensitiveBody(body hcl.Body) bool {
 
 func sensitiveFieldName(name string) bool {
 	switch name {
-	case "ssl_client_cert", "ssl_client_key", "ssl_client_secrets",
+	case "ssl_client_key", "ssl_client_secrets",
 		"ssl_ca_cert", "private_key", "authentication", "tls",
 		"api_key", "api_token", "header_value", "password", "token", "secret", "sensitive", "share_key":
 		return true
+	}
+	// The client certificate is public material; it must not match the
+	// generic "_cert" suffix below.
+	if name == "ssl_client_cert" {
+		return false
 	}
 	// Cover conventional prefixed credential names used by logging and
 	// integrations, without evaluating or inspecting their values.

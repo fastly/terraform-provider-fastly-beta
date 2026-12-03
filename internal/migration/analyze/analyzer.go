@@ -96,6 +96,7 @@ func (a *Analyzer) Analyze(ctx context.Context, workingDir string) (Result, erro
 		}
 		a.analyzeFile(state, file)
 	}
+	checkSnippetOwnership(state)
 	a.findReferences(state)
 	a.checkSourceProviderVersion(state)
 
@@ -675,6 +676,10 @@ func (a *Analyzer) analyzeServiceBody(
 		if block.Type != "product_enablement" {
 			a.applyRule(state, rule, block.TypeRange, resourceType, resourceName)
 		}
+		if resourceType == "fastly_service_vcl" && block.Type == "rate_limiter" {
+			analyzeRateLimiter(state, block, body)
+			continue // The enclosing reshape rule covers the response and scalar fields.
+		}
 		a.analyzeNestedBlock(state, block, resourceType, resourceName)
 	}
 }
@@ -727,6 +732,9 @@ func (a *Analyzer) analyzeNestedBlock(
 	}
 	if compatibility.IsStorageLoggingBlock(block.Type) {
 		analyzeStorageLoggingBlock(state, block, resourceType == "fastly_service_vcl")
+	}
+	if resourceType == "fastly_service_vcl" && compatibility.IsRemainingCDNLoggingBlock(block.Type) {
+		analyzeRemainingCDNLoggingBlock(state, block)
 	}
 	for name, attr := range block.Body.Attributes {
 		legacy := resourceType + "." + block.Type + "." + name

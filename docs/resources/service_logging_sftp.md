@@ -141,7 +141,7 @@ resource "fastly_service_compute_auto" "example" {
 ### Required
 
 - `address` (String) A hostname or IPv4 address of the SFTP server.
-- `authentication` (Attributes) Authentication credentials for the SFTP server. Exactly one of `password` or `secret_key` must be set; if both are set, `secret_key` is preferred by the API. (see [below for nested schema](#nestedatt--authentication))
+- `authentication` (Attributes) Authentication credentials for the SFTP server. Supply a nonempty `password` or `secret_key`. When both are set, `secret_key` is preferred by the API. (see [below for nested schema](#nestedatt--authentication))
 - `name` (String) The name for the real-time logging configuration. Must be unique within the service.
 - `path` (String) The path to upload log files to. If the path ends in `/` then it is treated as a directory.
 - `service_id` (String) Fastly service ID.
@@ -205,7 +205,7 @@ service version.
 
 - `authentication` groups credentials as the other logging endpoints do. It is
   required — there is no `FASTLY_SFTP_*` environment variable to default from.
-  Exactly one of `password` or `secret_key` must be set; if both are set, the
+  Supply a nonempty `password` or `secret_key`. When both are set, the
   API prefers `secret_key`. Both are sensitive and never appear in plan output.
 - `ssh_known_hosts` is required: a list of host keys for the hosts Terraform is
   allowed to connect to over SFTP.
