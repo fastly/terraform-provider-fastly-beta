@@ -111,7 +111,8 @@ api PATCH "/resources/acls/$ACL_ID/entries" -H 'Content-Type: application/json' 
     --data '{"entries":[{"op":"create","prefix":"203.0.113.0/24","action":"BLOCK"}]}' >/dev/null
 
 PHASE=rename
-sed -i 's/resource "fastly_compute_acl" "blocklist"/resource "fastly_acl" "blocklist"/; s/fastly_compute_acl\.blocklist\./fastly_acl.blocklist./g; s/version = "= '"$VERSION"'"/version = ">= 20.0.0"/' main.tf
+sed -i.bak 's/resource "fastly_compute_acl" "blocklist"/resource "fastly_acl" "blocklist"/; s/fastly_compute_acl\.blocklist\./fastly_acl.blocklist./g; s/version = "= '"$VERSION"'"/version = ">= 20.0.0"/' main.tf
+rm main.tf.bak
 cat > moved.tf <<'HCL'
 moved {
   from = fastly_compute_acl.blocklist
