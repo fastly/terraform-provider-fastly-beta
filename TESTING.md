@@ -362,6 +362,15 @@ func ConfigBackendBasic(serviceName, domainName, backendName string) string {
    - TestAcc<Resource>_importBasic (import scenarios in same file)
    - TestAcc<Resource>_importWithEdgeCases (if needed)
 
+### Testing Terraform Modules
+
+plugin-testing never installs local modules (`terraform init` leaves them uninstalled), so
+`TestAccFastlyServiceCDNAuto_module`, `_forEach` and `_importBlock` drive the real `terraform` CLI instead: it builds the
+provider, points `dev_overrides` at it, and runs init/validate/apply/plan/destroy against the
+fixtures in `internal/acceptance_tests/blocks/service_cdn_auto_module/` (root module) and
+`blocks/service_cdn_auto_module_child/` (child module). It needs `terraform` on
+`PATH` as well as `FASTLY_API_TOKEN`.
+
 ### Test Naming Conventions
 
 - Unit tests: `Test<FunctionName>`
