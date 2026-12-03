@@ -182,3 +182,9 @@ func configNGWAFWorkspaceRateLimitRule(blockPath, workspaceName, signalName stri
 		"SIGNAL_NAME":    signalName,
 	})
 }
+
+// ConfigNGWAFWorkspaceRateLimitRuleDynamicClientIdentifiers builds client_identifiers (a set
+// block) with a dynamic block over a variable.
+func ConfigNGWAFWorkspaceRateLimitRuleDynamicClientIdentifiers(workspaceName, signalName string) string {
+	return configNGWAFWorkspaceRateLimitRule("internal/acceptance_tests/blocks/ngwaf_workspace_rate_limit_rule_dynamic_client_identifiers.tf", workspaceName, signalName)
+}
