@@ -61,3 +61,13 @@ Terraform state. Before applying configuration after an import, ensure that the
 `entries` map contains every imported prefix you want Terraform to continue
 managing. Removing an imported prefix from `entries` tells Terraform to delete
 that prefix.
+
+To adopt only specific existing prefixes, append `?prefixes=` and a comma-separated
+list of canonical CIDRs to the import ID. Quote the ID in the shell.
+
+```sh
+terraform import fastly_acl_entries.example 'ACL_ID/entries?prefixes=192.0.2.0/24,2001:db8::/32'
+```
+
+Every selected prefix must exist. Match its current action in your configuration
+for a no-change plan. Other remote prefixes stay outside this resource's state.

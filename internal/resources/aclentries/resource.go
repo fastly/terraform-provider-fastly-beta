@@ -3,6 +3,7 @@ package aclentries
 import (
 	"context"
 	"fmt"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -124,7 +125,7 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 		return
 	}
 
-	// Import starts with acl_id and id only. In that case, adopt every existing
+	// An unscoped import starts with acl_id and id only. In that case, adopt every existing
 	// entry into Terraform state. During ordinary refreshes, preserve partial
 	// ownership by reading only prefixes that this resource already owns.
 	if state.Entries.IsNull() || state.Entries.IsUnknown() {
@@ -237,12 +238,35 @@ func (r *Resource) Delete(ctx context.Context, req resource.DeleteRequest, resp 
 
 func (r *Resource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	aclID, suffix, ok := strings.Cut(req.ID, "/")
-	if !ok || aclID == "" || suffix != "entries" {
-		resp.Diagnostics.AddError(
-			"Invalid Import ID",
-			fmt.Sprintf("Invalid id: %s. The ID should be in the format <acl_id>/entries", req.ID),
-		)
+	kind, scope, scoped := strings.Cut(suffix, "?prefixes=")
+	if !ok || aclID == "" || kind != "entries" {
+		resp.Diagnostics.AddError("Invalid Import ID", "Expected <acl_id>/entries, optionally followed by ?prefixes= and a comma-separated list of canonical CIDR prefixes.")
 		return
+	}
+	if scoped {
+		requested, err := importPrefixes(scope)
+		if err != nil {
+			resp.Diagnostics.AddError("Invalid ACL prefix scope", err.Error())
+			return
+		}
+		remote, err := r.listEntries(ctx, aclID)
+		if err != nil {
+			resp.Diagnostics.AddError("Cannot read ACL entries for scoped import", err.Error())
+			return
+		}
+		owned := filterManagedRemoteEntries(remote, requested)
+		if len(owned) != len(requested) {
+			resp.Diagnostics.AddError("Incomplete ACL import", "One or more requested prefixes are missing on the remote ACL.")
+			return
+		}
+		entries := flattenEntries(ctx, owned, &resp.Diagnostics)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("entries"), entries)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
 	}
 
 	tflog.Debug(ctx, "Importing ACL entries", map[string]any{
@@ -251,6 +275,21 @@ func (r *Resource) ImportState(ctx context.Context, req resource.ImportStateRequ
 
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), resourceID(aclID))...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("acl_id"), aclID)...)
+}
+
+func importPrefixes(scope string) (map[string]string, error) {
+	requested := make(map[string]string)
+	for _, key := range strings.Split(scope, ",") {
+		prefix, err := netip.ParsePrefix(key)
+		if err != nil || prefix.Masked().String() != key {
+			return nil, fmt.Errorf("expected canonical network prefixes")
+		}
+		if _, duplicate := requested[key]; duplicate {
+			return nil, fmt.Errorf("duplicate import prefix")
+		}
+		requested[key] = ""
+	}
+	return requested, nil
 }
 
 func (r *Resource) listEntries(ctx context.Context, aclID string) (map[string]string, error) {

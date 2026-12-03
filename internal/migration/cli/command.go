@@ -39,6 +39,7 @@ func NewCommand(config Config) *urfavecli.Command {
 			newVersionCommand(config),
 			newAnalyzeCommand(config),
 			newMigrateCommand(config),
+			newACLStudyCommand(config),
 		},
 	}
 }

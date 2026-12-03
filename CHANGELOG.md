@@ -7,6 +7,8 @@
 
 ### ENHANCEMENTS:
 
+- feat(acl_entries): support importing selected existing ACL prefixes while leaving other entries unmanaged
+
 - feat(migration): preserve name-keyed dynamic snippet content references during VCL service migration and flag conflicting content ownership before writing configuration ([#261](https://github.com/fastly/terraform-provider-fastly-beta/pull/261))
 - feat(migration): migrate CDN rate limiter client keys, HTTP methods and custom responses while preserving rate limiter ID references ([#262](https://github.com/fastly/terraform-provider-fastly-beta/pull/262))
 - feat(sensitive): mark HTTPS logging `header_value`, Sumo Logic `url` and healthcheck `headers` sensitive, and stop marking `authentication.email` (BigQuery, GCS, Google Pub/Sub) and `authentication.access_key` (DigitalOcean, Kinesis, S3) sensitive, aligning with the sensitive fields coverage ([#259](https://github.com/fastly/terraform-provider-fastly-beta/pull/259))
