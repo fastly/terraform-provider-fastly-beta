@@ -104,7 +104,7 @@ func (c *terraformCLI) writeFile(name, body string) {
 
 // Drives the real Terraform CLI because plugin-testing never installs local modules.
 func TestAccFastlyServiceCDNAuto_module(t *testing.T) {
-	cli := newTerraformCLI(t, "module_cdn_auto", "module_cdn_auto_service")
+	cli := newTerraformCLI(t, "service_cdn_auto_module", "service_cdn_auto_module_child")
 
 	prefix := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
 	suffix := acctest.RandString(10)
@@ -144,7 +144,7 @@ func TestAccFastlyServiceCDNAuto_module(t *testing.T) {
 // plugin-testing's state shim rejects for_each instances, so this runs the CLI.
 // Keys are added and removed to exercise per-key instance addresses.
 func TestAccFastlyServiceCDNAuto_forEach(t *testing.T) {
-	cli := newTerraformCLI(t, "for_each_cdn_auto")
+	cli := newTerraformCLI(t, "service_cdn_auto_for_each")
 
 	prefix := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
 	dom := func() string { return fmt.Sprintf("%s.example.com", acctest.RandString(10)) }
@@ -185,7 +185,7 @@ func TestAccFastlyServiceCDNAuto_forEach(t *testing.T) {
 // A hand-written `import {}` block adopts a service that was dropped from state.
 // The adoption must not bump the active version and must converge to an empty plan.
 func TestAccFastlyServiceCDNAuto_importBlock(t *testing.T) {
-	cli := newTerraformCLI(t, "import_block_cdn_auto")
+	cli := newTerraformCLI(t, "service_cdn_auto_import_block")
 
 	name := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
 	cli.writeFile("inputs.tfvars", fmt.Sprintf("name   = %q\ndomain = %q\n", name, fmt.Sprintf("%s.example.com", acctest.RandString(10))))
