@@ -364,11 +364,18 @@ func ConfigBackendBasic(serviceName, domainName, backendName string) string {
 
 ### Testing Terraform Modules
 
-plugin-testing never installs local modules (`terraform init` leaves them uninstalled), so
-`TestAccFastlyServiceCDNAuto_module`, `_forEach` and the `_importBlock` tests drive the real `terraform` CLI instead: it builds the
-provider, points `dev_overrides` at it, and runs init/validate/apply/plan/destroy against the
-fixtures in `internal/acceptance_tests/blocks/service_cdn_auto_module/` (root module) and
-`blocks/service_cdn_auto_module_child/` (child module). It needs `terraform` on
+plugin-testing never installs local modules (`terraform init` leaves them uninstalled) and its
+state shim rejects `for_each` instances, so these tests drive the real `terraform` CLI instead:
+
+- `TestAccFastlyServiceCDNAuto_module`
+- `TestAccFastlyServiceCDNAuto_forEach`
+- `TestAccFastlyServiceCDNAuto_importBlock`
+- `TestAccFastlyServiceComputeAuto_importBlock`
+
+Each builds the provider, points `dev_overrides` at it, and runs init/validate/apply/plan/destroy
+against a fixture directory in `internal/acceptance_tests/blocks/`: `service_cdn_auto_module/` (root
+module) with `service_cdn_auto_module_child/` (child module), `service_cdn_auto_for_each/`,
+`service_cdn_auto_import_block/` and `service_compute_auto_import_block/`. They need `terraform` on
 `PATH` as well as `FASTLY_API_TOKEN`.
 
 ### Test Naming Conventions
