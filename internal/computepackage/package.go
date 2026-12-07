@@ -62,8 +62,13 @@ func NestedBlockSchema() schema.ListNestedBlock {
 
 // Equal reports whether two compute package model slices represent the same package configuration.
 // At most one package block is supported, so only the first element is compared when present.
-// SourceCodeHash is only compared if it's explicitly set (not null/unknown) in BOTH packages,
-// allowing users to optionally use it to detect package changes while ignoring API-populated values.
+//
+// For two packages with local sources, content and filename are compared, and source_code_hash only
+// when explicitly set (not null/unknown) in BOTH, so an API-populated hash is ignored.
+//
+// An imported package has no local source, only the hash the API reports. Its counterpart is verified
+// against that hash: a configured source_code_hash is compared directly, otherwise the configured
+// archive is hashed locally. A package that can't be verified is treated as different.
 func Equal(a, b []Model) bool {
 	if len(a) != len(b) {
 		return false
