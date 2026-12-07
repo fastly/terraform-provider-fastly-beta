@@ -29,9 +29,13 @@ func newTerraformCLI(t *testing.T, rootDir string, siblings ...string) *terrafor
 		t.Skip("set TF_ACC=1 to run acceptance tests")
 	}
 	PreCheck(t)
-	tfPath, err := exec.LookPath("terraform")
-	if err != nil {
-		t.Fatalf("terraform CLI not found on PATH: %v", err)
+	tfPath := os.Getenv("TF_ACC_TERRAFORM_PATH")
+	if tfPath == "" {
+		var err error
+		tfPath, err = exec.LookPath("terraform")
+		if err != nil {
+			t.Fatalf("terraform CLI not found on PATH (set TF_ACC_TERRAFORM_PATH to override): %v", err)
+		}
 	}
 
 	root := getRepoRoot()
@@ -60,13 +64,15 @@ func newTerraformCLI(t *testing.T, rootDir string, siblings ...string) *terrafor
 	}
 }
 
-// cleanTerraformEnv drops variables that change terraform's behavior or state location so runs
-// behave the same on a developer machine and in CI.
+// cleanTerraformEnv drops variables that change terraform's behavior, state location or output
+// (TF_LOG* lines would end up in the values read from `terraform output`) so runs behave the
+// same on a developer machine and in CI.
 func cleanTerraformEnv() []string {
 	var env []string
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
-		if name == "TF_CLI_ARGS" || strings.HasPrefix(name, "TF_CLI_ARGS_") || name == "TF_DATA_DIR" || name == "TF_WORKSPACE" {
+		if name == "TF_CLI_ARGS" || strings.HasPrefix(name, "TF_CLI_ARGS_") || name == "TF_DATA_DIR" || name == "TF_WORKSPACE" ||
+			name == "TF_LOG" || strings.HasPrefix(name, "TF_LOG_") {
 			continue
 		}
 		env = append(env, kv)

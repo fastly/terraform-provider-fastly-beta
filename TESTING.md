@@ -362,14 +362,24 @@ func ConfigBackendBasic(serviceName, domainName, backendName string) string {
    - TestAcc<Resource>_importBasic (import scenarios in same file)
    - TestAcc<Resource>_importWithEdgeCases (if needed)
 
-### Testing Terraform Modules
+### Tests That Run the Terraform CLI
 
-plugin-testing never installs local modules (`terraform init` leaves them uninstalled), so
-`TestAccFastlyServiceCDNAuto_module`, `_forEach` and `_importBlock` drive the real `terraform` CLI instead: it builds the
-provider, points `dev_overrides` at it, and runs init/validate/apply/plan/destroy against the
-fixtures in `internal/acceptance_tests/blocks/service_cdn_auto_module/` (root module) and
-`blocks/service_cdn_auto_module_child/` (child module). It needs `terraform` on
-`PATH` as well as `FASTLY_API_TOKEN`.
+A few tests can't run through plugin-testing, so they drive the real `terraform` CLI instead. Each
+one builds the provider, points `dev_overrides` at it, and runs the CLI against a fixture directory
+under `internal/acceptance_tests/blocks/`:
+
+- `TestAccFastlyServiceCDNAuto_module` (`service_cdn_auto_module/`, `service_cdn_auto_module_child/`):
+  plugin-testing never installs local modules (`terraform init` leaves them uninstalled).
+- `TestAccFastlyServiceCDNAuto_forEach` (`service_cdn_auto_for_each/`): plugin-testing's state shim
+  rejects `for_each` instances.
+- `TestAccFastlyServiceCDNAuto_importBlock` (`service_cdn_auto_import_block/`): plugin-testing's
+  `ImportBlockWithID` step only creates and checks a plan, it never applies the import. This test
+  removes the service from state, applies a config-driven `import {}`, and asserts that
+  `active_version` is unchanged and the follow-up plan is empty.
+
+They need `terraform` on `PATH` (or `TF_ACC_TERRAFORM_PATH` pointing at the binary, as the rest of
+the suite honours) as well as `FASTLY_API_TOKEN`. Inherited `TF_CLI_ARGS*`, `TF_DATA_DIR`,
+`TF_WORKSPACE` and `TF_LOG*` variables are dropped so runs match between a developer machine and CI.
 
 ### Test Naming Conventions
 
