@@ -24,6 +24,7 @@ import (
 	"github.com/fastly/terraform-provider-fastly-beta/internal/provider"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/imageoptimizerdefaultsettings"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/settings"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/service"
 )
 
 // ProtoV6ProviderFactories returns the provider factories for acceptance tests.
@@ -47,6 +48,29 @@ func NewFastlyClient() (*fastly.Client, error) {
 		return nil, fmt.Errorf("FASTLY_API_TOKEN environment variable must be set")
 	}
 	return fastly.NewClient(apiToken)
+}
+
+// registerServiceFallbackCleanup force-deletes the service *serviceID points at when the test
+// ends, for tests whose normal teardown may never run or may run against state that no longer
+// tracks the service. A service the normal teardown already deleted is tolerated. Register it
+// before the normal teardown so it runs after it (cleanups run last-in first-out); the ID is
+// read at cleanup time, so it can be filled in later.
+func registerServiceFallbackCleanup(t *testing.T, serviceID *string) {
+	t.Helper()
+	t.Cleanup(func() {
+		if *serviceID == "" {
+			return
+		}
+		serviceID := *serviceID
+		client, err := NewFastlyClient()
+		if err != nil {
+			t.Errorf("fallback cleanup of service %s: %v", serviceID, err)
+			return
+		}
+		if err := service.DeleteWithPolicy(context.Background(), client, serviceID, true, false); err != nil {
+			t.Errorf("fallback cleanup of service %s: %v", serviceID, err)
+		}
+	})
 }
 
 // registerDomainManagementCleanup deletes fqdn from Domain Management when the test ends. TLS

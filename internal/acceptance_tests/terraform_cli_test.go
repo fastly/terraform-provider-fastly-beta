@@ -55,9 +55,23 @@ func newTerraformCLI(t *testing.T, rootDir string, siblings ...string) *terrafor
 	return &terraformCLI{
 		t:    t,
 		dir:  filepath.Join(tmp, rootDir),
-		env:  append(os.Environ(), "TF_CLI_CONFIG_FILE="+rc, "TF_IN_AUTOMATION=1", "TF_INPUT=0"),
+		env:  append(cleanTerraformEnv(), "TF_CLI_CONFIG_FILE="+rc, "TF_IN_AUTOMATION=1", "TF_INPUT=0"),
 		path: tfPath,
 	}
+}
+
+// cleanTerraformEnv drops variables that change terraform's behavior or state location so runs
+// behave the same on a developer machine and in CI.
+func cleanTerraformEnv() []string {
+	var env []string
+	for _, kv := range os.Environ() {
+		name, _, _ := strings.Cut(kv, "=")
+		if name == "TF_CLI_ARGS" || strings.HasPrefix(name, "TF_CLI_ARGS_") || name == "TF_DATA_DIR" || name == "TF_WORKSPACE" {
+			continue
+		}
+		env = append(env, kv)
+	}
+	return env
 }
 
 func (c *terraformCLI) run(args ...string) (string, error) {
@@ -192,9 +206,11 @@ func TestAccFastlyServiceCDNAuto_importBlock(t *testing.T) {
 	vars := "inputs.tfvars"
 
 	cli.must("init")
+	var id string
+	registerServiceFallbackCleanup(t, &id)
 	cli.destroyOnCleanup(name, &vars)
 	cli.must("apply", "-auto-approve", "-var-file="+vars)
-	id := strings.TrimSpace(cli.must("output", "-raw", "id"))
+	id = strings.TrimSpace(cli.must("output", "-raw", "id"))
 	version := strings.TrimSpace(cli.must("output", "-raw", "active_version"))
 
 	cli.must("state", "rm", "fastly_service_cdn_auto.www")

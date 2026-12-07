@@ -323,6 +323,9 @@ func TestAccFastlyServiceCDNAuto_importBlockPlansNoop(t *testing.T) {
 	defaults := ConfigCDNAutoImportDefaults(serviceName, domainName, "")
 	cleanup := ConfigCDNAutoImportDefaults(serviceName, domainName, "  force_destroy = true")
 
+	var serviceID string
+	registerServiceFallbackCleanup(t, &serviceID)
+
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { PreCheck(t) },
 		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
@@ -330,7 +333,13 @@ func TestAccFastlyServiceCDNAuto_importBlockPlansNoop(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: defaults,
-				Check:  CheckServiceExists(cdnAutoResource),
+				Check: resource.ComposeTestCheckFunc(
+					CheckServiceExists(cdnAutoResource),
+					resource.TestCheckResourceAttrWith(cdnAutoResource, "id", func(v string) error {
+						serviceID = v
+						return nil
+					}),
+				),
 			},
 			{
 				Config:          defaults,
