@@ -67,6 +67,10 @@ func registerServiceFallbackCleanup(t *testing.T, serviceID *string) {
 			t.Errorf("fallback cleanup of service %s: %v", serviceID, err)
 			return
 		}
+		// GetServiceDetails answers 400 rather than 404 for a deleted service, so check first.
+		if checkServiceDestroyed(client, serviceID) == nil {
+			return
+		}
 		if err := service.DeleteWithPolicy(context.Background(), client, serviceID, true, false); err != nil {
 			t.Errorf("fallback cleanup of service %s: %v", serviceID, err)
 		}
