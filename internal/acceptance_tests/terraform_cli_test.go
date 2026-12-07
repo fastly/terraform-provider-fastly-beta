@@ -242,9 +242,11 @@ func TestAccFastlyServiceComputeAuto_importBlock(t *testing.T) {
 	vars := "inputs.tfvars"
 
 	cli.must("init")
+	var id string
+	registerServiceFallbackCleanup(t, &id)
 	cli.destroyOnCleanup(name, &vars)
 	cli.must("apply", "-auto-approve", "-var-file="+vars)
-	id := strings.TrimSpace(cli.must("output", "-raw", "id"))
+	id = strings.TrimSpace(cli.must("output", "-raw", "id"))
 	version := strings.TrimSpace(cli.must("output", "-raw", "active_version"))
 
 	cli.must("state", "rm", "fastly_service_compute_auto.www")

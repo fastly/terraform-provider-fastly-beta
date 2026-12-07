@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"fmt"
 
+	"github.com/fastly/terraform-provider-fastly-beta/internal/datasources/packagehash"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/errors"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -76,10 +77,13 @@ func Equal(a, b []Model) bool {
 	bModel := b[0]
 
 	// An imported package has only source_code_hash: the API never returns the local filename or content.
-	// Comparing against it would re-upload an identical package and create a new version. Without a
-	// known hash there is nothing to compare, so a source-less side is a real difference.
-	if importedWithHash(aModel) || importedWithHash(bModel) {
-		return hashesEqualIfBothSet(aModel, bModel)
+	// Comparing filename/content against it would re-upload an identical package and create a new version,
+	// so the configured package is verified against the imported hash instead.
+	switch {
+	case importedWithHash(aModel):
+		return matchesImported(bModel, aModel)
+	case importedWithHash(bModel):
+		return matchesImported(aModel, bModel)
 	}
 
 	if !stringValuesEqual(aModel.Content, bModel.Content) ||
@@ -100,6 +104,35 @@ func MergeUnchanged(state, plan []Model) []Model {
 	merged.Content = plan[0].Content
 	merged.Filename = plan[0].Filename
 	return []Model{merged}
+}
+
+// matchesImported reports whether the configured package is the one the imported state's hash
+// describes. An explicitly configured hash is trusted; otherwise the local archive is hashed. A
+// package that can't be verified (no hash, no readable source) is treated as different.
+func matchesImported(configured, imported Model) bool {
+	if known(configured.SourceCodeHash) {
+		return configured.SourceCodeHash.ValueString() == imported.SourceCodeHash.ValueString()
+	}
+	local, err := localHash(configured)
+	if err != nil {
+		return false
+	}
+	return local == imported.SourceCodeHash.ValueString()
+}
+
+func localHash(m Model) (string, error) {
+	switch {
+	case known(m.Content) && m.Content.ValueString() != "":
+		return packagehash.HashContent(m.Content.ValueString())
+	case known(m.Filename) && m.Filename.ValueString() != "":
+		return packagehash.HashFile(m.Filename.ValueString())
+	default:
+		return "", fmt.Errorf("package has no local source")
+	}
+}
+
+func known(s types.String) bool {
+	return !s.IsNull() && !s.IsUnknown()
 }
 
 func importedWithHash(m Model) bool {

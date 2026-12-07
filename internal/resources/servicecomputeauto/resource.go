@@ -1068,12 +1068,13 @@ func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 		return
 	}
 
+	packageChanged := !computepackage.Equal(plan.Package, state.Package)
 	nestedChanged := !domain.Equal(plan.Domain, state.Domain) ||
 		!healthcheck.Equal(plan.HealthCheck, state.HealthCheck) ||
 		!backend.Equal(plan.Backend, state.Backend) ||
 		!dictionary.Equal(plan.Dictionary, state.Dictionary) ||
 		!resourcelink.Equal(plan.ResourceLink, state.ResourceLink) ||
-		!computepackage.Equal(plan.Package, state.Package) ||
+		packageChanged ||
 		!loggingblobstorage.ComputeEqual(plan.LoggingBlobStorage, state.LoggingBlobStorage) ||
 		!loggingcloudfiles.ComputeEqual(plan.LoggingCloudfiles, state.LoggingCloudfiles) ||
 		!loggingopenstack.ComputeEqual(plan.LoggingOpenStack, state.LoggingOpenStack) ||
@@ -1543,17 +1544,22 @@ func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 			return
 		}
 
-		if err := computepackage.Update(ctx, r.providerData.AutoClient(), serviceID, targetVersion, plan.Package); err != nil {
-			resp.Diagnostics.AddError("Error updating Compute package", err.Error())
-			return
-		}
+		// An unchanged package is already on the cloned version, so re-uploading it is skipped.
+		if packageChanged {
+			if err := computepackage.Update(ctx, r.providerData.AutoClient(), serviceID, targetVersion, plan.Package); err != nil {
+				resp.Diagnostics.AddError("Error updating Compute package", err.Error())
+				return
+			}
 
-		packages, err := computepackage.ReadForVersion(ctx, r.providerData.AutoClient(), serviceID, targetVersion, plan.Package, false)
-		if err != nil {
-			resp.Diagnostics.AddError("Error reading Compute package", err.Error())
-			return
+			packages, err := computepackage.ReadForVersion(ctx, r.providerData.AutoClient(), serviceID, targetVersion, plan.Package, false)
+			if err != nil {
+				resp.Diagnostics.AddError("Error reading Compute package", err.Error())
+				return
+			}
+			plan.Package = packages
+		} else {
+			plan.Package = computepackage.MergeUnchanged(state.Package, plan.Package)
 		}
-		plan.Package = packages
 
 		if err := service.ValidateVersion(ctx, r.providerData.AutoClient(), serviceID, targetVersion); err != nil {
 			resp.Diagnostics.AddError("Error validating service version", err.Error())
