@@ -61,7 +61,9 @@ func TestFlattenEntries(t *testing.T) {
 			assert.False(t, diags.HasError())
 
 			if tt.want == 0 {
-				assert.True(t, result.IsNull() || len(result.Elements()) == 0)
+				// A null set would be read back as "adopt every remote entry".
+				assert.False(t, result.IsNull())
+				assert.Empty(t, result.Elements())
 			} else {
 				assert.Equal(t, tt.want, len(result.Elements()))
 			}

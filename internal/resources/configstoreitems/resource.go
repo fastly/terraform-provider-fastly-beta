@@ -8,6 +8,7 @@ import (
 
 	fastlyclient "github.com/fastly/terraform-provider-fastly-beta/internal/client"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/errors"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/importadopt"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -123,10 +124,15 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 		return
 	}
 
-	// Import starts with store_id and id only. In that case, adopt every
-	// existing item into Terraform state. During ordinary refreshes, preserve
-	// partial ownership by reading only keys that this resource already owns.
-	if state.Items.IsNull() || state.Items.IsUnknown() {
+	adoptAll, diags := importadopt.Consume(ctx, req.Private, resp.Private)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// Import adopts every existing item. Ordinary refreshes read only keys this
+	// resource already owns, so undeclared items never enter state.
+	if adoptAll {
 		state.Items = flattenItems(ctx, remote, &resp.Diagnostics)
 	} else {
 		managed := expandItems(ctx, state.Items, &resp.Diagnostics)
@@ -239,6 +245,10 @@ func (r *Resource) ImportState(ctx context.Context, req resource.ImportStateRequ
 
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), resourceID(storeID))...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("store_id"), storeID)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	resp.Diagnostics.Append(importadopt.Mark(ctx, resp.Private)...)
 }
 
 func (r *Resource) listItems(ctx context.Context, storeID string) (map[string]string, error) {

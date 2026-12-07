@@ -12,10 +12,6 @@ import (
 )
 
 func flattenEntries(ctx context.Context, remoteState []*fastly.ACLEntry, plannedEntries types.Set, diags *diag.Diagnostics) types.Set {
-	if len(remoteState) == 0 {
-		return types.SetNull(types.ObjectType{AttrTypes: entryAttrTypes})
-	}
-
 	// Build two lookup structures:
 	//   plannedByKey: full content key → planned entry, for exact matches when entries
 	//                 share the same IP but differ in subnet/negated/comment.
@@ -37,7 +33,7 @@ func flattenEntries(ctx context.Context, remoteState []*fastly.ACLEntry, planned
 		}
 	}
 
-	var elements []attr.Value
+	elements := make([]attr.Value, 0, len(remoteState))
 
 	for _, resource := range remoteState {
 		entryAttrs := map[string]attr.Value{
