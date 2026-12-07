@@ -100,7 +100,7 @@ func TestAccFastlyServiceCompute_import(t *testing.T) {
 				ResourceName:            "fastly_service_compute.test",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"force_destroy", "reuse"},
+				ImportStateVerifyIgnore: []string{"force_destroy"},
 			},
 		},
 	})
