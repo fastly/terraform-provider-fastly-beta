@@ -8,6 +8,7 @@ import (
 
 	fastlyclient "github.com/fastly/terraform-provider-fastly-beta/internal/client"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/errors"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/importadopt"
 
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -124,10 +125,15 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 		return
 	}
 
-	// Import starts with acl_id and id only. In that case, adopt every existing
-	// entry into Terraform state. During ordinary refreshes, preserve partial
-	// ownership by reading only prefixes that this resource already owns.
-	if state.Entries.IsNull() || state.Entries.IsUnknown() {
+	adoptAll, diags := importadopt.Consume(ctx, req.Private, resp.Private)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// Import adopts every existing entry. Ordinary refreshes read only prefixes
+	// this resource already owns, so undeclared entries never enter state.
+	if adoptAll {
 		state.Entries = flattenEntries(ctx, remote, &resp.Diagnostics)
 	} else {
 		managed := expandEntries(ctx, state.Entries, &resp.Diagnostics)
@@ -251,6 +257,10 @@ func (r *Resource) ImportState(ctx context.Context, req resource.ImportStateRequ
 
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), resourceID(aclID))...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("acl_id"), aclID)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	resp.Diagnostics.Append(importadopt.Mark(ctx, resp.Private)...)
 }
 
 func (r *Resource) listEntries(ctx context.Context, aclID string) (map[string]string, error) {

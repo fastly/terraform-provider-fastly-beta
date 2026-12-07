@@ -15,6 +15,7 @@ import (
 	"github.com/fastly/go-fastly/v19/fastly"
 	fastlyclient "github.com/fastly/terraform-provider-fastly-beta/internal/client"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/errors"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/importadopt"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/resourceidentity"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/service"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/validation"
@@ -145,11 +146,15 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 		return
 	}
 
-	// Import starts with only service_id/acl_id known, so entry is null. In that
-	// case, adopt every existing entry into Terraform state. During ordinary
-	// refreshes, preserve partial ownership by reading only entries that this
-	// resource already manages.
-	if state.Entry.IsNull() || state.Entry.IsUnknown() {
+	adoptAll, diags := importadopt.Consume(ctx, req.Private, resp.Private)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// Import adopts every existing entry. Ordinary refreshes read only entries
+	// this resource already owns, so undeclared entries never enter state.
+	if adoptAll {
 		state.Entry = flattenEntries(ctx, remote, state.Entry, &resp.Diagnostics)
 	} else {
 		managed := expandEntries(ctx, state.Entry, &resp.Diagnostics)
@@ -283,25 +288,29 @@ func (r *Resource) Delete(ctx context.Context, req resource.DeleteRequest, resp 
 func (r *Resource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	if req.ID == "" {
 		resourceidentity.ImportACLCollection(ctx, req, resp)
+	} else {
+		importByID(ctx, req.ID, resp)
+	}
+	if resp.Diagnostics.HasError() {
 		return
 	}
+	resp.Diagnostics.Append(importadopt.Mark(ctx, resp.Private)...)
+}
 
-	split := strings.Split(req.ID, "/")
+func importByID(ctx context.Context, id string, resp *resource.ImportStateResponse) {
+	split := strings.Split(id, "/")
 
 	if len(split) != 2 {
 		resp.Diagnostics.AddError(
 			"Invalid Import ID",
-			fmt.Sprintf("Invalid id: %s. The ID should be in the format [service_id]/[acl_id]", req.ID),
+			fmt.Sprintf("Invalid id: %s. The ID should be in the format [service_id]/[acl_id]", id),
 		)
 		return
 	}
 
-	serviceID := split[0]
-	aclID := split[1]
-
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("service_id"), serviceID)...)
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("acl_id"), aclID)...)
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("service_id"), split[0])...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("acl_id"), split[1])...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
 }
 
 func (r *Resource) listEntries(ctx context.Context, serviceID, aclID string) ([]*fastly.ACLEntry, error) {

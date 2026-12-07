@@ -20,6 +20,7 @@
 - fix(logging_sftp): accept a configured password or SSH private key whose value is unknown during Terraform validation ([#258](https://github.com/fastly/terraform-provider-fastly-beta/pull/258))
 - fix(migration): preserve legacy `classic` message type defaults for S3 and Cloud Files logging and normalize absent backend TLS client credentials to avoid unintended service plan changes during CDN/Compute state moves ([#252](https://github.com/fastly/terraform-provider-fastly-beta/pull/252))
 - fix(logging): accept unknown configured credentials during GCS, BigQuery, Blob Storage and Google Pub/Sub validation without requiring environment fallbacks; still reject missing or explicitly empty credentials ([#252](https://github.com/fastly/terraform-provider-fastly-beta/pull/252))
+- fix(collections): `fastly_service_cdn_acl_entries`, `fastly_acl_entries`, `fastly_configstore_items` and `fastly_service_dictionary_items` adopt existing remote members only on import ([#268](https://github.com/fastly/terraform-provider-fastly-beta/pull/268))
 
 ### Dependencies:
 - build(deps): `github.com/hashicorp/terraform-plugin-sdk/v2` from 2.40.1 to 2.41.1 ([#260](https://github.com/fastly/terraform-provider-fastly-beta/pull/260))
