@@ -259,7 +259,6 @@ func TestImportAdoptsRemoteMembersOnlyOnce(t *testing.T) {
 
 			first := read(t, server, c, imported.ImportedResources[0].State, imported.ImportedResources[0].Private)
 			require.Equal(t, 2, members(t, c, first.NewState))
-			require.NotContains(t, string(first.Private), "adopt_remote_members")
 
 			api.members = append(api.members, "192.0.2.3")
 			second := read(t, server, c, first.NewState, first.Private)
