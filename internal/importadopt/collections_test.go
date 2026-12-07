@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sort"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -95,7 +96,13 @@ type collectionCase struct {
 	collection  string
 	// owned returns a collection value holding only the given remote members.
 	owned func(members ...string) any
+	// key maps a remote member to the identifier members() reports for it.
+	key func(member string) string
 }
+
+func ipKey(member string) string { return member + "/32" }
+
+func identityKey(member string) string { return member }
 
 func ipOwned(members ...string) any {
 	entries := make(map[string]string, len(members))
@@ -132,6 +139,7 @@ var collectionCases = []collectionCase{
 		idAttrs:     map[string]string{"id": "cacl/entries", "acl_id": "cacl"},
 		collection:  "entries",
 		owned:       ipOwned,
+		key:         ipKey,
 	},
 	{
 		typeName:    "fastly_service_cdn_acl_entries",
@@ -140,6 +148,7 @@ var collectionCases = []collectionCase{
 		idAttrs:     map[string]string{"id": "svc/acl", "service_id": "svc", "acl_id": "acl"},
 		collection:  "entry",
 		owned:       cdnOwned,
+		key:         identityKey,
 	},
 	{
 		typeName:    "fastly_configstore_items",
@@ -148,6 +157,7 @@ var collectionCases = []collectionCase{
 		idAttrs:     map[string]string{"id": "store/items", "store_id": "store"},
 		collection:  "items",
 		owned:       keyOwned,
+		key:         identityKey,
 	},
 	{
 		typeName:    "fastly_service_dictionary_items",
@@ -156,6 +166,7 @@ var collectionCases = []collectionCase{
 		idAttrs:     map[string]string{"id": "svc/dict", "service_id": "svc", "dictionary_id": "dict"},
 		collection:  "items",
 		owned:       keyOwned,
+		key:         identityKey,
 	},
 }
 
@@ -223,9 +234,10 @@ func read(t *testing.T, server tfprotov6.ProviderServer, c collectionCase, state
 	return resp
 }
 
-// members returns the collection's member count, failing on a null collection:
-// a null collection is indistinguishable from "never refreshed".
-func members(t *testing.T, c collectionCase, state *tfprotov6.DynamicValue) int {
+// members returns the sorted identifiers of the collection's members, failing
+// on a null collection: a null collection is indistinguishable from "never
+// refreshed".
+func members(t *testing.T, c collectionCase, state *tfprotov6.DynamicValue) []string {
 	t.Helper()
 	raw, err := state.Unmarshal(resourceSchema(t, c).Raw.Type())
 	require.NoError(t, err)
@@ -233,14 +245,38 @@ func members(t *testing.T, c collectionCase, state *tfprotov6.DynamicValue) int 
 	require.NoError(t, raw.As(&attrs))
 	value := attrs[c.collection]
 	require.False(t, value.IsNull(), "%s is null", c.collection)
+
+	keys := []string{}
 	if value.Type().Is(tftypes.Set{}) {
 		var elems []tftypes.Value
 		require.NoError(t, value.As(&elems))
-		return len(elems)
+		for _, elem := range elems {
+			var entry map[string]tftypes.Value
+			require.NoError(t, elem.As(&entry))
+			var ip string
+			require.NoError(t, entry["ip"].As(&ip))
+			keys = append(keys, ip)
+		}
+	} else {
+		var elems map[string]tftypes.Value
+		require.NoError(t, value.As(&elems))
+		for k := range elems {
+			keys = append(keys, k)
+		}
 	}
-	var elems map[string]tftypes.Value
-	require.NoError(t, value.As(&elems))
-	return len(elems)
+	sort.Strings(keys)
+	return keys
+}
+
+// keys returns the sorted identifiers members() should report for the given
+// remote members.
+func keys(c collectionCase, members ...string) []string {
+	result := make([]string, 0, len(members))
+	for _, m := range members {
+		result = append(result, c.key(m))
+	}
+	sort.Strings(result)
+	return result
 }
 
 func TestImportAdoptsRemoteMembersOnlyOnce(t *testing.T) {
@@ -258,11 +294,11 @@ func TestImportAdoptsRemoteMembersOnlyOnce(t *testing.T) {
 			require.Len(t, imported.ImportedResources, 1)
 
 			first := read(t, server, c, imported.ImportedResources[0].State, imported.ImportedResources[0].Private)
-			require.Equal(t, 2, members(t, c, first.NewState))
+			require.Equal(t, keys(c, "192.0.2.1", "192.0.2.2"), members(t, c, first.NewState))
 
 			api.members = append(api.members, "192.0.2.3")
 			second := read(t, server, c, first.NewState, first.Private)
-			require.Equal(t, 2, members(t, c, second.NewState), "refresh after import widened ownership")
+			require.Equal(t, keys(c, "192.0.2.1", "192.0.2.2"), members(t, c, second.NewState), "refresh after import widened ownership")
 		})
 	}
 }
@@ -271,12 +307,12 @@ func TestRefreshNeverWidensOwnership(t *testing.T) {
 	tests := []struct {
 		name  string
 		owned func(c collectionCase) any
-		want  int
+		want  []string
 	}{
-		{name: "partial ownership", owned: func(c collectionCase) any { return c.owned("192.0.2.1") }, want: 1},
-		{name: "empty ownership", owned: func(c collectionCase) any { return c.owned() }, want: 0},
-		{name: "null collection without import", owned: func(collectionCase) any { return nil }, want: 0},
-		{name: "owned member deleted remotely", owned: func(c collectionCase) any { return c.owned("192.0.2.9") }, want: 0},
+		{name: "partial ownership", owned: func(c collectionCase) any { return c.owned("192.0.2.1") }, want: []string{"192.0.2.1"}},
+		{name: "empty ownership", owned: func(c collectionCase) any { return c.owned() }},
+		{name: "null collection without import", owned: func(collectionCase) any { return nil }},
+		{name: "owned member deleted remotely", owned: func(c collectionCase) any { return c.owned("192.0.2.9") }},
 	}
 	for _, c := range collectionCases {
 		for _, tt := range tests {
@@ -284,10 +320,11 @@ func TestRefreshNeverWidensOwnership(t *testing.T) {
 				server := newServer(t, &fakeAPI{members: []string{"192.0.2.1", "192.0.2.2"}})
 
 				refreshed := read(t, server, c, stateWith(t, c, tt.owned(c)), nil)
-				require.Equal(t, tt.want, members(t, c, refreshed.NewState))
+				want := keys(c, tt.want...)
+				require.Equal(t, want, members(t, c, refreshed.NewState))
 
 				again := read(t, server, c, refreshed.NewState, refreshed.Private)
-				require.Equal(t, tt.want, members(t, c, again.NewState), "second refresh changed ownership")
+				require.Equal(t, want, members(t, c, again.NewState), "second refresh changed ownership")
 			})
 		}
 	}
