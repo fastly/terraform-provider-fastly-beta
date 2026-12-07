@@ -14,6 +14,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/hashicorp/terraform-plugin-testing/config"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
@@ -23,6 +24,7 @@ import (
 	"github.com/fastly/terraform-provider-fastly-beta/internal/provider"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/imageoptimizerdefaultsettings"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/settings"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/service"
 )
 
 // ProtoV6ProviderFactories returns the provider factories for acceptance tests.
@@ -46,6 +48,33 @@ func NewFastlyClient() (*fastly.Client, error) {
 		return nil, fmt.Errorf("FASTLY_API_TOKEN environment variable must be set")
 	}
 	return fastly.NewClient(apiToken)
+}
+
+// registerServiceFallbackCleanup force-deletes the service *serviceID points at when the test
+// ends, for tests whose normal teardown may never run or may run against state that no longer
+// tracks the service. A service the normal teardown already deleted is tolerated. Register it
+// before the normal teardown so it runs after it (cleanups run last-in first-out); the ID is
+// read at cleanup time, so it can be filled in later.
+func registerServiceFallbackCleanup(t *testing.T, serviceID *string) {
+	t.Helper()
+	t.Cleanup(func() {
+		if *serviceID == "" {
+			return
+		}
+		serviceID := *serviceID
+		client, err := NewFastlyClient()
+		if err != nil {
+			t.Errorf("fallback cleanup of service %s: %v", serviceID, err)
+			return
+		}
+		// GetServiceDetails answers 400 rather than 404 for a deleted service, so check first.
+		if checkServiceDestroyed(client, serviceID) == nil {
+			return
+		}
+		if err := service.DeleteWithPolicy(context.Background(), client, serviceID, true, false); err != nil {
+			t.Errorf("fallback cleanup of service %s: %v", serviceID, err)
+		}
+	})
 }
 
 // registerDomainManagementCleanup deletes fqdn from Domain Management when the test ends. TLS
@@ -11915,4 +11944,76 @@ func ConfigComputeAutoWithLoggingFOS(serviceName, domainName, loggerName string)
 		"internal/acceptance_tests/blocks/logging_fos_nested.tf",
 		"internal/acceptance_tests/blocks/package.tf",
 	)
+}
+
+// ConfigCDNAutoVariables builds domains and backends with dynamic blocks; pair with CDNAutoVariables.
+func ConfigCDNAutoVariables() string {
+	return RenderBlock("internal/acceptance_tests/blocks/service_cdn_auto_variables.tf", nil)
+}
+
+// CDNAutoVariables builds ConfigVariables; backends are name/address pairs.
+func CDNAutoVariables(name string, domains []string, backends [][2]string) config.Variables {
+	domainVars := make([]config.Variable, 0, len(domains))
+	for _, d := range domains {
+		domainVars = append(domainVars, config.StringVariable(d))
+	}
+	backendVars := make([]config.Variable, 0, len(backends))
+	for _, b := range backends {
+		backendVars = append(backendVars, config.ObjectVariable(map[string]config.Variable{
+			"name":    config.StringVariable(b[0]),
+			"address": config.StringVariable(b[1]),
+		}))
+	}
+	return config.Variables{
+		"name":     config.StringVariable(name),
+		"domains":  config.ListVariable(domainVars...),
+		"backends": config.ListVariable(backendVars...),
+	}
+}
+
+// ConfigCDNAutoDynamicUnknownAtPlan builds backends from another resource's output.
+func ConfigCDNAutoDynamicUnknownAtPlan(serviceName, domainName string) string {
+	return RenderBlock("internal/acceptance_tests/blocks/service_cdn_auto_dynamic_unknown_at_plan.tf", map[string]string{
+		"SERVICE_NAME": serviceName,
+		"DOMAIN_NAME":  domainName,
+	})
+}
+
+// ConfigCDNAutoCount returns a config that creates services with count.
+func ConfigCDNAutoCount() string {
+	return RenderBlock("internal/acceptance_tests/blocks/service_cdn_auto_count.tf", nil)
+}
+
+// ConfigCDNAutoConditionalNulls returns a CDN auto config whose backend attributes
+// are null-able variables and whose backend block is conditional.
+func ConfigCDNAutoConditionalNulls() string {
+	return RenderBlock("internal/acceptance_tests/blocks/service_cdn_auto_conditional_nulls.tf", nil)
+}
+
+// ConfigCDNAutoImportDefaults returns a CDN auto config that leaves force_destroy
+// and reuse at their defaults unless extra sets them, so an imported service should
+// plan as a no-op.
+func ConfigCDNAutoImportDefaults(serviceName, domainName, extra string) string {
+	return RenderBlock("internal/acceptance_tests/blocks/service_cdn_auto_import_defaults.tf", map[string]string{
+		"SERVICE_NAME": serviceName,
+		"DOMAIN_NAME":  domainName,
+		"EXTRA":        extra,
+	})
+}
+
+// ConfigCDNAutoDynamicReferences returns a CDN auto config whose conditions, healthchecks and
+// backends come from variables while a director, header and the backends reference them.
+func ConfigCDNAutoDynamicReferences() string {
+	return RenderBlock("internal/acceptance_tests/blocks/service_cdn_auto_dynamic_references.tf", nil)
+}
+
+// ConfigFastlyRoutingConfigNestedDynamic returns a CDN service and a routing config whose
+// path, rule and condition blocks are all dynamic.
+func ConfigFastlyRoutingConfigNestedDynamic(serviceName, routingConfigName string) string {
+	service := ConfigServiceCDNBasic(serviceName)
+	rc := RenderBlock("internal/acceptance_tests/blocks/fastly_routing_config_auto_nested_dynamic.tf", map[string]string{
+		"ROUTING_CONFIG_NAME": routingConfigName,
+		"SERVICE_ID_REF":      "fastly_service_cdn.test.id",
+	})
+	return joinBlocks(service, rc)
 }
