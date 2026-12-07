@@ -61,7 +61,7 @@ func TestFlattenEntries(t *testing.T) {
 			assert.False(t, diags.HasError())
 
 			if tt.want == 0 {
-				// A null set would be read back as "adopt every remote entry".
+				// An empty remote result flattens to a known empty set.
 				assert.False(t, result.IsNull())
 				assert.Empty(t, result.Elements())
 			} else {
