@@ -206,6 +206,9 @@ func resourceSchema(t *testing.T, c collectionCase) tfsdk.State {
 	}
 }
 
+// unknownCollection asks stateWith for an unknown collection value.
+type unknownCollection struct{}
+
 // stateWith builds prior state as a create or an earlier refresh would leave it.
 func stateWith(t *testing.T, c collectionCase, collection any) *tfprotov6.DynamicValue {
 	t.Helper()
@@ -213,6 +216,13 @@ func stateWith(t *testing.T, c collectionCase, collection any) *tfprotov6.Dynami
 	state := resourceSchema(t, c)
 	for name, value := range c.idAttrs {
 		require.False(t, state.SetAttribute(ctx, path.Root(name), value).HasError())
+	}
+	if _, ok := collection.(unknownCollection); ok {
+		typ, diags := state.Schema.TypeAtPath(ctx, path.Root(c.collection))
+		require.False(t, diags.HasError())
+		unknown, err := typ.ValueFromTerraform(ctx, tftypes.NewValue(typ.TerraformType(ctx), tftypes.UnknownValue))
+		require.NoError(t, err)
+		collection = unknown
 	}
 	if collection != nil {
 		require.False(t, state.SetAttribute(ctx, path.Root(c.collection), collection).HasError())
@@ -312,6 +322,7 @@ func TestRefreshNeverWidensOwnership(t *testing.T) {
 		{name: "partial ownership", owned: func(c collectionCase) any { return c.owned("192.0.2.1") }, want: []string{"192.0.2.1"}},
 		{name: "empty ownership", owned: func(c collectionCase) any { return c.owned() }},
 		{name: "null collection without import", owned: func(collectionCase) any { return nil }},
+		{name: "unknown collection without import", owned: func(collectionCase) any { return unknownCollection{} }},
 		{name: "owned member deleted remotely", owned: func(c collectionCase) any { return c.owned("192.0.2.9") }},
 	}
 	for _, c := range collectionCases {
