@@ -11,6 +11,7 @@ suite and the Compute state-move suite.
 | --- | --- | --- |
 | `./scripts/test-migration-products/run.sh simple` | Each simple CDN product independently (`enabled = true`) | Seven successful one-product imports |
 | `./scripts/test-migration-products/run.sh simple:domain_inspector` | One named simple product | One import and final no-op plan |
+| `./scripts/test-migration-products/run.sh io-settings` | Image Optimizer enabled with explicit non-default `image_optimizer_default_settings` (JPEG/WebP quality, `progressive`, `nearest`, upscale, video) | Settings kept without synthetic `name`; one product import; settings, product and active version identical before/after; no mutating service, version or product calls; final no-op plan |
 | `./scripts/test-migration-products/run.sh enabled` | Bot Management (`contentguard=on`), DDoS Protection (`mode=block`), NGWAF (`workspace_id`, `traffic_ramp=25`), plus WebSockets | Four imports and final no-op plan |
 | `./scripts/test-migration-products/run.sh disabled` | All three configurable products with `enabled=false` | Migrator blocks before writing anything |
 | `./scripts/test-migration-products/run.sh configurable` | Both existing configurable scenarios | Enabled adoption and disabled safe rejection |

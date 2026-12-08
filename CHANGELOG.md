@@ -4,6 +4,8 @@
 
 ### ENHANCEMENTS:
 
+- test(migration): verify explicitly managed Image Optimizer default settings migrate unchanged from legacy VCL to CDN Auto, with state mover unit tests and a live `io-settings` E2E scenario ([#272](https://github.com/fastly/terraform-provider-fastly-beta/pull/272))
+
 ### BUG FIXES:
 
 ### Dependencies:

@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"math/big"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -702,5 +704,169 @@ func newCDNAutoTargetState(ctx context.Context, t *testing.T, r *Resource) tfsdk
 	return tfsdk.State{
 		Raw:    tftypes.NewValue(schemaResp.Schema.Type().TerraformType(ctx), nil),
 		Schema: schemaResp.Schema,
+	}
+}
+
+func newLegacyMoveSourceStateWithImageOptimizerSettings(
+	t *testing.T,
+	mover resource.StateMover,
+	settings ...map[string]tftypes.Value,
+) *tfsdk.State {
+	t.Helper()
+
+	state := newLegacyMoveSourceState(t, mover)
+	rootType, ok := state.Raw.Type().(tftypes.Object)
+	if !ok {
+		t.Fatalf("legacy state type = %T, want tftypes.Object", state.Raw.Type())
+	}
+	setType, ok := rootType.AttributeTypes["image_optimizer_default_settings"].(tftypes.Set)
+	if !ok {
+		t.Fatalf("image_optimizer_default_settings type = %T, want tftypes.Set", rootType.AttributeTypes["image_optimizer_default_settings"])
+	}
+	elementType, ok := setType.ElementType.(tftypes.Object)
+	if !ok {
+		t.Fatalf("image_optimizer_default_settings element type = %T, want tftypes.Object", setType.ElementType)
+	}
+
+	elements := make([]tftypes.Value, 0, len(settings))
+	for i, overrides := range settings {
+		values := make(map[string]tftypes.Value, len(elementType.AttributeTypes))
+		for name, attrType := range elementType.AttributeTypes {
+			values[name] = tftypes.NewValue(attrType, nil)
+		}
+		values["name"] = tftypes.NewValue(tftypes.String, fmt.Sprintf("image_optimizer_default_settings_%d", i))
+		maps.Copy(values, overrides)
+		elements = append(elements, tftypes.NewValue(elementType, values))
+	}
+
+	var raw map[string]tftypes.Value
+	if err := state.Raw.As(&raw); err != nil {
+		t.Fatalf("decoding legacy state: %v", err)
+	}
+	raw["image_optimizer_default_settings"] = tftypes.NewValue(setType, elements)
+	state.Raw = tftypes.NewValue(rootType, raw)
+	return state
+}
+
+func nonDefaultImageOptimizerSettings() map[string]tftypes.Value {
+	return map[string]tftypes.Value{
+		"allow_video":   tftypes.NewValue(tftypes.Bool, true),
+		"jpeg_quality":  tftypes.NewValue(tftypes.Number, 60),
+		"jpeg_type":     tftypes.NewValue(tftypes.String, "progressive"),
+		"resize_filter": tftypes.NewValue(tftypes.String, "nearest"),
+		"upscale":       tftypes.NewValue(tftypes.Bool, true),
+		"webp":          tftypes.NewValue(tftypes.Bool, true),
+		"webp_quality":  tftypes.NewValue(tftypes.Number, 70),
+	}
+}
+
+func TestMoveLegacyServiceVCLStateImageOptimizerDefaultSettings(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		settings []map[string]tftypes.Value
+		wantErr  bool
+	}{
+		{name: "explicit non-default settings", settings: []map[string]tftypes.Value{nonDefaultImageOptimizerSettings()}},
+		{name: "explicit default settings", settings: []map[string]tftypes.Value{{}}},
+		{name: "no settings block"},
+		{
+			name:     "multiple settings blocks",
+			settings: []map[string]tftypes.Value{nonDefaultImageOptimizerSettings(), nonDefaultImageOptimizerSettings()},
+			wantErr:  true,
+		},
+		{
+			name: "unknown attribute value",
+			settings: []map[string]tftypes.Value{{
+				"jpeg_quality": tftypes.NewValue(tftypes.Number, tftypes.UnknownValue),
+			}},
+			wantErr: true,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx := context.Background()
+			r := NewResource().(*Resource)
+			mover := legacyServiceVCLSchemaV1Mover(ctx, t, r)
+
+			req := resource.MoveStateRequest{
+				SourceProviderAddress: legacyFastlyProviderAddress,
+				SourceSchemaVersion:   legacyServiceVCLSchemaV1,
+				SourceState:           newLegacyMoveSourceStateWithImageOptimizerSettings(t, mover, tc.settings...),
+				SourceTypeName:        legacyServiceVCLTypeName,
+			}
+			resp := resource.MoveStateResponse{TargetState: newCDNAutoTargetState(ctx, t, r)}
+
+			mover.StateMover(ctx, req, &resp)
+
+			if tc.wantErr {
+				if !resp.Diagnostics.HasError() {
+					t.Fatal("state mover accepted unsupported Image Optimizer settings, want an error")
+				}
+				var gotID types.String
+				resp.TargetState.GetAttribute(ctx, path.Root("id"), &gotID)
+				if !gotID.IsNull() {
+					t.Errorf("rejected move wrote id %q to target state, want none", gotID.ValueString())
+				}
+				return
+			}
+
+			if got := len(resp.Diagnostics); got != 0 {
+				t.Fatalf("state mover returned %d diagnostics, want 0: %v", got, resp.Diagnostics)
+			}
+			var gotID types.String
+			if diags := resp.TargetState.GetAttribute(ctx, path.Root("id"), &gotID); diags.HasError() {
+				t.Fatalf("GetAttribute(id) returned diagnostics: %v", diags)
+			}
+			if gotID.ValueString() != "SID123" {
+				t.Errorf("id = %q, want SID123", gotID.ValueString())
+			}
+
+			// The block is refreshed from the API on first Read, never copied from
+			// the legacy state, so the sparse target state must not carry it.
+			var gotSettings types.List
+			if diags := resp.TargetState.GetAttribute(ctx, path.Root("image_optimizer_default_settings"), &gotSettings); diags.HasError() {
+				t.Fatalf("GetAttribute(image_optimizer_default_settings) returned diagnostics: %v", diags)
+			}
+			if len(gotSettings.Elements()) != 0 {
+				t.Errorf("target state carries %d image_optimizer_default_settings elements, want 0", len(gotSettings.Elements()))
+			}
+		})
+	}
+}
+
+func TestInspectLegacyImageOptimizerDefaultSettingsNonDefaultValues(t *testing.T) {
+	t.Parallel()
+
+	attrs := map[string]attr.Type{
+		"name":         types.StringType,
+		"jpeg_quality": types.NumberType,
+		"webp":         types.BoolType,
+	}
+	objectType := types.ObjectType{AttrTypes: attrs}
+	object := func(quality attr.Value) attr.Value {
+		return types.ObjectValueMust(attrs, map[string]attr.Value{
+			"name":         types.StringValue("image_optimizer_default_settings"),
+			"jpeg_quality": quality,
+			"webp":         types.BoolValue(true),
+		})
+	}
+
+	supported, managed := inspectLegacyImageOptimizerDefaultSettings(
+		types.SetValueMust(objectType, []attr.Value{object(types.NumberValue(big.NewFloat(60)))}),
+	)
+	if !supported || !managed {
+		t.Errorf("non-default settings = (%t, %t), want (true, true)", supported, managed)
+	}
+
+	supported, managed = inspectLegacyImageOptimizerDefaultSettings(
+		types.SetValueMust(objectType, []attr.Value{object(types.NumberUnknown())}),
+	)
+	if supported || managed {
+		t.Errorf("unknown attribute = (%t, %t), want (false, false)", supported, managed)
 	}
 }
