@@ -26,6 +26,9 @@
 
 ### Dependencies:
 - build(deps): `github.com/hashicorp/terraform-plugin-sdk/v2` from 2.40.1 to 2.41.1 ([#260](https://github.com/fastly/terraform-provider-fastly-beta/pull/260))
+- build(deps): `github.com/fastly/go-fastly/v19` from 19.3.1 to 19.4.1 ([#270](https://github.com/fastly/terraform-provider-fastly-beta/pull/270))
+- build(deps): `github.com/hashicorp/hc-install` from 0.10.0 to 0.10.1 ([#270](https://github.com/fastly/terraform-provider-fastly-beta/pull/270))
+- build(deps): `github.com/peterhellberg/link` from 1.2.0 to 1.3.0 ([#270](https://github.com/fastly/terraform-provider-fastly-beta/pull/270))
 
 ## 0.2.11 (November 24, 2026)
 
