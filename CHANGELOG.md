@@ -4,7 +4,7 @@
 
 ### ENHANCEMENTS:
 
-- feat(migration): move explicitly managed Compute ACL entries with their ACL and preserve declared prefix ownership
+- feat(migration): move explicitly managed Compute ACL entries with their ACL and preserve declared prefix ownership ([#274](https://github.com/fastly/terraform-provider-fastly-beta/pull/274))
 
 ### BUG FIXES:
 
