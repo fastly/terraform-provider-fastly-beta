@@ -127,6 +127,42 @@ func TestComputeACLEntriesRejectsUnverifiedOwnership(t *testing.T) {
 	}
 }
 
+func TestComputeACLEntriesReportsParentBlocker(t *testing.T) {
+	source := aclFixture(t, "before/main.tf")
+	const (
+		name   = `name = "example"`
+		parent = "parent fastly_compute_acl.example"
+	)
+	for _, tc := range []struct {
+		name, parentHCL, want string
+	}{
+		{"lifecycle", name + "\n  lifecycle { prevent_destroy = true }", parent + " has an unsupported lifecycle block"},
+		{"depends_on", name + "\n  depends_on = []", parent + " has an unsupported attribute depends_on"},
+		{"different name", `name = "other"`, "the name of " + parent + " does not match the refreshed plan"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeConfig(t, dir, "main.tf", strings.Replace(source, name, tc.parentHCL, 1))
+			writeConfig(t, dir, ".terraform.lock.hcl", aclFixture(t, "before/.terraform.lock.hcl"))
+			evidence := filepath.Join("testdata", "compute_acl_entries", "legacy-plan.json")
+			result, err := New(compatibility.Default()).PlanWithLegacyPlan(t.Context(), dir, evidence)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !result.Blocked() || len(result.Changes) != 0 {
+				t.Fatal("expected a blocked plan with no file changes")
+			}
+			var out bytes.Buffer
+			if err := WriteText(&out, result); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(out.String(), "fastly_compute_acl_entries.members: "+tc.want) {
+				t.Fatalf("expected parent diagnostic %q in:\n%s", tc.want, out.String())
+			}
+		})
+	}
+}
+
 func TestComputeACLEntriesPreservesRootInputReferences(t *testing.T) {
 	dir := t.TempDir()
 	source := aclFixture(t, "before/main.tf")

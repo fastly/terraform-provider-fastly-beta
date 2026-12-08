@@ -176,9 +176,12 @@ func verifyComputeACLOwnership(state *analysisState, moduleDir string, b *hclsyn
 	}
 	label, named := tr[1].(hcl.TraverseAttr)
 	last, field := tr[2].(hcl.TraverseAttr)
-	parent, exists := state.aclPlan.resources["fastly_compute_acl."+label.Name]
-	if !named || !field || last.Name != "id" || !exists || !aclParentMatches(state, label.Name, parent.Name) {
-		return "the declared parent ACL must match the parent in the refreshed plan."
+	if !named || !field || last.Name != "id" {
+		return "compute_acl_id must directly reference a migrated Compute ACL's id."
+	}
+	parent, problem := verifyACLParent(state, label.Name)
+	if problem != "" {
+		return problem
 	}
 	values, exists := state.aclPlan.resources[b.Labels[0]+"."+b.Labels[1]]
 	if !exists || !values.Managed || parent.ID != values.ACL || values.ID != parent.ID+"/entries" || state.aclPlan.owners[parent.ID] != 1 || state.aclPlan.parents[parent.ID] != 1 || values.Entries == nil {
@@ -236,7 +239,8 @@ func knownACLValue(state *analysisState, expr hclsyntax.Expression) (cty.Value, 
 	return cty.NilVal, false
 }
 
-func aclParentMatches(state *analysisState, name, expected string) bool {
+func verifyACLParent(state *analysisState, name string) (aclValues, string) {
+	address := "fastly_compute_acl." + name
 	for _, file := range state.files {
 		if file.moduleDir != state.root {
 			continue
@@ -245,15 +249,33 @@ func aclParentMatches(state *analysisState, name, expected string) bool {
 			if b.Type != "resource" || !slices.Equal(b.Labels, []string{"fastly_compute_acl", name}) {
 				continue
 			}
+			if len(b.Body.Blocks) > 0 {
+				return aclValues{}, "parent " + address + " has an unsupported " + b.Body.Blocks[0].Type + " block. Only name is supported when migrating its entries."
+			}
+			for _, key := range slices.Sorted(maps.Keys(b.Body.Attributes)) {
+				if key != "name" {
+					return aclValues{}, "parent " + address + " has an unsupported attribute " + key + ". Only name is supported when migrating its entries."
+				}
+			}
 			attr := b.Body.Attributes["name"]
-			if attr == nil || len(b.Body.Attributes) != 1 || len(b.Body.Blocks) != 0 {
-				return false
+			if attr == nil {
+				return aclValues{}, "parent " + address + " is missing its required name attribute."
+			}
+			parent, exists := state.aclPlan.resources[address]
+			if !exists {
+				return aclValues{}, "parent " + address + " is missing from the refreshed plan."
 			}
 			v, known := knownACLValue(state, attr.Expr)
-			return known && v.Type() == cty.String && expected != "" && v.AsString() == expected
+			if !known || v.Type() != cty.String {
+				return aclValues{}, "the name of parent " + address + " must be a known string (literal or direct root input)."
+			}
+			if parent.Name == "" || v.AsString() != parent.Name {
+				return aclValues{}, "the name of parent " + address + " does not match the refreshed plan."
+			}
+			return parent, ""
 		}
 	}
-	return false
+	return aclValues{}, "parent " + address + " is missing from the root module."
 }
 
 // alreadyMovedACLCollection recognizes an idempotent retry with the same plan
