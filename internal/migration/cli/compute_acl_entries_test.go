@@ -38,3 +38,22 @@ func TestComputeACLEntriesCommandsBlockBeforeWriting(t *testing.T) {
 		}
 	}
 }
+
+func TestAnalyzeUnmatchedComputeACLCollectionReportsPlanLocation(t *testing.T) {
+	t.Parallel()
+
+	// The saved plan includes a collection that is absent from this project.
+	dir := t.TempDir()
+	planFile := filepath.Join("..", "migrate", "testdata", "compute_acl_entries", "legacy-plan.json")
+	var output bytes.Buffer
+	cmd := NewCommand(Config{Writer: &output, ErrWriter: &output})
+	err := cmd.Run(t.Context(), []string{commandName, "analyze", "--legacy-plan", planFile, dir})
+	var code interface{ ExitCode() int }
+	if !errors.As(err, &code) || code.ExitCode() != exitCodeAnalysisBlocked {
+		t.Fatalf("expected blocked analysis, got %v; output: %s", err, &output)
+	}
+	want := "legacy-plan.json:1:1 Legacy plan contains an unmatched collection: fastly_compute_acl_entries.members"
+	if !strings.Contains(output.String(), want) {
+		t.Fatalf("missing diagnostic %q in output:\n%s", want, &output)
+	}
+}

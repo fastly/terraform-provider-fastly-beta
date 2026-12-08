@@ -117,7 +117,9 @@ func (a *Analyzer) AnalyzeWithLegacyPlan(ctx context.Context, workingDir, planFi
 		for address, values := range state.aclPlan.resources {
 			if values.ACL != "" && !state.seenACLCollections[address] && !alreadyMovedACLCollection(state, address) {
 				state.result.Findings = append(state.result.Findings, Finding{
-					Severity: SeverityError, Message: "Legacy plan contains an unmatched collection: " + address,
+					Severity:    SeverityError,
+					Range:       fileStartRange(planFile),
+					Message:     "Legacy plan contains an unmatched collection: " + address,
 					Remediation: "Generate a full plan from this workspace. Only root-module singleton Compute ACL collections are supported.",
 				})
 			}
