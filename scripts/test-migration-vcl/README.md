@@ -85,7 +85,11 @@ configuration, so the mover omits the settings block and the first plan makes
 one in-place update that adds it. That scenario
 requires the plan to differ only by the default `settings` block and values the
 plan marks as unknown, so a change to a backend or domain fails it, the live
-settings to stay identical, and exactly one new active version. It needs `terraform` (1.8+), `go`, `jq`, `curl`, and
+settings to stay identical, and exactly one new active version.
+Set `VCL_MIGRATION_SCENARIO=iam` (or run
+`make test-migration-backend-iam-live`) to migrate a backend with IAM
+authentication, using the account's customer ID as the external ID; its
+backend IAM settings must also be unchanged. It needs `terraform` (1.8+), `go`, `jq`, `curl`, and
 `cksum`, plus network access to Fastly and the legacy provider registry.
 
 Optional environment variables:

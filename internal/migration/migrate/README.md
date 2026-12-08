@@ -141,6 +141,15 @@ backend {
 }
 ```
 
+Legacy CDN backend `iam_role` and `iam_external_id` attributes move the same
+way into `authentication = { ... }`; `iam_vendor`, `iam_product` and
+`iam_region` stay top-level. The legacy provider validated none of these, so
+statically known values that the target rejects are blocked before writing:
+a vendor other than `aws`, an empty string, IAM fields without `iam_vendor`,
+`iam_external_id` without `iam_role`, and an existing `authentication`
+attribute. Unknown expressions are preserved for target-provider validation.
+Legacy Compute backends have no IAM fields.
+
 The reusable `rewrite.NestObject` edit groups flat attributes by destination
 and supports renamed object keys. Additional logging mappings must be
 reviewed and enabled in the dedicated logging tickets. Standalone

@@ -718,7 +718,9 @@ func TestMigrateNewLegacySchemaConfigurationRemainsBlocked(t *testing.T) {
     address = "example.com"
     ` + attribute + ` = "synthetic-iam-value"
   }`,
-			finding: "fastly_service_vcl.backend." + attribute + " is blocked",
+			// Alone, each value fails target validation: a vendor other than aws, or a
+			// dependent field without a vendor.
+			finding: `Legacy backend option "` + attribute + `" cannot be safely migrated.`,
 		})
 	}
 	for _, tc := range cases {

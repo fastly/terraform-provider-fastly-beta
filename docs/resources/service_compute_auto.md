@@ -74,12 +74,16 @@ Required:
 
 Optional:
 
+- `authentication` (Attributes) IAM credentials used to authenticate to this backend. (see [below for nested schema](#nestedatt--backend--authentication))
 - `auto_loadbalance` (Boolean) Whether this backend should be included in automatic load balancing. CDN services only. Default `false`.
 - `between_bytes_timeout` (Number) How long to wait between bytes in milliseconds. Default `10000`.
 - `comment` (String) Optional comment for the backend.
 - `connect_timeout` (Number) How long to wait for a timeout in milliseconds. Default `1000`.
 - `first_byte_timeout` (Number) How long to wait for the first byte in milliseconds. Default `15000`.
 - `healthcheck` (String) Name of a defined healthcheck to assign to this backend.
+- `iam_product` (String) Product element used in the IAM signature, for example `s3`.
+- `iam_region` (String) Region used for IAM signing and access, for example `us-east-1`.
+- `iam_vendor` (String) Storage vendor used for IAM authentication to this backend. Setting it enables IAM authentication, and the other IAM attributes require it. Valid values are `aws`.
 - `keepalive_time` (Number) How long in seconds to keep a persistent connection to the backend between requests.
 - `max_conn` (Number) Maximum number of connections for this backend. Default `200`.
 - `max_lifetime` (Number) Maximum time from creation, in milliseconds, that a pooled HTTP keepalive connection is eligible for reuse. `0` is treated as unlimited.
@@ -101,6 +105,18 @@ Optional:
 - `ssl_sni_hostname` (String) Hostname used for SNI in the TLS handshake.
 - `use_ssl` (Boolean) Whether to use SSL to reach the backend. Default `false`.
 - `weight` (Number) Portion of traffic to send to this backend. Default `100`.
+
+<a id="nestedatt--backend--authentication"></a>
+### Nested Schema for `backend.authentication`
+
+Required:
+
+- `iam_role` (String) Fully qualified role supplied by the storage vendor, for example an AWS role ARN.
+
+Optional:
+
+- `iam_external_id` (String, Sensitive) External ID to match when the role's trust policy requires one. Valid values are your customer ID, the service ID, or `<customer_id>-<service_id>`. Your customer ID is used when this is not set.
+
 
 <a id="nestedatt--backend--ssl_client_secrets"></a>
 ### Nested Schema for `backend.ssl_client_secrets`

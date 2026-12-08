@@ -800,6 +800,9 @@ func (a *Analyzer) analyzeNestedBlock(
 	if resourceType == "fastly_service_vcl" && compatibility.IsRemainingCDNLoggingBlock(block.Type) {
 		analyzeRemainingCDNLoggingBlock(state, block)
 	}
+	if resourceType == "fastly_service_vcl" && block.Type == "backend" {
+		analyzeBackendIAM(state, block)
+	}
 	for name, attr := range block.Body.Attributes {
 		legacy := resourceType + "." + block.Type + "." + name
 		if block.Type == "backend" && name == "ssl_client_secrets" {
