@@ -17,9 +17,15 @@ import (
 type MigrateDryRunFunc func(context.Context, string) (migrationmigrate.Result, error)
 
 func newMigrateCommand(config Config) *urfavecli.Command {
-	planner := config.MigrateDryRun
-	if planner == nil {
-		planner = migrationmigrate.New(compatibility.Default()).Plan
+	withPlan := migrationmigrate.New(compatibility.Default()).PlanWithLegacyPlan
+	planner := withPlan
+	if config.MigrateDryRun != nil {
+		planner = func(ctx context.Context, dir, evidence string) (migrationmigrate.Result, error) {
+			if evidence != "" {
+				return withPlan(ctx, dir, evidence)
+			}
+			return config.MigrateDryRun(ctx, dir)
+		}
 	}
 	return &urfavecli.Command{
 		Name:           "migrate",
@@ -28,6 +34,7 @@ func newMigrateCommand(config Config) *urfavecli.Command {
 		ErrWriter:      config.ErrWriter,
 		ExitErrHandler: returnExitErrorToCaller,
 		Flags: []urfavecli.Flag{
+			legacyPlanFlag(),
 			&urfavecli.BoolFlag{
 				Name:  "dry-run",
 				Usage: "Preview deterministic HCL changes (source withheld for sensitive configurations); never write configuration or state",
@@ -65,7 +72,7 @@ func newMigrateCommand(config Config) *urfavecli.Command {
 			if len(args) == 1 {
 				dir = args[0]
 			}
-			result, err := planner(ctx, dir)
+			result, err := planner(ctx, dir, command.String("legacy-plan"))
 			if err != nil {
 				return exitError{
 					message: fmt.Sprintf("plan migration %q: %v", dir, err),
@@ -120,6 +127,10 @@ func newMigrateCommand(config Config) *urfavecli.Command {
 			return nil
 		},
 	}
+}
+
+func legacyPlanFlag() *urfavecli.StringFlag {
+	return &urfavecli.StringFlag{Name: "legacy-plan", Usage: "Fresh terraform show -json plan from the current SDKv2 workspace, required for Compute ACL entries"}
 }
 
 // strictOutputWriter turns a short successful write into an error so the
