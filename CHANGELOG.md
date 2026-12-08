@@ -6,8 +6,6 @@
 
 ### BUG FIXES:
 
-- fix(CLAUDE): updated 'auth' code style references specific to sensative fields ([#273](https://github.com/fastly/terraform-provider-fastly-beta/pull/273))
-
 ### Dependencies:
 
 ## 0.3.0 (December 08, 2026)
