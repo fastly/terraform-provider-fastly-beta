@@ -1,0 +1,5 @@
+{
+  "yaml.schemas": {
+    "./releases/.chronicle/fragment.schema.json": ["releases/*/*.md"]
+  }
+}
