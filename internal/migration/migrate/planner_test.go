@@ -243,6 +243,35 @@ func TestPlanCdnTransformsFromRegistry(t *testing.T) {
 	}
 }
 
+// planAutomaticResourceRule builds the smallest project that exercises the rule.
+// The entries resource also requires its parent and a matching SDKv2 plan.
+func planAutomaticResourceRule(t *testing.T, dir string, rule compatibility.Rule) Result {
+	t.Helper()
+	if rule.Legacy == "fastly_compute_acl_entries" {
+		for _, name := range []string{"main.tf", ".terraform.lock.hcl"} {
+			writeConfig(t, dir, name, aclFixture(t, "before/"+name))
+		}
+		evidence := filepath.Join("testdata", "compute_acl_entries", "legacy-plan.json")
+		result, err := New(compatibility.Default()).PlanWithLegacyPlan(context.Background(), dir, evidence)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+
+	if rule.MinSourceProviderVersion != "" {
+		lock := fmt.Sprintf("provider %q {\n  version = %q\n}\n", "registry.terraform.io/fastly/fastly", rule.MinSourceProviderVersion)
+		writeConfig(t, dir, ".terraform.lock.hcl", lock)
+	}
+	selector := ""
+	if rule.Selector != "" {
+		selector = "  " + rule.Selector + "\n"
+	}
+	source := fmt.Sprintf("resource %q \"example\" {\n  name = var.name\n%s}\n", rule.Legacy, selector)
+	writeConfig(t, dir, "main.tf", source)
+	return newPlan(t, dir)
+}
+
 func TestAllAutomaticResourceRulesAreCovered(t *testing.T) {
 	t.Parallel()
 	registry := compatibility.Default()
@@ -256,20 +285,21 @@ func TestAllAutomaticResourceRulesAreCovered(t *testing.T) {
 		t.Run(rule.ID, func(t *testing.T) {
 			t.Parallel()
 			dir := t.TempDir()
-			selector := ""
-			if rule.Selector != "" {
-				selector = "  " + rule.Selector + "\n"
-			}
-			source := fmt.Sprintf("resource %q \"example\" {\n  name = var.name\n%s}\n", rule.Legacy, selector)
-			writeConfig(t, dir, "main.tf", source)
-			result := newPlan(t, dir)
+			result := planAutomaticResourceRule(t, dir, rule)
 			if result.Blocked() {
 				t.Fatalf("automatic resource rule %s blocked: issues=%#v findings=%#v",
 					rule.ID, result.Issues, result.Analysis.Findings)
 			}
 			if rule.Legacy != rule.Target {
-				if len(result.Changes) != 2 || len(result.Moves) != 1 || result.Moves[0].To != rule.Target+".example" {
-					t.Fatalf("expected a moved-resource preview to %s, got %#v", rule.Target, result)
+				wantMoves := []Move{{Module: ".", From: rule.Legacy + ".example", To: rule.Target + ".example"}}
+				if rule.Legacy == "fastly_compute_acl_entries" {
+					wantMoves = []Move{
+						{Module: ".", From: "fastly_compute_acl.example", To: "fastly_acl.example"},
+						{Module: ".", From: "fastly_compute_acl_entries.members", To: "fastly_acl_entries.members"},
+					}
+				}
+				if len(result.Changes) != 2 || !slices.Equal(result.Moves, wantMoves) {
+					t.Fatalf("expected two changed files and moves %v, got %d changed files and moves %v", wantMoves, len(result.Changes), result.Moves)
 				}
 			} else if len(result.Changes) != 0 || len(result.Moves) != 0 {
 				t.Fatalf("unchanged resource %s was transformed: %#v", rule.Legacy, result)

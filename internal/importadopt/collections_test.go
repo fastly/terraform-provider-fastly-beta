@@ -170,7 +170,7 @@ var collectionCases = []collectionCase{
 	},
 }
 
-func newServer(t *testing.T, api *fakeAPI) tfprotov6.ProviderServer {
+func newServer(t *testing.T, api http.Handler) tfprotov6.ProviderServer {
 	t.Helper()
 	srv := httptest.NewServer(api)
 	t.Cleanup(srv.Close)

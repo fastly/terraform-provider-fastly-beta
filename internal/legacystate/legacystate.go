@@ -20,17 +20,18 @@ func HasValue(v types.String) bool {
 
 // AcceptMove reports whether req moves schema version 0 state of typeName from
 // the legacy provider into target. Other sources return false without
-// diagnostics so that Terraform can try the remaining movers.
-func AcceptMove(req resource.MoveStateRequest, typeName, target string, diags *diag.Diagnostics) bool {
+// diagnostics so that Terraform can try the remaining movers. importWith is
+// passed to AddMoveError for recognized sources that cannot be decoded.
+func AcceptMove(req resource.MoveStateRequest, typeName, target, importWith string, diags *diag.Diagnostics) bool {
 	if req.SourceProviderAddress != ProviderAddress || req.SourceTypeName != typeName {
 		return false
 	}
 	if req.SourceSchemaVersion != 0 {
-		AddMoveError(diags, typeName, "was saved by an unsupported provider release", target, "")
+		AddMoveError(diags, typeName, "was saved by an unsupported provider release", target, importWith)
 		return false
 	}
 	if req.SourceState == nil {
-		AddMoveError(diags, typeName, "can't be read", target, "")
+		AddMoveError(diags, typeName, "can't be read", target, importWith)
 		return false
 	}
 	return true

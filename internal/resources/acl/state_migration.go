@@ -35,7 +35,7 @@ func (r *Resource) MoveState(_ context.Context) []resource.StateMover {
 }
 
 func moveLegacyComputeACLState(ctx context.Context, req resource.MoveStateRequest, resp *resource.MoveStateResponse) {
-	if !legacystate.AcceptMove(req, legacyComputeACLTypeName, "fastly_acl", &resp.Diagnostics) {
+	if !legacystate.AcceptMove(req, legacyComputeACLTypeName, "fastly_acl", "", &resp.Diagnostics) {
 		return
 	}
 

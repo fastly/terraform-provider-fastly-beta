@@ -479,13 +479,13 @@ func TestAnalyzeRenamedVersionlessResourceParityBlocker(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	writeFile(t, dir, "main.tf", `resource "fastly_compute_acl" "example" {}`)
+	writeFile(t, dir, "main.tf", `resource "fastly_configstore_entries" "example" {}`)
 
 	result := analyzeDir(t, dir)
 
-	finding, ok := findingByRuleID(result, "resource-compute-acl")
+	finding, ok := findingByRuleID(result, "resource-configstore-entries")
 	if !ok {
-		t.Fatalf("Findings = %#v, want resource-compute-acl blocker", result.Findings)
+		t.Fatalf("Findings = %#v, want resource-configstore-entries blocker", result.Findings)
 	}
 	if !strings.Contains(finding.Remediation, "renamed versionless resources") {
 		t.Fatalf("Remediation = %q, want state-migration prerequisite", finding.Remediation)

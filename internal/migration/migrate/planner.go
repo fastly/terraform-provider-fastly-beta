@@ -8,6 +8,7 @@ package migrate
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"os"
@@ -92,10 +93,15 @@ type moduleIndex struct {
 
 // Plan runs static preflight and builds a complete in-memory preview, or blockers.
 func (p *Planner) Plan(ctx context.Context, path string) (Result, error) {
+	return p.PlanWithLegacyPlan(ctx, path, "")
+}
+
+// PlanWithLegacyPlan uses saved plan evidence to authorize Compute ACL entries.
+func (p *Planner) PlanWithLegacyPlan(ctx context.Context, path, planFile string) (Result, error) {
 	if p == nil || p.registry == nil || p.analyzer == nil {
 		return Result{}, errors.New("migration planner requires a compatibility registry")
 	}
-	analysis, err := p.analyzer.Analyze(ctx, path)
+	analysis, err := p.analyzer.AnalyzeWithLegacyPlan(ctx, path, planFile)
 	if err != nil {
 		return Result{}, err
 	}
@@ -225,7 +231,7 @@ func (p *Planner) Plan(ctx context.Context, path string) (Result, error) {
 		return result, nil
 	}
 	result.Changes = changes
-	result.withholdDiff = containsSensitiveConfiguration(index.snapshots)
+	result.withholdDiff = planFile != "" || containsSensitiveConfiguration(index.snapshots)
 	for _, move := range moves {
 		if !move.ReferenceOnly {
 			result.Moves = append(result.Moves, move)
@@ -310,6 +316,9 @@ func inspectFiles(ctx context.Context, analysis analyze.Result) (moduleIndex, []
 		source, err := os.ReadFile(filepath.Join(analysis.Root, filepath.FromSlash(file)))
 		if err != nil {
 			return moduleIndex{}, nil, fmt.Errorf("read %q: %w", file, err)
+		}
+		if analysis.SourceDigests != nil && analysis.SourceDigests[file] != sha256.Sum256(source) {
+			return moduleIndex{}, nil, fmt.Errorf("configuration changed after ACL ownership check in %s", file)
 		}
 		index.snapshots[file] = source
 		parsed, diags := hclsyntax.ParseConfig(source, file, hcl.Pos{Line: 1, Column: 1})

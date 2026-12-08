@@ -33,10 +33,15 @@ func (e exitError) ExitCode() int {
 }
 
 func newAnalyzeCommand(config Config) *urfavecli.Command {
-	analyze := config.Analyze
-	if analyze == nil {
-		analyzer := migrationanalyze.New(compatibility.Default())
-		analyze = analyzer.Analyze
+	withPlan := migrationanalyze.New(compatibility.Default()).AnalyzeWithLegacyPlan
+	analyze := withPlan
+	if config.Analyze != nil {
+		analyze = func(ctx context.Context, dir, evidence string) (migrationanalyze.Result, error) {
+			if evidence != "" {
+				return withPlan(ctx, dir, evidence)
+			}
+			return config.Analyze(ctx, dir)
+		}
 	}
 
 	return &urfavecli.Command{
@@ -45,6 +50,7 @@ func newAnalyzeCommand(config Config) *urfavecli.Command {
 		Writer:         config.Writer,
 		ErrWriter:      config.ErrWriter,
 		ExitErrHandler: returnExitErrorToCaller,
+		Flags:          []urfavecli.Flag{legacyPlanFlag()},
 		Action: func(ctx context.Context, command *urfavecli.Command) error {
 			args := command.Args().Slice()
 			if len(args) > 1 {
@@ -59,7 +65,7 @@ func newAnalyzeCommand(config Config) *urfavecli.Command {
 				workingDir = args[0]
 			}
 
-			result, err := analyze(ctx, workingDir)
+			result, err := analyze(ctx, workingDir, command.String("legacy-plan"))
 			if err != nil {
 				return exitError{
 					message: fmt.Sprintf("analyze %q: %v", workingDir, err),

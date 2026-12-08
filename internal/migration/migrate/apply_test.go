@@ -378,15 +378,9 @@ func TestApplyChecksRegistrySupportedResourceNoOps(t *testing.T) {
 		t.Run(rule.ID, func(t *testing.T) {
 			t.Parallel()
 			dir, backups := t.TempDir(), privateBackupDir(t)
-			selector := ""
-			if rule.Selector != "" {
-				selector = "  " + rule.Selector + "\n"
-			}
-			writeConfig(t, dir, "main.tf",
-				"resource \""+rule.Legacy+"\" \"example\" {\n  name = var.name\n"+selector+"}\n")
-			result := newPlan(t, dir)
+			result := planAutomaticResourceRule(t, dir, rule)
 			if result.Blocked() {
-				t.Fatalf("automatic resource %s blocked: %#v", rule.Legacy, result.Issues)
+				t.Fatalf("automatic resource %s blocked: issues=%#v findings=%#v", rule.Legacy, result.Issues, result.Analysis.Findings)
 			}
 			outcome, err := result.Apply(context.Background(), backups)
 			if err != nil {
