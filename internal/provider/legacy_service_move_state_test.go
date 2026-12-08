@@ -708,3 +708,66 @@ func TestLegacyServiceMoveStatePublishedSchemas(t *testing.T) {
 		})
 	}
 }
+
+func TestLegacyServiceMoveStateImageOptimizerRefreshMarker(t *testing.T) {
+	t.Parallel()
+
+	const markerKey = "image_optimizer_default_settings_imported"
+
+	tc := legacyMoveCases[0]
+	fixture := readLegacyMoveFixture(t, tc, tc.fixtureCurrent)
+	settingsSchema := fixture.Block.BlockTypes["image_optimizer_default_settings"].Block
+
+	setting := func(overrides map[string]any) []any {
+		block := legacyBlockValue(settingsSchema)
+		block["name"] = "image_optimizer_default_settings"
+		block["allow_video"] = false
+		block["jpeg_quality"] = 85
+		block["jpeg_type"] = "auto"
+		block["resize_filter"] = "lanczos3"
+		block["upscale"] = false
+		block["webp"] = false
+		block["webp_quality"] = 85
+		for name, value := range overrides {
+			block[name] = value
+		}
+		return []any{block}
+	}
+
+	tests := []struct {
+		name     string
+		settings any
+		marked   bool
+	}{
+		{"explicit non-default settings", setting(map[string]any{
+			"allow_video": true, "jpeg_quality": 60, "jpeg_type": "progressive",
+			"resize_filter": "nearest", "upscale": true, "webp": true, "webp_quality": 70,
+		}), true},
+		{"explicit default settings", setting(nil), true},
+		{"empty set", []any{}, false},
+		{"null set", nil, false},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			state := legacyMoveStateValue(fixture, false)
+			state["image_optimizer_default_settings"] = test.settings
+			raw, err := json.Marshal(state)
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp, _ := invokeLegacyMoveRPC(t, tc, fixture.Version, raw)
+			if legacyMoveError(resp) {
+				for _, diagnostic := range resp.Diagnostics {
+					t.Logf("MoveResourceState diagnostic: %s: %s", diagnostic.Summary, diagnostic.Detail)
+				}
+				t.Fatal("legacy JSON state did not move successfully")
+			}
+			if got := strings.Contains(string(resp.TargetPrivate), markerKey); got != test.marked {
+				t.Fatalf("refresh marker present = %t, want %t", got, test.marked)
+			}
+		})
+	}
+}

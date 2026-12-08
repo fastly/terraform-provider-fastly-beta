@@ -748,6 +748,18 @@ func newLegacyMoveSourceStateWithImageOptimizerSettings(
 	return state
 }
 
+func defaultImageOptimizerSettings() map[string]tftypes.Value {
+	return map[string]tftypes.Value{
+		"allow_video":   tftypes.NewValue(tftypes.Bool, false),
+		"jpeg_quality":  tftypes.NewValue(tftypes.Number, 85),
+		"jpeg_type":     tftypes.NewValue(tftypes.String, "auto"),
+		"resize_filter": tftypes.NewValue(tftypes.String, "lanczos3"),
+		"upscale":       tftypes.NewValue(tftypes.Bool, false),
+		"webp":          tftypes.NewValue(tftypes.Bool, false),
+		"webp_quality":  tftypes.NewValue(tftypes.Number, 85),
+	}
+}
+
 func nonDefaultImageOptimizerSettings() map[string]tftypes.Value {
 	return map[string]tftypes.Value{
 		"allow_video":   tftypes.NewValue(tftypes.Bool, true),
@@ -769,7 +781,7 @@ func TestMoveLegacyServiceVCLStateImageOptimizerDefaultSettings(t *testing.T) {
 		wantErr  bool
 	}{
 		{name: "explicit non-default settings", settings: []map[string]tftypes.Value{nonDefaultImageOptimizerSettings()}},
-		{name: "explicit default settings", settings: []map[string]tftypes.Value{{}}},
+		{name: "explicit default settings", settings: []map[string]tftypes.Value{defaultImageOptimizerSettings()}},
 		{name: "no settings block"},
 		{
 			name:     "multiple settings blocks",
@@ -826,8 +838,9 @@ func TestMoveLegacyServiceVCLStateImageOptimizerDefaultSettings(t *testing.T) {
 				t.Errorf("id = %q, want SID123", gotID.ValueString())
 			}
 
-			// The block is refreshed from the API on first Read, never copied from
-			// the legacy state, so the sparse target state must not carry it.
+			// The sparse target state never carries the block. For managed settings
+			// the private-state marker (asserted at the provider level) makes the
+			// first Read fetch it from the API; without a block, none is fetched.
 			var gotSettings types.List
 			if diags := resp.TargetState.GetAttribute(ctx, path.Root("image_optimizer_default_settings"), &gotSettings); diags.HasError() {
 				t.Fatalf("GetAttribute(image_optimizer_default_settings) returned diagnostics: %v", diags)

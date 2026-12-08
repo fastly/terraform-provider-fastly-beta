@@ -351,7 +351,11 @@ snapshot_service_settings() {
         log_error "Service details request failed (HTTP $status)"
         exit 1
     fi
-    version="$(jq -r '.active_version.number // .version.number' <<< "$body")"
+    version="$(jq -r '.active_version.number // empty' <<< "$body")"
+    if [ -z "$version" ]; then
+        log_error "Service $SERVICE_ID has no active version after the legacy apply"
+        exit 1
+    fi
     response="$(api_get "/service/$SERVICE_ID/version/$version/image_optimizer_default_settings")"
     status="${response##*$'\n'}"
     settings="${response%$'\n'*}"
@@ -480,6 +484,10 @@ run_migrator() {
                 exit 1
             fi
         done
+        if ! grep -Eq 'image_optimizer_default_settings[[:space:]]*\{' main.tf; then
+            log_error "main.tf has no image_optimizer_default_settings block after migration"
+            exit 1
+        fi
         if sed -n '/image_optimizer_default_settings {/,/^  }/p' main.tf | grep -Eq '^[[:space:]]*name[[:space:]]*='; then
             log_error "Synthetic name was not removed from image_optimizer_default_settings"
             exit 1
