@@ -1,0 +1,41 @@
+name: chronicle
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+    branches:
+      - main
+
+permissions: {}
+
+concurrency:
+  group: chronicle-${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  news-check:
+    uses: fastly/chronicle/.github/workflows/news-fragment-check.yml@ccac81d77f2eb0fe2aa3bff4b0636303ed1aadf5 # main; pin to a v1 tag once chronicle publishes one
+    permissions:
+      contents: read
+      pull-requests: read
+    with:
+      skip_label: Skip-Changelog
+    secrets: inherit
+
+  # Dependabot runs get a read-only token, so they cannot push or comment. The
+  # dependabot changelog workflow writes complete fragments (PR number included).
+  backfill:
+    if: github.actor != 'dependabot[bot]'
+    uses: fastly/chronicle/.github/workflows/backfill-pr-number.yml@ccac81d77f2eb0fe2aa3bff4b0636303ed1aadf5 # main; pin to a v1 tag once chronicle publishes one
+    permissions:
+      contents: write
+      pull-requests: write
+    secrets: inherit
+
+  review:
+    if: github.actor != 'dependabot[bot]'
+    uses: fastly/chronicle/.github/workflows/fragment-review.yml@ccac81d77f2eb0fe2aa3bff4b0636303ed1aadf5 # main; pin to a v1 tag once chronicle publishes one
+    permissions:
+      contents: read
+      pull-requests: write
+    secrets: inherit
