@@ -91,13 +91,15 @@ jobs:
 
           go mod edit -go="${LATEST}"
 
-          entry="- build(deps): upgrade Go from ${CURRENT} to ${LATEST}"
-          ENTRY="${entry}" perl -0pi -e 's/^### Dependencies:\n/### Dependencies:\n\n$ENV{ENTRY}\n/m' CHANGELOG.md
+          mkdir -p releases/unreleased
+          fragment="releases/unreleased/go-${LATEST}.md"
+          printf -- '---\ntype: changed-feature\ninternal: true\n---\n\n# build(deps): upgrade Go from %s to %s\n' \
+            "${CURRENT}" "${LATEST}" > "${fragment}"
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "${branch}"
-          git add go.mod CHANGELOG.md
+          git add go.mod "${fragment}"
           git commit --message "build(deps): upgrade Go from ${CURRENT} to ${LATEST}"
 
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
