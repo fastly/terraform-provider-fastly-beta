@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
@@ -71,6 +73,37 @@ func TestComputeACLEntriesMoveStateRejectsUnsafeState(t *testing.T) {
 			if !rpcHasError(resp.Diagnostics) {
 				t.Fatal("expected rejected move")
 			}
+		})
+	}
+}
+
+func TestComputeACLEntriesMoveStateOwnershipDiagnostic(t *testing.T) {
+	server := domainTestServer(t)
+	for name, flag := range map[string]string{
+		"false":   `,"manage_entries":false`,
+		"omitted": "",
+	} {
+		t.Run(name, func(t *testing.T) {
+			raw := `{"id":"abc/entries","compute_acl_id":"abc","entries":{}` + flag + `}`
+			resp, err := moveDomainRPC(server, "fastly_compute_acl_entries", "fastly_acl_entries", 0, raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if resp.TargetState != nil {
+				t.Fatal("rejected ownership returned target state")
+			}
+			for _, d := range resp.Diagnostics {
+				if d.Severity != tfprotov6.DiagnosticSeverityError || d.Summary != "Cannot migrate fastly_compute_acl_entries" {
+					continue
+				}
+				for _, want := range []string{"manage_entries = true", "removed", "destroy = false", "<acl_id>/entries", "adopts all remote prefixes"} {
+					if !strings.Contains(d.Detail, want) {
+						t.Errorf("missing %q in diagnostic: %s", want, d.Detail)
+					}
+				}
+				return
+			}
+			t.Fatalf("missing ownership diagnostic: %v", resp.Diagnostics)
 		})
 	}
 }

@@ -28,12 +28,14 @@ func (r *Resource) MoveState(context.Context) []resource.StateMover {
 }
 
 func moveManagedEntries(ctx context.Context, req resource.MoveStateRequest, resp *resource.MoveStateResponse) {
-	const source = "fastly_compute_acl_entries"
-	if req.SourceProviderAddress != legacystate.ProviderAddress || req.SourceTypeName != source {
-		return
-	}
-	if req.SourceSchemaVersion != 0 || req.SourceState == nil {
-		resp.Diagnostics.AddError("Unsupported Compute ACL entries state", "A readable SDKv2 schema version 0 collection is required.")
+	const (
+		source     = "fastly_compute_acl_entries"
+		target     = "fastly_acl_entries"
+		importWith = "the ID `<acl_id>/entries` only if Terraform should manage every existing prefix. " +
+			"Import adopts all remote prefixes. An apply can delete adopted prefixes missing from configuration. " +
+			"Review the plan against the existing prefixes and actions before applying"
+	)
+	if !legacystate.AcceptMove(req, source, target, importWith, &resp.Diagnostics) {
 		return
 	}
 	var old struct {
@@ -46,20 +48,24 @@ func moveManagedEntries(ctx context.Context, req resource.MoveStateRequest, resp
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if !old.Manage.ValueBool() || old.Entries.IsNull() || old.Entries.IsUnknown() {
-		resp.Diagnostics.AddError("Unverified Compute ACL ownership", "Refresh with the SDKv2 provider and verify explicit manage_entries = true and a clean plan before moving the collection.")
+	if !old.Manage.ValueBool() {
+		legacystate.AddMoveError(&resp.Diagnostics, source, "does not record `manage_entries = true`", target, importWith)
+		return
+	}
+	if old.Entries.IsNull() || old.Entries.IsUnknown() {
+		resp.Diagnostics.AddError("Missing managed Compute ACL entries", "Refresh the managed entries with the SDKv2 provider and verify a clean plan before retrying the move.")
 		return
 	}
 	id := old.ACLID.ValueString()
 	if strings.TrimSpace(id) == "" || strings.TrimSpace(id) != id || strings.Contains(id, "/") || old.ID.ValueString() != resourceID(id) {
-		resp.Diagnostics.AddError("Inconsistent Compute ACL identity", "The entries resource ID must equal compute_acl_id followed by /entries.")
+		legacystate.AddMoveError(&resp.Diagnostics, source, "has an invalid ACL ID or a collection ID that does not match `compute_acl_id/entries`", target, importWith)
 		return
 	}
 	for key, value := range old.Entries.Elements() {
 		prefix, err := netip.ParsePrefix(key)
 		action, ok := value.(types.String)
 		if err != nil || prefix.Masked().String() != key || !ok || (action.ValueString() != "ALLOW" && action.ValueString() != "BLOCK") {
-			resp.Diagnostics.AddError("Invalid Compute ACL entry", "Every owned entry must have a canonical CIDR and a known ALLOW or BLOCK action.")
+			legacystate.AddMoveError(&resp.Diagnostics, source, "contains an entry without a canonical CIDR or a known ALLOW or BLOCK action", target, importWith)
 			return
 		}
 	}
