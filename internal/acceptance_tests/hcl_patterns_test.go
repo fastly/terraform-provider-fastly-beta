@@ -359,6 +359,62 @@ func TestAccFastlyServiceCDNAuto_importBlockPlansNoop(t *testing.T) {
 	})
 }
 
+// The explicit service resources have the same Optional+Computed force_destroy/reuse defaults
+// as the auto ones, so importing must seed them or the first plan shows an update.
+func TestAccFastlyServiceCDN_importBlockPlansNoop(t *testing.T) {
+	t.Parallel()
+	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
+	cfg := fmt.Sprintf("resource \"fastly_service_cdn\" \"test\" {\n  name = %q\n}\n", serviceName)
+	const res = "fastly_service_cdn.test"
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { PreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		CheckDestroy:             CheckServiceDestroy("fastly_service_cdn"),
+		Steps: []resource.TestStep{
+			{Config: cfg, Check: CheckServiceExists(res)},
+			{
+				Config:          cfg,
+				ResourceName:    res,
+				ImportState:     true,
+				ImportStateKind: resource.ImportBlockWithID,
+				ImportPlanChecks: resource.ImportPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(res, plancheck.ResourceActionNoop),
+					},
+				},
+			},
+		},
+	})
+}
+
+func TestAccFastlyServiceCompute_importBlockPlansNoop(t *testing.T) {
+	t.Parallel()
+	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
+	cfg := fmt.Sprintf("resource \"fastly_service_compute\" \"test\" {\n  name = %q\n}\n", serviceName)
+	const res = "fastly_service_compute.test"
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { PreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		CheckDestroy:             CheckServiceDestroy("fastly_service_compute"),
+		Steps: []resource.TestStep{
+			{Config: cfg, Check: CheckServiceExists(res)},
+			{
+				Config:          cfg,
+				ResourceName:    res,
+				ImportState:     true,
+				ImportStateKind: resource.ImportBlockWithID,
+				ImportPlanChecks: resource.ImportPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(res, plancheck.ResourceActionNoop),
+					},
+				},
+			},
+		},
+	})
+}
+
 func referenceVars(name, domain string, backends [][2]string, conditions, healthchecks []string) config.Variables {
 	bs := make([]config.Variable, 0, len(backends))
 	for _, b := range backends {

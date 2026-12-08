@@ -1270,7 +1270,7 @@ func TestAccFastlyServiceCDNAuto_importWithResponseObject(t *testing.T) {
 				ResourceName:            "fastly_service_cdn_auto.test",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"force_destroy", "reuse"},
+				ImportStateVerifyIgnore: []string{"force_destroy"},
 			},
 		},
 	})
@@ -1727,7 +1727,7 @@ func TestAccFastlyServiceCDNAuto_importWithDirector(t *testing.T) {
 				ResourceName:            "fastly_service_cdn_auto.test",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"force_destroy", "reuse"},
+				ImportStateVerifyIgnore: []string{"force_destroy"},
 			},
 		},
 	})
@@ -1877,7 +1877,7 @@ func TestAccFastlyServiceCDNAuto_importWithRateLimiter(t *testing.T) {
 				ResourceName:            "fastly_service_cdn_auto.test",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"force_destroy", "reuse"},
+				ImportStateVerifyIgnore: []string{"force_destroy"},
 			},
 		},
 	})
@@ -1906,7 +1906,7 @@ func TestAccFastlyServiceCDNAuto_importWithCacheSetting(t *testing.T) {
 				ResourceName:            "fastly_service_cdn_auto.test",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"force_destroy", "reuse"},
+				ImportStateVerifyIgnore: []string{"force_destroy"},
 			},
 		},
 	})
@@ -1935,7 +1935,7 @@ func TestAccFastlyServiceCDNAuto_importWithRequestSetting(t *testing.T) {
 				ResourceName:            "fastly_service_cdn_auto.test",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"force_destroy", "reuse"},
+				ImportStateVerifyIgnore: []string{"force_destroy"},
 			},
 		},
 	})
@@ -1961,7 +1961,7 @@ func TestAccFastlyServiceCDNAuto_import(t *testing.T) {
 				ResourceName:            "fastly_service_cdn_auto.test",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"force_destroy", "reuse"},
+				ImportStateVerifyIgnore: []string{"force_destroy"},
 			},
 		},
 	})
@@ -1990,7 +1990,7 @@ func TestAccFastlyServiceCDNAuto_importWithGzip(t *testing.T) {
 				ResourceName:            "fastly_service_cdn_auto.test",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"force_destroy", "reuse"},
+				ImportStateVerifyIgnore: []string{"force_destroy"},
 			},
 		},
 	})

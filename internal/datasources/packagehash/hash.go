@@ -15,6 +15,21 @@ import (
 // https://developer.fastly.com/learning/compute/#limitations-and-constraints
 const maxPackageSize int64 = 100_000_000
 
+// HashFile returns the package hash of the gzipped tar archive at path.
+func HashFile(path string) (string, error) {
+	return hashPackage(path)
+}
+
+// HashContent returns the package hash of a base64-encoded gzipped tar archive.
+func HashContent(content string) (string, error) {
+	tmp, err := writeTempPackage(content)
+	if err != nil {
+		return "", err
+	}
+	defer os.Remove(tmp)
+	return hashPackage(tmp)
+}
+
 // hashPackage returns a SHA512 hash of all files (in sorted order) within the
 // gzipped tar archive at path.
 func hashPackage(path string) (string, error) {

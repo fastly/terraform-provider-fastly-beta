@@ -17,6 +17,8 @@
 
 ### BUG FIXES:
 
+- fix(import): set `force_destroy` and `reuse` to `false` when importing `fastly_service_cdn`, `fastly_service_compute`, `fastly_service_cdn_auto` and `fastly_service_compute_auto`, so the first plan after import no longer shows an update when the configuration leaves them unset ([#265](https://github.com/fastly/terraform-provider-fastly-beta/pull/265))
+- fix(compute): applying an import of `fastly_service_compute_auto` no longer re-uploads an unchanged package and creates a new service version. An imported package is verified against the configured one by `source_code_hash`, or by hashing the configured archive when it is not set, and an unchanged package is no longer re-uploaded when other blocks change ([#265](https://github.com/fastly/terraform-provider-fastly-beta/pull/265))
 - fix(logging_sftp): accept a configured password or SSH private key whose value is unknown during Terraform validation ([#258](https://github.com/fastly/terraform-provider-fastly-beta/pull/258))
 - fix(migration): preserve legacy `classic` message type defaults for S3 and Cloud Files logging and normalize absent backend TLS client credentials to avoid unintended service plan changes during CDN/Compute state moves ([#252](https://github.com/fastly/terraform-provider-fastly-beta/pull/252))
 - fix(logging): accept unknown configured credentials during GCS, BigQuery, Blob Storage and Google Pub/Sub validation without requiring environment fallbacks; still reject missing or explicitly empty credentials ([#252](https://github.com/fastly/terraform-provider-fastly-beta/pull/252))

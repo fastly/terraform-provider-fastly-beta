@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"fmt"
 
+	"github.com/fastly/terraform-provider-fastly-beta/internal/datasources/packagehash"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/errors"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -61,8 +62,13 @@ func NestedBlockSchema() schema.ListNestedBlock {
 
 // Equal reports whether two compute package model slices represent the same package configuration.
 // At most one package block is supported, so only the first element is compared when present.
-// SourceCodeHash is only compared if it's explicitly set (not null/unknown) in BOTH packages,
-// allowing users to optionally use it to detect package changes while ignoring API-populated values.
+//
+// For two packages with local sources, content and filename are compared, and source_code_hash only
+// when explicitly set (not null/unknown) in BOTH, so an API-populated hash is ignored.
+//
+// An imported package has no local source, only the hash the API reports. Its counterpart is verified
+// against that hash: a configured source_code_hash is compared directly, otherwise the configured
+// archive is hashed locally. A package that can't be verified is treated as different.
 func Equal(a, b []Model) bool {
 	if len(a) != len(b) {
 		return false
@@ -75,19 +81,82 @@ func Equal(a, b []Model) bool {
 	aModel := a[0]
 	bModel := b[0]
 
-	// Always compare content and filename
+	// An imported package has only source_code_hash: the API never returns the local filename or content.
+	// Comparing filename/content against it would re-upload an identical package and create a new version,
+	// so the configured package is verified against the imported hash instead.
+	switch {
+	case importedWithHash(aModel):
+		return matchesImported(bModel, aModel)
+	case importedWithHash(bModel):
+		return matchesImported(aModel, bModel)
+	}
+
 	if !stringValuesEqual(aModel.Content, bModel.Content) ||
 		!stringValuesEqual(aModel.Filename, bModel.Filename) {
 		return false
 	}
 
-	// Only compare SourceCodeHash if it's explicitly set in BOTH packages
-	// This allows the API to populate the hash without triggering changes
-	aHashSet := !aModel.SourceCodeHash.IsNull() && !aModel.SourceCodeHash.IsUnknown()
-	bHashSet := !bModel.SourceCodeHash.IsNull() && !bModel.SourceCodeHash.IsUnknown()
+	return hashesEqualIfBothSet(aModel, bModel)
+}
+
+// MergeUnchanged returns the state package to persist when Equal reported no change. An imported state
+// has no local source, so it takes the planned filename/content to match the config.
+func MergeUnchanged(state, plan []Model) []Model {
+	if len(state) == 0 || len(plan) == 0 || hasLocalSource(state[0]) {
+		return state
+	}
+	merged := state[0]
+	merged.Content = plan[0].Content
+	merged.Filename = plan[0].Filename
+	return []Model{merged}
+}
+
+// matchesImported reports whether the configured package is the one the imported state's hash
+// describes. An explicitly configured hash is trusted; otherwise the local archive is hashed. A
+// package that can't be verified (no hash, no readable source) is treated as different.
+func matchesImported(configured, imported Model) bool {
+	if known(configured.SourceCodeHash) {
+		return configured.SourceCodeHash.ValueString() == imported.SourceCodeHash.ValueString()
+	}
+	local, err := localHash(configured)
+	if err != nil {
+		return false
+	}
+	return local == imported.SourceCodeHash.ValueString()
+}
+
+func localHash(m Model) (string, error) {
+	switch {
+	case known(m.Content) && m.Content.ValueString() != "":
+		return packagehash.HashContent(m.Content.ValueString())
+	case known(m.Filename) && m.Filename.ValueString() != "":
+		return packagehash.HashFile(m.Filename.ValueString())
+	default:
+		return "", fmt.Errorf("package has no local source")
+	}
+}
+
+func known(s types.String) bool {
+	return !s.IsNull() && !s.IsUnknown()
+}
+
+func importedWithHash(m Model) bool {
+	return !hasLocalSource(m) && !m.SourceCodeHash.IsNull() && !m.SourceCodeHash.IsUnknown()
+}
+
+func hasLocalSource(m Model) bool {
+	return (!m.Content.IsNull() && !m.Content.IsUnknown() && m.Content.ValueString() != "") ||
+		(!m.Filename.IsNull() && !m.Filename.IsUnknown() && m.Filename.ValueString() != "")
+}
+
+// hashesEqualIfBothSet compares source_code_hash only when explicitly set in both packages,
+// so an API-populated hash does not trigger changes.
+func hashesEqualIfBothSet(a, b Model) bool {
+	aHashSet := !a.SourceCodeHash.IsNull() && !a.SourceCodeHash.IsUnknown()
+	bHashSet := !b.SourceCodeHash.IsNull() && !b.SourceCodeHash.IsUnknown()
 
 	if aHashSet && bHashSet {
-		return stringValuesEqual(aModel.SourceCodeHash, bModel.SourceCodeHash)
+		return stringValuesEqual(a.SourceCodeHash, b.SourceCodeHash)
 	}
 
 	return true
