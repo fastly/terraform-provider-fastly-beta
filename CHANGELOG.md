@@ -2,6 +2,16 @@
 
 ### BREAKING:
 
+### ENHANCEMENTS:
+
+### BUG FIXES:
+
+### Dependencies:
+
+## 0.3.0 (December 08, 2026)
+
+### BREAKING:
+
 - breaking(backend): `ssl_client_cert` is now a top-level, non-sensitive `backend` attribute (`fastly_service_backend`, `fastly_service_cdn_auto`, `fastly_service_compute_auto`); `ssl_client_secrets` now holds only `ssl_client_key` ([#259](https://github.com/fastly/terraform-provider-fastly-beta/pull/259))
 - breaking(ngwaf): `fastly_ngwaf_workspace_alert_mailing_list_integration` `authentication.address` is now a top-level, non-sensitive `address` and the `authentication` block is removed ([#259](https://github.com/fastly/terraform-provider-fastly-beta/pull/259))
 
@@ -25,6 +35,7 @@
 - fix(collections): `fastly_service_cdn_acl_entries`, `fastly_acl_entries`, `fastly_configstore_items` and `fastly_service_dictionary_items` adopt existing remote members only on import ([#268](https://github.com/fastly/terraform-provider-fastly-beta/pull/268))
 
 ### Dependencies:
+
 - build(deps): `github.com/hashicorp/terraform-plugin-sdk/v2` from 2.40.1 to 2.41.1 ([#260](https://github.com/fastly/terraform-provider-fastly-beta/pull/260))
 - build(deps): `github.com/fastly/go-fastly/v19` from 19.3.1 to 19.4.1 ([#270](https://github.com/fastly/terraform-provider-fastly-beta/pull/270))
 - build(deps): `github.com/hashicorp/hc-install` from 0.10.0 to 0.10.1 ([#270](https://github.com/fastly/terraform-provider-fastly-beta/pull/270))
