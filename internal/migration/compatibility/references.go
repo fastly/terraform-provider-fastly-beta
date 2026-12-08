@@ -10,6 +10,8 @@ import (
 // their value except when unset: SDKv2 persists "" and the target reads null.
 // The legacy-only domain_id is not listed: its registry rule renames it to id.
 var unchangedReferenceOutputs = map[string][]string{
+	"fastly_compute_acl>fastly_acl":                            {"id", "name"},
+	"fastly_compute_acl_entries>fastly_acl_entries":            {"id", "entries"},
 	"fastly_domain>fastly_domain":                              {"id", "description", "fqdn", "service_id"},
 	"fastly_domain_v1>fastly_domain":                           {"id", "description", "fqdn", "service_id"},
 	"fastly_domain_v1_service_link>fastly_domain_service_link": {"id", "domain_id", "service_id"},

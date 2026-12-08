@@ -20,6 +20,8 @@ var serviceAutoTypes = map[string]string{
 // versionlessResourceTypes maps legacy versionless resources to their target
 // type. fastly_domain keeps its name, so only its references are rewritten.
 var versionlessResourceTypes = map[string]string{
+	"fastly_compute_acl":            "fastly_acl",
+	"fastly_compute_acl_entries":    "fastly_acl_entries",
 	"fastly_domain":                 "fastly_domain",
 	"fastly_domain_v1":              "fastly_domain",
 	"fastly_domain_v1_service_link": "fastly_domain_service_link",
@@ -385,9 +387,19 @@ func compileVersionlessResource(
 		})
 	}
 
+	var edits []rewrite.Edit
 	foundResource := false
 	for _, a := range actions {
 		rule := a.rule
+		if key.typ == "fastly_compute_acl_entries" && rule.Kind == compatibility.ConstructAttribute {
+			edit, err := compileAttribute(key, rule, target)
+			if err != nil {
+				issue(a, err.Error())
+			} else if edit != nil {
+				edits = append(edits, edit)
+			}
+			continue
+		}
 		wantHCL, wantState := compatibility.HCLUnchanged, compatibility.StateUpgrade
 		if renamed {
 			wantHCL, wantState = compatibility.HCLRename, compatibility.StateMove
@@ -436,9 +448,7 @@ func compileVersionlessResource(
 		return nil, &Move{Module: module, From: fromAddress, To: toAddress, ReferenceOnly: true}, nil
 	}
 
-	edits := []rewrite.Edit{rewrite.RenameResource{
-		File: key.file, FromType: key.typ, ToType: target, Name: key.name,
-	}}
+	edits = append(edits, rewrite.RenameResource{File: key.file, FromType: key.typ, ToType: target, Name: key.name})
 	if _, exists := index.moves[module][fromAddress]; !exists {
 		edits = append(edits, rewrite.AddMoved{
 			File: filepath.ToSlash(filepath.Join(module, "migration.tf")), From: fromAddress, To: toAddress,

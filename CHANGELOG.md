@@ -4,6 +4,8 @@
 
 ### ENHANCEMENTS:
 
+- feat(migration): move explicitly managed Compute ACL entries with their ACL and preserve declared prefix ownership
+
 ### BUG FIXES:
 
 ### Dependencies:

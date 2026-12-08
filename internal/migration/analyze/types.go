@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"crypto/sha256"
 	"sort"
 
 	"github.com/hashicorp/hcl/v2"
@@ -69,6 +70,8 @@ type ProviderRequirement struct {
 
 // Result is the complete, read-only preflight result for a Terraform working directory.
 type Result struct {
+	// SourceDigests binds ACL ownership checks to the HCL consumed by the writer.
+	SourceDigests        map[string][sha256.Size]byte
 	Root                 string
 	Modules              []string
 	Files                []string

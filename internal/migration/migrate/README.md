@@ -674,3 +674,58 @@ With Edge Rate Limiting enabled on an isolated account, set `FASTLY_API_TOKEN`
 and run `make test-migration-rate-limiter-live`. The live scenario creates
 and destroys a test service and compares its active version, rate limiter ID
 and settings across the state move.
+
+### Compute ACLs with explicitly managed entries
+
+For a root-module `fastly_compute_acl_entries` with `manage_entries = true`,
+the CLI moves both the ACL and the entries resource with Terraform `moved`
+blocks. It preserves the ACL ID and every declared prefix and action. Future
+prefixes added outside Terraform remain unmanaged. Removing the target entries
+resource subsequently deletes its owned prefixes.
+
+Use SDKv2 10.3.0 or a compatible later SDKv2 version with the paginated ACL
+reader. Start in the same initialized workspace and backend you will migrate.
+The entries map and parent name can be literals or direct root input variables
+whose values are present in the saved plan. In both cases,
+`compute_acl_id` must refer directly to that root ACL's `.id`. The supported
+pair uses the default Fastly provider with no resource meta-arguments or
+lifecycle overrides. An empty declared map is supported when the legacy ACL
+is also empty. Other eligible resources can migrate in the same project.
+
+1. Back up state to private storage. Review and apply a refresh-only plan with
+   the legacy provider. Generate a fresh, full ordinary plan using the same
+   inputs, with refresh enabled. Stop if there is drift or any requested change.
+   Keep saved plans and their JSON exports private. For example, with
+   `backup` pointing to a private directory outside the configuration:
+
+   ```bash
+   umask 077
+   terraform state pull > "$backup/before.tfstate"
+   terraform plan -out="$backup/legacy.tfplan" -detailed-exitcode &&
+     terraform show -json "$backup/legacy.tfplan" > "$backup/legacy.json"
+   ```
+
+2. Inspect the preview, then write the supported changes.
+
+   ```bash
+   fastly-tf-migrate analyze --legacy-plan "$backup/legacy.json" .
+   fastly-tf-migrate migrate --dry-run --legacy-plan "$backup/legacy.json" .
+   fastly-tf-migrate migrate --write --legacy-plan "$backup/legacy.json" .
+   ```
+
+3. Select the migration-compatible target provider. Run `terraform validate`
+   and save a fresh target plan. Verify both moved addresses, the original ACL
+   ID, and the expected map. Apply that exact saved plan only when there are
+   zero remote creates, updates or deletes. Confirm a final no-op plan. A plan
+   export alone cannot authenticate the workspace or prove refresh was enabled.
+   Regenerate it if the workspace, configuration, or inventory changes.
+
+Before Terraform applies the moves, the legacy state is still authoritative.
+An interrupted HCL write can be recovered using the CLI backup. If Terraform
+apply is interrupted, inspect the addresses in the same backend and generate a
+new plan with the moved blocks still present. Review the remaining moves and
+identities before continuing. No intermediate state removal or import is needed.
+
+False, omitted, and unresolved ownership settings block the write. Changing a
+false flag to true as a workaround can cause the SDK provider to delete external
+prefixes.

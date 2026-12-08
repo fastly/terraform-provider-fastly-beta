@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"os"
@@ -46,15 +47,22 @@ type parsedFile struct {
 }
 
 type analysisState struct {
-	root             string
-	result           Result
-	files            []parsedFile
-	addressMap       map[string]map[string]string
-	referenceTargets map[string]map[string]rewrite.ReferenceTarget
+	aclPlan            *legacyACLPlan
+	seenACLCollections map[string]bool
+	root               string
+	result             Result
+	files              []parsedFile
+	addressMap         map[string]map[string]string
+	referenceTargets   map[string]map[string]rewrite.ReferenceTarget
 }
 
 // Analyze inspects a Terraform working directory without modifying configuration or state.
 func (a *Analyzer) Analyze(ctx context.Context, workingDir string) (Result, error) {
+	return a.AnalyzeWithLegacyPlan(ctx, workingDir, "")
+}
+
+// AnalyzeWithLegacyPlan additionally verifies collection ownership against a saved SDKv2 plan.
+func (a *Analyzer) AnalyzeWithLegacyPlan(ctx context.Context, workingDir, planFile string) (Result, error) {
 	if a == nil || a.registry == nil {
 		return Result{}, errors.New("analyze: compatibility registry is required")
 	}
@@ -86,6 +94,15 @@ func (a *Analyzer) Analyze(ctx context.Context, workingDir string) (Result, erro
 		referenceTargets: make(map[string]map[string]rewrite.ReferenceTarget),
 	}
 
+	if planFile != "" {
+		state.seenACLCollections = make(map[string]bool)
+		state.result.SourceDigests = make(map[string][sha256.Size]byte)
+		state.aclPlan, err = loadLegacyACLPlan(planFile)
+		if err != nil {
+			state.aclPlan = &legacyACLPlan{problem: err.Error()}
+			state.result.Findings = append(state.result.Findings, Finding{Severity: SeverityError, Message: err.Error(), Range: fileStartRange(planFile)})
+		}
+	}
 	if err := a.discover(ctx, state); err != nil {
 		return Result{}, err
 	}
@@ -95,6 +112,16 @@ func (a *Analyzer) Analyze(ctx context.Context, workingDir string) (Result, erro
 			return Result{}, err
 		}
 		a.analyzeFile(state, file)
+	}
+	if state.aclPlan != nil {
+		for address, values := range state.aclPlan.resources {
+			if values.ACL != "" && !state.seenACLCollections[address] && !alreadyMovedACLCollection(state, address) {
+				state.result.Findings = append(state.result.Findings, Finding{
+					Severity: SeverityError, Message: "Legacy plan contains an unmatched collection: " + address,
+					Remediation: "Generate a full plan from this workspace. Only root-module singleton Compute ACL collections are supported.",
+				})
+			}
+		}
 	}
 	checkSnippetOwnership(state)
 	a.findReferences(state)
@@ -167,6 +194,9 @@ func (a *Analyzer) discover(ctx context.Context, state *analysisState) error {
 			source, err := os.ReadFile(path)
 			if err != nil {
 				return fmt.Errorf("read Terraform file %q: %w", relativePath(state.root, path), err)
+			}
+			if state.result.SourceDigests != nil {
+				state.result.SourceDigests[relativePath(state.root, path)] = sha256.Sum256(source)
 			}
 			file, diags := hclsyntax.ParseConfig(source, path, hcl.Pos{Line: 1, Column: 1})
 			state.result.Files = append(state.result.Files, relativePath(state.root, path))
@@ -468,6 +498,22 @@ func (a *Analyzer) analyzeResource(
 		return
 	}
 
+	if resourceType == "fastly_compute_acl_entries" {
+		address := resourceType + "." + resourceName
+		if state.aclPlan != nil && moduleDir == state.root {
+			state.seenACLCollections[address] = true
+		}
+		if problem := verifyComputeACLOwnership(state, moduleDir, block); problem != "" {
+			state.result.Findings = append(state.result.Findings, Finding{
+				Severity: SeverityError, RuleID: rule.ID, Range: block.TypeRange, Message: address + ": " + problem,
+			})
+			return
+		}
+		state.result.Findings = append(state.result.Findings, Finding{
+			Severity: SeverityWarning, RuleID: rule.ID, Range: block.TypeRange,
+			Message: address + ": future externally added prefixes will remain unmanaged. Apply only a reviewed plan with no remote changes.",
+		})
+	}
 	a.applyRule(state, rule, block.TypeRange, resourceType, resourceName)
 	if rule.Target != "" && rule.Target != resourceType {
 		if state.addressMap[moduleDir] == nil {
@@ -485,8 +531,8 @@ func (a *Analyzer) analyzeResource(
 		state.referenceTargets[moduleDir][address] = rewrite.ResourceReferenceTarget(rule.Target+"."+resourceName, block)
 	}
 
-	if strings.HasPrefix(resourceType, "fastly_ngwaf_") && rule.Support == compatibility.SupportAutomatic {
-		a.analyzeNGWAFBody(state, block.Body, resourceType, resourceName)
+	if (resourceType == "fastly_compute_acl_entries" || strings.HasPrefix(resourceType, "fastly_ngwaf_")) && rule.Support == compatibility.SupportAutomatic {
+		a.analyzeStandaloneBody(state, block.Body, resourceType, resourceName)
 		return
 	}
 	if resourceType != "fastly_service_vcl" && resourceType != "fastly_service_compute" {
@@ -496,10 +542,10 @@ func (a *Analyzer) analyzeResource(
 	a.analyzeServiceBody(state, block.Body, resourceType, resourceName)
 }
 
-// analyzeNGWAFBody plans the attribute rules of a standalone NGWAF resource.
+// analyzeStandaloneBody plans the verified attribute rules of a standalone resource.
 // Unlike service bodies, unlisted attributes keep their name and shape: the
 // resource rule covers them, and the compiler owns the per-type removals.
-func (a *Analyzer) analyzeNGWAFBody(
+func (a *Analyzer) analyzeStandaloneBody(
 	state *analysisState,
 	body *hclsyntax.Body,
 	resourceType string,
