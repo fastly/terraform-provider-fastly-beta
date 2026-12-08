@@ -3,12 +3,16 @@
 # Live end-to-end tests for all automatically migrated CDN product enablements:
 # seven simple boolean products and three configurable products.
 #
-# Usage: run.sh [all|simple|simple:PRODUCT|configurable|enabled|disabled|list]
+# Usage: run.sh [all|simple|simple:PRODUCT|io-settings|configurable|enabled|disabled|list]
 #
 # Each simple product runs on its own throwaway legacy VCL service (enabled=true)
 # and must be adopted by one imported standalone resource with no API mutation.
 # The existing configurable scenarios are retained: enabled adopts the three
 # products plus WebSockets, disabled must fail before writing any Terraform HCL.
+#
+# The io-settings scenario enables Image Optimizer and explicitly manages
+# non-default image_optimizer_default_settings; the migration must leave the
+# product, the settings and the active service version untouched.
 #
 # Every successful migration runs analyze -> dry-run -> write -> Terraform
 # plan/apply -> no-op plan, and checks live product state and provider API calls.
@@ -59,6 +63,7 @@ CREATED_WORKSPACES=()
 SCENARIO=""
 SCENARIO_KIND=""
 SIMPLE_PRODUCT=""
+IO_SETTINGS=""
 PRODUCT_ENABLED=""
 SERVICE_NAME=""
 SCENARIO_DIR=""
@@ -266,7 +271,22 @@ EOF
     }
 EOF
     fi
-    printf '  }\n}\n' >> "$PROJECT_DIR/main.tf"
+    printf '  }\n' >> "$PROJECT_DIR/main.tf"
+    if [ -n "$IO_SETTINGS" ]; then
+        cat >> "$PROJECT_DIR/main.tf" << EOF
+
+  image_optimizer_default_settings {
+    allow_video   = true
+    jpeg_quality  = 60
+    jpeg_type     = "progressive"
+    resize_filter = "nearest"
+    upscale       = true
+    webp          = true
+    webp_quality  = 70
+  }
+EOF
+    fi
+    printf '}\n' >> "$PROJECT_DIR/main.tf"
 }
 
 apply_legacy() {
@@ -318,6 +338,55 @@ snapshot_products() {
         done
     done
     jq -S . <<< "$state" > "$out"
+}
+
+# snapshot_service_settings FILE records the active version and the live Image
+# Optimizer default settings of that version.
+snapshot_service_settings() {
+    local out="$1" response status body version settings
+    response="$(api_get "/service/$SERVICE_ID/details")"
+    status="${response##*$'\n'}"
+    body="${response%$'\n'*}"
+    if [ "$status" != "200" ]; then
+        log_error "Service details request failed (HTTP $status)"
+        exit 1
+    fi
+    version="$(jq -r '.active_version.number // empty' <<< "$body")"
+    if [ -z "$version" ]; then
+        log_error "Service $SERVICE_ID has no active version after the legacy apply"
+        exit 1
+    fi
+    response="$(api_get "/service/$SERVICE_ID/version/$version/image_optimizer_default_settings")"
+    status="${response##*$'\n'}"
+    settings="${response%$'\n'*}"
+    if [ "$status" != "200" ]; then
+        log_error "Image Optimizer settings request failed (HTTP $status)"
+        exit 1
+    fi
+    jq -S -n --argjson v "$version" --argjson s "$settings" '{version: $v, settings: $s}' > "$out"
+}
+
+assert_io_settings_values() {
+    local file="$1" expected actual
+    expected='{"allow_video":true,"jpeg_quality":60,"jpeg_type":"progressive","resize_filter":"nearest","upscale":true,"webp":true,"webp_quality":70}'
+    actual="$(jq -c -S '.settings | {allow_video, jpeg_quality, jpeg_type, resize_filter, upscale, webp, webp_quality}' "$file")"
+    if [ "$actual" != "$(jq -c -S . <<< "$expected")" ]; then
+        log_error "Image Optimizer settings in $(basename "$file") were $actual, expected $expected"
+        exit 1
+    fi
+}
+
+# assert_no_mutating_service_calls LOG fails on any non-read request that
+# touches the service, a version, or the product during the migration.
+assert_no_mutating_service_calls() {
+    local mutating
+    mutating="$(provider_calls "$1" | grep -v -E '^(GET|HEAD) ' | grep -E " /(service|enabled-products)/" || true)"
+    if [ -n "$mutating" ]; then
+        log_error "Migration mutated the service or product:"
+        echo "$mutating"
+        exit 1
+    fi
+    log_success "No mutating service, version or product API calls during migration"
 }
 
 # assert_snapshot FILE KEY JQ_PATH EXPECTED compares a value in a snapshot.
@@ -406,6 +475,23 @@ run_migrator() {
     if [ "$imports" -ne "$EXPECTED_IMPORTS" ] || [ "$resources" -ne "$EXPECTED_IMPORTS" ]; then
         log_error "Expected $EXPECTED_IMPORTS product resources/imports; found $resources resources and $imports imports"
         exit 1
+    fi
+    if [ -n "$IO_SETTINGS" ]; then
+        local setting
+        for setting in 'jpeg_quality *= *60' 'jpeg_type *= *"progressive"' 'resize_filter *= *"nearest"' 'webp_quality *= *70' 'upscale *= *true' 'webp *= *true' 'allow_video *= *true'; do
+            if ! grep -Eq -- "$setting" main.tf; then
+                log_error "main.tf lost image_optimizer_default_settings value: $setting"
+                exit 1
+            fi
+        done
+        if ! grep -Eq 'image_optimizer_default_settings[[:space:]]*\{' main.tf; then
+            log_error "main.tf has no image_optimizer_default_settings block after migration"
+            exit 1
+        fi
+        if sed -n '/image_optimizer_default_settings {/,/^  }/p' main.tf | grep -Eq '^[[:space:]]*name[[:space:]]*='; then
+            log_error "Synthetic name was not removed from image_optimizer_default_settings"
+            exit 1
+        fi
     fi
     if ! grep -Eq '^[[:space:]]*enabled[[:space:]]*=[[:space:]]*true' migration.tf; then
         log_error "Expected enabled = true in the generated product configuration"
@@ -540,6 +626,9 @@ plan_and_apply_ga() {
 
     unset FASTLY_DEBUG_MODE TF_LOG TF_LOG_PATH
     assert_no_mutating_product_calls "$trace"
+    if [ -n "$IO_SETTINGS" ]; then
+        assert_no_mutating_service_calls "$trace"
+    fi
 }
 
 # expect_migration_blocked verifies that the migrator refuses a configuration
@@ -587,13 +676,16 @@ is_simple_product() {
 
 print_usage() {
     cat << EOF
-Usage: $0 [all|simple|simple:PRODUCT|configurable|enabled|disabled|list]
+Usage: $0 [all|simple|simple:PRODUCT|io-settings|configurable|enabled|disabled|list]
 
   all                 All seven automatic simple CDN products, then both
                       configurable scenarios (requires all entitlements).
   simple              Every simple CDN product, each on its own service.
   simple:PRODUCT      One named simple CDN product; useful for individual
                       entitlements and debugging.
+  io-settings         Image Optimizer enabled with explicit non-default
+                      image_optimizer_default_settings; settings, product and
+                      active version must be unchanged.
   configurable        Existing configured enabled/disabled scenarios.
   enabled             Configurable products enabled (4 imports including WebSockets).
   disabled            Configurable products disabled (migrator must block).
@@ -609,12 +701,22 @@ run_scenario() {
     SCENARIO="$1"
     SCENARIO_KIND="configurable"
     SIMPLE_PRODUCT=""
+    IO_SETTINGS=""
     PRODUCTS=("${CONFIGURABLE_PRODUCTS[@]}")
     EXPECTED_PRODUCTS=(websockets "${CONFIGURABLE_PRODUCTS[@]}")
     EXPECTED_IMPORTS=4
     case "$SCENARIO" in
         enabled)  PRODUCT_ENABLED=true ;;
         disabled) PRODUCT_ENABLED=false ;;
+        io-settings)
+            SCENARIO_KIND="simple"
+            SIMPLE_PRODUCT="image_optimizer"
+            IO_SETTINGS=true
+            PRODUCTS=("$SIMPLE_PRODUCT")
+            EXPECTED_PRODUCTS=("$SIMPLE_PRODUCT")
+            EXPECTED_IMPORTS=1
+            PRODUCT_ENABLED=true
+            ;;
         simple:*)
             SCENARIO_KIND="simple"
             SIMPLE_PRODUCT="${SCENARIO#simple:}"
@@ -650,6 +752,10 @@ run_scenario() {
     PHASE="snapshot-before"
     snapshot_products "$SCENARIO_DIR/products-before.json"
     assert_snapshot_settings "$SCENARIO_DIR/products-before.json"
+    if [ -n "$IO_SETTINGS" ]; then
+        snapshot_service_settings "$SCENARIO_DIR/service-before.json"
+        assert_io_settings_values "$SCENARIO_DIR/service-before.json"
+    fi
     log_success "Captured live product configuration before migration"
 
     if [ "$SCENARIO" = "disabled" ]; then
@@ -673,6 +779,14 @@ run_scenario() {
         exit 1
     fi
     assert_snapshot_settings "$SCENARIO_DIR/products-after.json"
+    if [ -n "$IO_SETTINGS" ]; then
+        snapshot_service_settings "$SCENARIO_DIR/service-after.json"
+        if ! diff -u "$SCENARIO_DIR/service-before.json" "$SCENARIO_DIR/service-after.json"; then
+            log_error "Image Optimizer settings or active service version changed during migration"
+            exit 1
+        fi
+        assert_io_settings_values "$SCENARIO_DIR/service-after.json"
+    fi
     log_success "Live product configuration is identical before and after migration"
 
     PHASE="destroy"
@@ -689,7 +803,7 @@ main() {
             print_usage
             return
             ;;
-        all|simple|configurable|enabled|disabled)
+        all|simple|configurable|enabled|disabled|io-settings)
             ;;
         simple:*)
             if ! is_simple_product "${selection#simple:}"; then
@@ -713,6 +827,7 @@ main() {
                 run_scenario "simple:$product"
             done
             if [ "$selection" = "all" ]; then
+                run_scenario io-settings
                 run_scenario enabled
                 run_scenario disabled
             fi
