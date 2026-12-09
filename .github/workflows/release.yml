@@ -47,9 +47,9 @@ jobs:
           PASSPHRASE: ${{ secrets.PASSPHRASE }}
 
       - name: Set up chronicle
-        uses: fastly/chronicle/.github/actions/setup-chronicle@ccac81d77f2eb0fe2aa3bff4b0636303ed1aadf5 # main; pin to a v1 tag once chronicle publishes one
+        uses: $/.github/actions/setup-chronicle
         with:
-          version: ccac81d77f2eb0fe2aa3bff4b0636303ed1aadf5
+          token: ${{ secrets.CHRONICLE_READ_TOKEN }}
 
       - name: Render release notes
         env:

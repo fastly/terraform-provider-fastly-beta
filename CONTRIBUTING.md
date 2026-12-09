@@ -61,8 +61,9 @@ What changed and what users need to do, if anything.
 - Leave `github_prs` empty; the PR workflow fills in the PR number.
 - Name the file with a short kebab-case slug, e.g. `backend-ssl-client-cert.md`.
 - Fragment frontmatter is validated by the YAML schema in `releases/.chronicle/`
-  and by `chronicle lint` in CI. For fork PRs the number can't be filled
-  automatically; run `chronicle backfill --pr <N>` and push.
+  and by `chronicle lint` in CI. Fork PRs only get the "fragment present" check:
+  the PR number isn't filled and lint doesn't run, so run `chronicle backfill --pr <N>`
+  and `chronicle lint --all` locally and push.
 
 ## Go version policy
 

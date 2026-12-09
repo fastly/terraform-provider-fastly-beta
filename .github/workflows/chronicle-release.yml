@@ -37,18 +37,35 @@ jobs:
           fi
           echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
 
-  branch:
+  prepare:
     needs: validate
     runs-on: ubuntu-24.04-arm
     permissions:
-      contents: write
+      contents: read
     env:
       VERSION: ${{ needs.validate.outputs.version }}
     steps:
+      - name: Generate a GitHub token
+        id: github-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.GH_APP_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.repository }}
+          permission-contents: write
+
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
+          token: ${{ steps.github-token.outputs.token }}
           persist-credentials: true
+
+      - name: Set up chronicle
+        uses: $/.github/actions/setup-chronicle
+        with:
+          token: ${{ secrets.CHRONICLE_READ_TOKEN }}
 
       - name: Create release branch
         run: |
@@ -57,19 +74,36 @@ jobs:
             echo "::error::Branch ${branch} already exists; delete it or use a new version."
             exit 1
           fi
-          git push origin "HEAD:refs/heads/${branch}"
+          git checkout -b "${branch}"
 
-  changelog:
-    needs: [validate, branch]
-    uses: fastly/chronicle/.github/workflows/changelog-and-notes.yml@ccac81d77f2eb0fe2aa3bff4b0636303ed1aadf5 # main; pin to a v1 tag once chronicle publishes one
-    permissions:
-      contents: write
-    with:
-      version: ${{ needs.validate.outputs.version }}
-      release_branch: release/${{ needs.validate.outputs.version }}
+      - name: Promote unreleased fragments into the version directory
+        run: chronicle release --version "${VERSION}"
+
+      # Whole-file regeneration: passing --version here would truncate the file
+      # to one release and lose the rest.
+      - name: Regenerate CHANGELOG.md
+        run: chronicle changelog --output CHANGELOG.md
+
+      - name: Render customer-facing release notes
+        run: chronicle release-notes --version "${VERSION}" --output "${RUNNER_TEMP}/release-notes.md"
+
+      - name: Upload release notes
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chronicle-release-notes
+          path: ${{ runner.temp }}/release-notes.md
+
+      - name: Commit and push the release branch
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "chore: update CHANGELOG.md for ${VERSION}"
+          git push origin "release/${VERSION}"
 
   pull-request:
-    needs: [validate, changelog]
+    needs: [validate, prepare]
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read

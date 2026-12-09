@@ -1,0 +1,40 @@
+name: Set up chronicle
+description: >-
+  Build the chronicle CLI from fastly/chronicle at a pinned commit and add it to
+  PATH. fastly/chronicle is an internal repository, so a read token is required.
+
+inputs:
+  token:
+    description: Token with read access to the fastly/chronicle repository.
+    required: true
+  ref:
+    description: Commit SHA of fastly/chronicle to build.
+    required: false
+    default: ccac81d77f2eb0fe2aa3bff4b0636303ed1aadf5
+
+runs:
+  using: composite
+  steps:
+    - name: Build chronicle
+      shell: bash
+      env:
+        CHRONICLE_TOKEN: ${{ inputs.token }}
+        CHRONICLE_REF: ${{ inputs.ref }}
+        CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+      run: |
+        set -euo pipefail
+        if [[ -z "${CHRONICLE_TOKEN}" ]]; then
+          echo "::error::A token with read access to fastly/chronicle is required (CHRONICLE_READ_TOKEN)."
+          exit 1
+        fi
+        # Scope the credentials to this process; nothing is written to git config files.
+        export GIT_CONFIG_COUNT=1
+        export GIT_CONFIG_KEY_0="url.https://x-access-token:${CHRONICLE_TOKEN}@github.com/fastly/chronicle.insteadOf"
+        export GIT_CONFIG_VALUE_0="https://github.com/fastly/chronicle"
+        cargo install chronicle \
+          --git https://github.com/fastly/chronicle \
+          --rev "${CHRONICLE_REF}" \
+          --locked \
+          --root "${RUNNER_TEMP}/chronicle"
+        sudo install -m 0755 "${RUNNER_TEMP}/chronicle/bin/chronicle" /usr/local/bin/chronicle
+        chronicle --version
