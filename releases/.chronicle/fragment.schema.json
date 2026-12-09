@@ -5,9 +5,9 @@
   "description": "Schema for the YAML frontmatter object of a chronicle news fragment (.md). Validates the parsed frontmatter mapping only; the Markdown/MDX body is handled separately.",
   "properties": {
     "author_github_usernames": {
-      "description": "GitHub usernames of the change author(s), without a leading @.",
+      "default": [],
+      "description": "GitHub usernames of the change author(s), without a leading @. Each is 1-39 characters: alphanumerics or single internal hyphens.",
       "items": {
-        "description": "A GitHub username (1-39 chars, alphanumeric or single internal hyphens).",
         "pattern": "^[A-Za-z\\d](?:[A-Za-z\\d]|-(?=[A-Za-z\\d])){0,38}$",
         "type": "string"
       },
@@ -20,6 +20,7 @@
       "type": "boolean"
     },
     "github_prs": {
+      "default": [],
       "description": "PR references for this change. Integers are PR numbers in the current repository; strings are fully-qualified external references of the form owner/repo#number.",
       "items": {
         "oneOf": [
