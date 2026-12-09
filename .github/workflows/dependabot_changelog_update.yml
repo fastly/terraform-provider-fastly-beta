@@ -67,7 +67,7 @@ jobs:
             title="build(deps): update ${count} dependencies"
           fi
           {
-            printf -- '---\ntype: changed-feature\ninternal: true\ngithub_prs: [%s]\n---\n\n# %s\n' "${PR_NUMBER}" "${title}"
+            printf -- '---\ntype: changed-feature\ninternal: true\ngithub_prs: [%s]\nauthor_github_usernames: [dependabot]\n---\n\n# %s\n' "${PR_NUMBER}" "${title}"
             if [[ "${count}" -gt 1 ]]; then
               printf '\n'
               jq -r '.[] | "- `\(.dependencyName)` from \(.prevVersion) to \(.newVersion)"' <<<"${UPDATES}"
