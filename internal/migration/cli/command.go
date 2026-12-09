@@ -15,6 +15,7 @@ const (
 
 // Config contains the process-level dependencies needed by the CLI shell.
 type Config struct {
+	Reader        io.Reader
 	Version       string
 	Writer        io.Writer
 	ErrWriter     io.Writer

@@ -7,6 +7,7 @@ import (
 	"github.com/hashicorp/hcl/v2"
 
 	"github.com/fastly/terraform-provider-fastly-beta/internal/migration/compatibility"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/migration/rewrite"
 )
 
 // Severity describes whether a finding blocks automatic migration.
@@ -70,7 +71,8 @@ type ProviderRequirement struct {
 
 // Result is the complete, read-only preflight result for a Terraform working directory.
 type Result struct {
-	// SourceDigests binds ACL ownership checks to the HCL consumed by the writer.
+	ACLForgets []rewrite.ACLForget
+	// SourceDigests binds offline ACL decisions to the HCL consumed by the writer.
 	SourceDigests        map[string][sha256.Size]byte
 	Root                 string
 	Modules              []string

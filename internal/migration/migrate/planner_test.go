@@ -244,19 +244,14 @@ func TestPlanCdnTransformsFromRegistry(t *testing.T) {
 }
 
 // planAutomaticResourceRule builds the smallest project that exercises the rule.
-// The entries resource also requires its parent and a matching SDKv2 plan.
+// The entries resource also requires its parent ACL.
 func planAutomaticResourceRule(t *testing.T, dir string, rule compatibility.Rule) Result {
 	t.Helper()
 	if rule.Legacy == "fastly_compute_acl_entries" {
 		for _, name := range []string{"main.tf", ".terraform.lock.hcl"} {
 			writeConfig(t, dir, name, aclFixture(t, "before/"+name))
 		}
-		evidence := filepath.Join("testdata", "compute_acl_entries", "legacy-plan.json")
-		result, err := New(compatibility.Default()).PlanWithLegacyPlan(context.Background(), dir, evidence)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return result
+		return newPlan(t, dir)
 	}
 
 	if rule.MinSourceProviderVersion != "" {

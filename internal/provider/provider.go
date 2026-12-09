@@ -293,6 +293,7 @@ func (p *fastlyProvider) Resources(_ context.Context) []func() resource.Resource
 	return []func() resource.Resource{
 		acl.NewResource,
 		aclentries.NewResource,
+		aclentries.NewLegacyResource,
 		alert.NewResource,
 		apisecurityoperation.NewResource,
 		apisecurityoperationtag.NewResource,
