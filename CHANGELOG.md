@@ -11,6 +11,8 @@
 
 ### Dependencies:
 
+- build(deps): upgrade Go from 1.26.11 to 1.26.12
+
 ## 0.3.0 (December 08, 2026)
 
 ### BREAKING:

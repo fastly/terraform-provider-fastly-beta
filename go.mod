@@ -1,6 +1,6 @@
 module github.com/fastly/terraform-provider-fastly-beta
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/fastly/go-fastly/v19 v19.4.1
