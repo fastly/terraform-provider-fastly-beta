@@ -1,0 +1,151 @@
+name: chronicle release
+
+# Maintainer-triggered. Moves releases/unreleased/* into releases/<version>/,
+# regenerates CHANGELOG.md, and opens a release PR. After the PR merges, push the
+# signed tag as described in RELEASE.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version being released, without the leading v (e.g. 0.4.0)
+        required: true
+        type: string
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - name: Validate version
+        id: check
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ ! "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::version must look like 1.2.3 (no leading v), got: ${VERSION}"
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+
+  prepare:
+    needs: validate
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+    steps:
+      - name: Generate a GitHub token
+        id: github-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.GH_APP_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.repository }}
+          permission-contents: write
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          token: ${{ steps.github-token.outputs.token }}
+          persist-credentials: true
+
+      - name: Set up chronicle
+        uses: $/.github/actions/setup-chronicle
+        with:
+          client-id: ${{ vars.GH_APP_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+
+      - name: Create release branch
+        run: |
+          branch="release/${VERSION}"
+          if [[ -n "$(git ls-remote --heads origin "${branch}")" ]]; then
+            echo "::error::Branch ${branch} already exists; delete it or use a new version."
+            exit 1
+          fi
+          git checkout -b "${branch}"
+
+      - name: Promote unreleased fragments into the version directory
+        run: chronicle release --version "${VERSION}"
+
+      # Whole-file regeneration: passing --version here would truncate the file
+      # to one release and lose the rest.
+      - name: Regenerate CHANGELOG.md
+        run: chronicle changelog --output CHANGELOG.md
+
+      - name: Render customer-facing release notes
+        run: chronicle release-notes --version "${VERSION}" --output "${RUNNER_TEMP}/release-notes.md"
+
+      - name: Upload release notes
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chronicle-release-notes
+          path: ${{ runner.temp }}/release-notes.md
+
+      - name: Commit and push the release branch
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "chore: update CHANGELOG.md for ${VERSION}"
+          git push origin "release/${VERSION}"
+
+  pull-request:
+    needs: [validate, prepare]
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+    steps:
+      # An App token is used so the PR triggers the pull_request workflows;
+      # PRs opened with GITHUB_TOKEN do not.
+      - name: Generate a GitHub token
+        id: github-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.GH_APP_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.repository }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Download release notes
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: chronicle-release-notes
+
+      - name: Open release PR
+        env:
+          GH_TOKEN: ${{ steps.github-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          {
+            echo "Moves \`releases/unreleased/\` into \`releases/${VERSION}/\` and regenerates \`CHANGELOG.md\`."
+            echo
+            echo "Before merging, bump the \`version\` constraint in \`examples/provider/provider.tf\` on this branch and run \`make release-check\` (see RELEASE.md). After merging, push the signed tag \`v${VERSION}\`."
+            echo
+            echo "## Release notes preview"
+            echo
+            cat release-notes.md
+          } > pr-body.md
+          gh pr create \
+            --title "Release ${VERSION}" \
+            --body-file pr-body.md \
+            --base main \
+            --head "release/${VERSION}" \
+            --label Skip-Changelog

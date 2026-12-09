@@ -1,0 +1,4 @@
+name = "terraform-provider-fastly-beta"
+repository = "fastly/terraform-provider-fastly-beta"
+previous_changelog_url = "https://github.com/fastly/terraform-provider-fastly-beta/blob/main/CHANGELOG-legacy.md"
+skip_label = "Skip-Changelog"

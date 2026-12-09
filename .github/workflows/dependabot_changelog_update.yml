@@ -1,4 +1,4 @@
-name: Generate changelog entry for Dependabot
+name: Generate chronicle fragment for Dependabot
 
 on:
   pull_request:
@@ -43,14 +43,39 @@ jobs:
           token: ${{ steps.github-token.outputs.token }}
           persist-credentials: true
 
-      - name: Generate changelog entry
-        uses: dangoslen/dependabot-changelog-helper@291c8cb629d7cd7b57ea065782c435ec2bedb138 # v4.3.0
+      - name: Fetch Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
         with:
-          activationLabels: dependencies
-          changelogPath: './CHANGELOG.md'
-          entryPrefix: 'build(deps): '
+          github-token: ${{ github.token }}
 
-      - name: Commit changelog entry
+      - name: Write chronicle fragment
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          UPDATES: ${{ steps.metadata.outputs.updated-dependencies-json }}
+        run: |
+          mkdir -p releases/unreleased
+          fragment="releases/unreleased/dependabot-pr-${PR_NUMBER}.md"
+          count=$(jq 'length' <<<"${UPDATES}")
+          if [[ "${count}" -eq 0 ]]; then
+            echo "::error::Dependabot metadata listed no updated dependencies"
+            exit 1
+          fi
+          if [[ "${count}" -eq 1 ]]; then
+            title=$(jq -r '.[0] | "build(deps): `\(.dependencyName)` from \(.prevVersion) to \(.newVersion)"' <<<"${UPDATES}")
+          else
+            title="build(deps): update ${count} dependencies"
+          fi
+          {
+            printf -- '---\ntype: changed-feature\ninternal: true\ngithub_prs: [%s]\nauthor_github_usernames: [dependabot]\n---\n\n# %s\n' "${PR_NUMBER}" "${title}"
+            if [[ "${count}" -gt 1 ]]; then
+              printf '\n'
+              jq -r '.[] | "- `\(.dependencyName)` from \(.prevVersion) to \(.newVersion)"' <<<"${UPDATES}"
+            fi
+          } > "${fragment}"
+
+      - name: Commit chronicle fragment
         uses: stefanzweifel/git-auto-commit-action@d0b01107b5db882071f96de5dd4b54961ea93f4c # v7.2.1
         with:
-          commit_message: "docs(CHANGELOG.md): add dependency bump from Dependabot"
+          commit_message: "docs(releases): add dependency bump fragment from Dependabot"
+          file_pattern: releases/unreleased/

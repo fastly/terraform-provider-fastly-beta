@@ -12,7 +12,6 @@ updates:
     labels:
       - dependencies
       - go
-      - Auto-Changelog
     groups:
       go-dependencies:
         patterns:
