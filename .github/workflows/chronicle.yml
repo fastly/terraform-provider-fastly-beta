@@ -20,7 +20,6 @@ jobs:
       pull-requests: read
     with:
       skip_label: Skip-Changelog
-    secrets: inherit
 
   # Dependabot runs get a read-only token, so they cannot push or comment. The
   # dependabot changelog workflow writes complete fragments (PR number included).
@@ -30,7 +29,6 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    secrets: inherit
 
   review:
     if: github.actor != 'dependabot[bot]'
@@ -38,4 +36,3 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    secrets: inherit

@@ -67,7 +67,6 @@ jobs:
     with:
       version: ${{ needs.validate.outputs.version }}
       release_branch: release/${{ needs.validate.outputs.version }}
-    secrets: inherit
 
   pull-request:
     needs: [validate, changelog]
