@@ -1,11 +1,15 @@
 name: Set up chronicle
 description: >-
   Build the chronicle CLI from fastly/chronicle at a pinned commit and add it to
-  PATH. fastly/chronicle is an internal repository, so a read token is required.
+  PATH. fastly/chronicle is an internal repository, so a short-lived read token
+  is minted from a GitHub App that is installed on it.
 
 inputs:
-  token:
-    description: Token with read access to the fastly/chronicle repository.
+  client-id:
+    description: Client ID of a GitHub App installed on fastly/chronicle with contents read access.
+    required: true
+  private-key:
+    description: Private key of that GitHub App.
     required: true
   ref:
     description: Commit SHA of fastly/chronicle to build.
@@ -15,16 +19,26 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Generate a read token for fastly/chronicle
+      id: token
+      uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      with:
+        client-id: ${{ inputs.client-id }}
+        private-key: ${{ inputs.private-key }}
+        owner: fastly
+        repositories: chronicle
+        permission-contents: read
+
     - name: Build chronicle
       shell: bash
       env:
-        CHRONICLE_TOKEN: ${{ inputs.token }}
+        CHRONICLE_TOKEN: ${{ steps.token.outputs.token }}
         CHRONICLE_REF: ${{ inputs.ref }}
         CARGO_NET_GIT_FETCH_WITH_CLI: "true"
       run: |
         set -euo pipefail
         if [[ -z "${CHRONICLE_TOKEN}" ]]; then
-          echo "::error::A token with read access to fastly/chronicle is required (CHRONICLE_READ_TOKEN)."
+          echo "::error::No read token for fastly/chronicle was generated; is the GitHub App installed on it?"
           exit 1
         fi
         # Scope the credentials to this process; nothing is written to git config files.

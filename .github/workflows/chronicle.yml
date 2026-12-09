@@ -89,7 +89,8 @@ jobs:
       - name: Set up chronicle
         uses: $/.github/actions/setup-chronicle
         with:
-          token: ${{ secrets.CHRONICLE_READ_TOKEN }}
+          client-id: ${{ vars.GH_APP_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
 
       # Scoped to this PR's diff so an unrelated PR never stamps its number onto
       # someone else's fragment. Fragments that already have github_prs are untouched.
@@ -135,7 +136,8 @@ jobs:
       - name: Set up chronicle
         uses: $/.github/actions/setup-chronicle
         with:
-          token: ${{ secrets.CHRONICLE_READ_TOKEN }}
+          client-id: ${{ vars.GH_APP_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
 
       - name: Lint changed fragments
         id: lint

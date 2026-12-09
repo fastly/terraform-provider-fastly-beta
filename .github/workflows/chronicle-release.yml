@@ -65,7 +65,8 @@ jobs:
       - name: Set up chronicle
         uses: $/.github/actions/setup-chronicle
         with:
-          token: ${{ secrets.CHRONICLE_READ_TOKEN }}
+          client-id: ${{ vars.GH_APP_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
 
       - name: Create release branch
         run: |
