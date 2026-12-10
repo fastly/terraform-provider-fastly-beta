@@ -77,9 +77,15 @@ func checkACLForgets(state *analysisState) {
 						name = aclTraversalName(steps[0])
 					}
 					if name == "" || names[name] {
+						message := "Resolve this reference to " + legacyEntries + " before forgetting the collection. It has no target resource."
+						from := block.Body.Attributes["from"]
+						if block.Type == "removed" && from != nil && expr == from.Expr && name != "" {
+							message = "A removed block already targets " + legacyEntries + "." + name +
+								". Check Terraform state and resolve the conflicting resource and removed blocks before retrying."
+						}
 						state.result.Findings = append(state.result.Findings, Finding{
 							Severity: SeverityError, Range: tr.SourceRange(),
-							Message: "Resolve this reference to " + legacyEntries + " before forgetting the collection. It has no target resource.",
+							Message: message,
 						})
 					}
 				}

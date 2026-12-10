@@ -71,3 +71,31 @@ func TestUnmanagedComputeACLBlocksBeforeWriting(t *testing.T) {
 		})
 	}
 }
+
+func TestUnmanagedComputeACLRestoredDeclaration(t *testing.T) {
+	for _, mode := range []string{"false", "omitted"} {
+		t.Run(mode, func(t *testing.T) {
+			dir := t.TempDir()
+			source := forgetFile(t, "before.tf")
+			if mode == "omitted" {
+				source = strings.Replace(source, "  manage_entries = false\n", "", 1)
+			}
+			writeConfig(t, dir, "main.tf", source)
+			writeConfig(t, dir, ".terraform.lock.hcl", aclFixture(t, "before/.terraform.lock.hcl"))
+			requireStableAfterApply(t, dir, newPlan(t, dir))
+
+			// Restore just the legacy declaration file, leaving migration.tf intact.
+			writeConfig(t, dir, "main.tf", source)
+			result := newPlan(t, dir)
+			var report strings.Builder
+			if err := WriteText(&report, result); err != nil {
+				t.Fatal(err)
+			}
+			const want = "migration.tf: A removed block already targets fastly_compute_acl_entries.members."
+			if result.Analysis.Migratable() || !strings.Contains(report.String(), want) {
+				t.Fatalf("expected a conflicting removal for the restored resource:\n%s", &report)
+			}
+			requireBlockedACLWrite(t, dir)
+		})
+	}
+}
