@@ -684,9 +684,21 @@ and settings across the state move.
 
 ### Compute ACLs and their entries
 
-Run the following commands once on the SDKv2 configuration with its existing
-`.terraform.lock.hcl`. The CLI requires no Terraform binary, initialized
-backend, credentials, workspace access, state file or plan export.
+The migration CLI checks that the project's `.terraform.lock.hcl` selects
+the Fastly Terraform provider (`fastly/fastly`) in the range
+`>= 10.3.0, < 20.0.0`. Version `10.3.0` is the minimum supported legacy
+(SDKv2) release for migrating Compute ACLs and their entries. Version
+`20.0.0` is the first dual-model release and the migration target.
+
+Before rewriting the configuration, back up state in each Terraform workspace
+and verify that a refreshed plan with the legacy provider shows no changes.
+If saved state still contains seed values, review and apply the refresh-only
+changes with `terraform apply -refresh-only`. Use a Terraform version that
+supports cross-type state moves and `removed` with `destroy = false`.
+
+Run the following commands once on the legacy configuration. The CLI works
+offline and requires no Terraform binary, initialized backend, credentials,
+workspace access, state file or plan export.
 
 ```bash
 fastly-tf-migrate analyze .
@@ -695,12 +707,8 @@ fastly-tf-migrate migrate --write .
 ```
 
 A successful preview means the HCL can be rewritten. It cannot verify that
-the current workspace has matching state or that the remote ACL is unchanged.
-For each workspace, back up state and establish a clean, refreshed SDKv2 plan
-before switching providers. Use SDKv2 `>= 10.3.0, < 20.0.0`. Persist a reviewed
-`terraform apply -refresh-only` if saved state still contains seed values.
-Run these Terraform checks separately from the offline CLI. Use a Terraform
-version supporting cross-type state moves and `removed` with `destroy = false`.
+the current Terraform workspace has matching state or that the remote ACL
+is unchanged.
 
 - **`manage_entries = true`** moves both the ACL and its entries. Declared
   prefixes and actions must match refreshed and persisted state. The target
