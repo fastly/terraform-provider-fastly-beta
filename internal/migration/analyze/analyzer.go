@@ -31,7 +31,7 @@ var terraformMetaBlocks = map[string]struct{}{
 	"provisioner": {},
 }
 
-// Analyzer inspects Terraform configuration without evaluating a workspace.
+// Analyzer performs read-only static analysis of Terraform configuration.
 type Analyzer struct {
 	registry *compatibility.Registry
 }
