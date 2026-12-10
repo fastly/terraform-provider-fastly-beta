@@ -27,12 +27,20 @@ func TestComputeACLForgetPromptListsOnlyUnmanagedAddresses(t *testing.T) {
 	if err := cmd.Run(t.Context(), []string{commandName, "migrate", "--write", "."}); err != nil {
 		t.Fatalf("write: %v\n%s\n%s", err, &preview, &prompt)
 	}
-	const want = `Terraform will forget these collections and leave their prefixes in Fastly:
+	const want = `The following unmanaged collections will be removed from Terraform
+management:
+
   fastly_compute_acl_entries.first
   fastly_compute_acl_entries.second
-Recreating these ACLs will no longer seed entries. Type forget to confirm:
+
+Existing entries will remain unchanged in Fastly.
+
+If Terraform recreates these ACLs in the future, it will no longer
+populate them with the originally configured entries.
+
+Type 'forget' to confirm:
 `
-	if prompt.String() != want || strings.Contains(preview.String(), "Type forget") {
+	if prompt.String() != want || strings.Contains(preview.String(), "Type 'forget' to confirm:") {
 		t.Fatalf("unexpected confirmation: %q", prompt.String())
 	}
 }

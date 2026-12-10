@@ -706,11 +706,13 @@ version supporting cross-type state moves and `removed` with `destroy = false`.
   prefixes and actions must match refreshed and persisted state. The target
   reconciles those prefixes and leaves future external additions unmanaged.
 - **`manage_entries = false` or omitted** moves the ACL and forgets the
-  entries address. SDKv2 seeded these entries at creation, then stopped
-  managing them. A prefix seeded as `BLOCK` may now be `ALLOW`. It stays
-  `ALLOW`. A replacement ACL will **no longer receive the seed entries**.
-  Retain the seed configuration separately if you need it. Only `--write`
-  lists the affected addresses again on stderr and prompts once for `forget`.
+  entries address. SDKv2 added the configured entries when it created the
+  ACL. If someone later changed an action from `BLOCK` to `ALLOW` in Fastly,
+  it stays `ALLOW` after migration. **If Terraform recreates the ACL, it will
+  no longer populate it with the originally configured entries.** Keep a copy
+  of the original configuration if you need those entries for a future ACL.
+  Only `--write` lists the affected addresses again on stderr and asks for
+  confirmation. Type `forget` without quotes to confirm all listed collections.
   Declining or closing stdin blocks the entire write. Never switch the flag
   to true to work around a blocker.
 - **Mixed projects** use the same write. Each ACL must have a unique owner.

@@ -133,10 +133,14 @@ func newMigrateCommand(config Config) *urfavecli.Command {
 }
 
 // Confirmation follows the complete preview and precedes even backup creation.
-// A generic yes or closed stdin cannot silently authorize loss of seed data.
+// Only an explicit "forget" authorizes removal of the original entry configuration.
 func confirmACLForgets(in io.Reader, out io.Writer, steps []rewrite.ACLForget) error {
 	displayError := exitError{message: "cannot display ownership confirmation", code: exitCodeFailure}
-	if _, err := fmt.Fprintln(out, "Terraform will forget these collections and leave their prefixes in Fastly:"); err != nil {
+	const heading = `The following unmanaged collections will be removed from Terraform
+management:
+
+`
+	if _, err := fmt.Fprint(out, heading); err != nil {
 		return displayError
 	}
 	for _, step := range steps {
@@ -144,7 +148,15 @@ func confirmACLForgets(in io.Reader, out io.Writer, steps []rewrite.ACLForget) e
 			return displayError
 		}
 	}
-	if _, err := fmt.Fprintln(out, "Recreating these ACLs will no longer seed entries. Type forget to confirm:"); err != nil {
+	const confirmation = `
+Existing entries will remain unchanged in Fastly.
+
+If Terraform recreates these ACLs in the future, it will no longer
+populate them with the originally configured entries.
+
+Type 'forget' to confirm:
+`
+	if _, err := fmt.Fprint(out, confirmation); err != nil {
 		return displayError
 	}
 	if in != nil {

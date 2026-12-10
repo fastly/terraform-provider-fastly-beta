@@ -116,7 +116,7 @@ func TestComputeACLOfflineCommands(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			input, warning := "forget\n", "no longer seed"
+			input, warning := "forget\n", "no longer populate it with the originally configured entries"
 			if mode == "true" {
 				input, warning = "", "externally added prefixes will remain unmanaged"
 			}
@@ -127,7 +127,7 @@ func TestComputeACLOfflineCommands(t *testing.T) {
 				}
 				if args[1] != "--write" {
 					got, err := os.ReadFile("main.tf")
-					if err != nil || !bytes.Equal(got, before) || strings.Contains(out, "Type forget") {
+					if err != nil || !bytes.Equal(got, before) || strings.Contains(out, "Type 'forget' to confirm:") {
 						t.Fatalf("unexpected edit or confirmation for %v", args)
 					}
 				}
@@ -181,7 +181,7 @@ func TestComputeACLParentOnlySkipsTerraform(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{{"analyze", "."}, {"migrate", "--dry-run", "."}, {"migrate", "--write", "."}} {
-		if out, err := runACLCommand(t, "", args...); err != nil || strings.Contains(out, "Type forget") {
+		if out, err := runACLCommand(t, "", args...); err != nil || strings.Contains(out, "Type 'forget' to confirm:") {
 			t.Fatalf("unexpected ACL preflight: %v\n%s", err, out)
 		}
 	}
@@ -194,6 +194,7 @@ func TestComputeACLDeclinedForgetLeavesFilesAlone(t *testing.T) {
 	for _, tc := range []struct{ name, answer string }{
 		{"closed input", ""},
 		{"generic consent", "yes\n"},
+		{"quoted keyword", "'forget'\n"},
 		{"declined", "no\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -204,7 +205,7 @@ func TestComputeACLDeclinedForgetLeavesFilesAlone(t *testing.T) {
 			}
 			out, err := runACLCommand(t, tc.answer, "migrate", "--write", ".")
 			var code interface{ ExitCode() int }
-			if !errors.As(err, &code) || code.ExitCode() != exitCodeAnalysisBlocked || !strings.Contains(out, "Type forget") {
+			if !errors.As(err, &code) || code.ExitCode() != exitCodeAnalysisBlocked || !strings.Contains(out, "Type 'forget' to confirm:") {
 				t.Fatalf("expected confirmation: %v\n%s", err, out)
 			}
 			got, err := os.ReadFile("main.tf")

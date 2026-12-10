@@ -492,7 +492,9 @@ func (a *Analyzer) analyzeResource(
 			state.result.ACLForgets = append(state.result.ACLForgets, *forget)
 			state.result.Findings = append(state.result.Findings, Finding{
 				Severity: SeverityWarning, RuleID: rule.ID, Range: block.TypeRange,
-				Message: address + ": Terraform will forget this unmanaged collection with destroy = false when moving its ACL. Existing prefixes stay in Fastly. Recreating the ACL will no longer seed entries. Offline analysis cannot verify state. Check the parent move and forget in the Terraform plan.",
+				Message: address + ": Terraform will forget this unmanaged collection with destroy = false when moving its ACL. " +
+					"Existing entries will remain unchanged in Fastly. If Terraform recreates this ACL, it will no longer populate it with the originally configured entries. " +
+					"Offline analysis cannot verify state. Check the parent move and forget in the Terraform plan.",
 			})
 			return
 		}

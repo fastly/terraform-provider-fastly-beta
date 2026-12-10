@@ -22,13 +22,15 @@ verify_unmanaged_migration() {
     migrate_offline analyze . >"$work/analysis.log"
     migrate_offline migrate --dry-run . >"$work/preview.log"
     for report in analysis preview; do
-        grep -Fq 'no longer seed' "$work/$report.log"
+        grep -Fq 'no longer populate it with the originally configured entries' "$work/$report.log"
         grep -Fq 'Forget fastly_compute_acl_entries.members' "$work/$report.log"
         grep -Fq 'fastly_compute_acl.example -> fastly_acl.example' "$work/$report.log"
     done
     migrate_offline migrate --write . </dev/null >"$work/blocked.log" 2>&1 || rc=$?
     [[ "$rc" == 3 && ! -e migration.tf ]]
-    grep -Fq 'Type forget' "$work/blocked.log"
+    grep -Fxq '  fastly_compute_acl_entries.members' "$work/blocked.log"
+    grep -Fxq 'Existing entries will remain unchanged in Fastly.' "$work/blocked.log"
+    grep -Fxq "Type 'forget' to confirm:" "$work/blocked.log"
     cmp acl.tf "$work/source.tf"
     cmp versions.tf "$work/versions.tf"
     migrate_offline migrate --write . <<<forget

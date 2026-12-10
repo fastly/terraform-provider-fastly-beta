@@ -41,7 +41,7 @@ func TestUnmanagedComputeACLHandoff(t *testing.T) {
 				t.Fatalf("unexpected target HCL: %v", got)
 			}
 			var preview bytes.Buffer
-			if err := WriteText(&preview, result); err != nil || !strings.Contains(preview.String(), "no longer seed") ||
+			if err := WriteText(&preview, result); err != nil || !strings.Contains(preview.String(), "no longer populate it with the originally configured entries") ||
 				!strings.Contains(preview.String(), "destroy = false") || strings.Contains(preview.String(), "192.0.2.") {
 				t.Fatalf("unexpected preview: %v, %s", err, &preview)
 			}
