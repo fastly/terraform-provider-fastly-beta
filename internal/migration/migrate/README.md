@@ -658,6 +658,11 @@ Backups contain original unredacted HCL, are private outside the repository
 and remain until manually removed. Existing source file permissions are
 preserved.
 
+Compute ACL prefixes are also protected. An inline entries map with members,
+a variable with a default, or an expression that may expose prefixes hides
+the source diff. Empty maps and direct root inputs without defaults allow
+the ordinary preview when no other sensitive fields are present.
+
 ### CDN rate limiters
 
 The migrator preserves the order of SDKv2 client keys and HTTP methods when

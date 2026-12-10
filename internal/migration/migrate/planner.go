@@ -231,7 +231,7 @@ func (p *Planner) Plan(ctx context.Context, path string) (Result, error) {
 		return result, nil
 	}
 	result.Changes = changes
-	result.withholdDiff = analysis.SourceDigests != nil || containsSensitiveConfiguration(index.snapshots)
+	result.withholdDiff = containsSensitiveConfiguration(index.snapshots)
 	for _, move := range moves {
 		if !move.ReferenceOnly {
 			result.Moves = append(result.Moves, move)
