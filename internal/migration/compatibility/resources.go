@@ -59,7 +59,7 @@ var resourceRules = []Rule{
 		SourceSchemaVersions:     []int64{0},
 		MinSourceProviderVersion: "10.3.0",
 		MaxSourceProviderVersion: "20.0.0",
-		Notes:                    "Requires verified explicit ownership and a clean SDKv2 plan.",
+		Notes:                    "Classify ownership from HCL. Move managed entries or confirm removal from state without destruction. Verify state during Terraform planning.",
 	},
 	{
 		ID:                   "resource-configstore-entries",

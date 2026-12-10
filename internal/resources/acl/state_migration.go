@@ -55,4 +55,12 @@ func moveLegacyComputeACLState(ctx context.Context, req resource.MoveStateReques
 		return
 	}
 	resp.Diagnostics.Append(resp.TargetState.Set(ctx, Model{ID: id, Name: name})...)
+	legacystate.MarkACLMove(ctx, resp)
+}
+
+var _ resource.ResourceWithModifyPlan = (*Resource)(nil)
+
+// ModifyPlan requires a state-only transition for the initial SDKv2 move.
+func (*Resource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	legacystate.CheckACLPlan(ctx, req, resp)
 }

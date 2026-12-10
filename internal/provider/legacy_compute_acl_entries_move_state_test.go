@@ -28,8 +28,8 @@ func TestComputeACLEntriesMoveState(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if rpcHasError(resp.Diagnostics) || len(resp.TargetPrivate) != 0 {
-				t.Fatalf("unexpected diagnostics or private import data: %v", resp.Diagnostics)
+			if rpcHasError(resp.Diagnostics) || len(resp.TargetPrivate) == 0 || strings.Contains(string(resp.TargetPrivate), "adopt_remote_members") {
+				t.Fatalf("expected a guarded move without import adoption: %v", resp.Diagnostics)
 			}
 			attrs := targetAttrs(t, server, "fastly_acl_entries", resp.TargetState)
 			for field, want := range map[string]string{"id": "abc/entries", "acl_id": "abc"} {

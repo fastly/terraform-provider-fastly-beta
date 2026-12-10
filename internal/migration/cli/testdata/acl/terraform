@@ -1,0 +1,5 @@
+#!/bin/sh
+# The migration CLI must not execute Terraform, even when it is on PATH.
+set -eu
+printf '%s\n' "$*" >> "$ACL_TEST_LOG"
+exit 97

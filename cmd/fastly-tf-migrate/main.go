@@ -16,6 +16,7 @@ type exitCoder interface {
 
 func main() {
 	command := migrationcli.NewCommand(migrationcli.Config{
+		Reader:    os.Stdin,
 		Version:   version.Version,
 		Writer:    os.Stdout,
 		ErrWriter: os.Stderr,

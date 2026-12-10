@@ -10,9 +10,12 @@ fastly-tf-migrate migrate --write [--backup-dir PATH] [PATH]
 
 `PATH` defaults to the current directory. `--dry-run` and `--write` are
 mutually exclusive. Without either flag, the command returns a usage error.
-Dry-run **never writes files** and returns exit code 0 for a complete,
-supported preview whether or not it proposes changes. The initial GA CLI
-intentionally does not include a CI-specific `--check` mode.
+Dry-run leaves configuration and Terraform state unchanged. It returns exit
+code 0 for a complete, supported preview even when it proposes changes.
+All three commands work offline, including for Compute ACL entries. They
+inspect the configuration and provider lock file without invoking Terraform,
+reading state, contacting the backend or calling Fastly.
+The initial GA CLI intentionally does not include a CI-specific `--check` mode.
 
 ## Migration scope
 
@@ -473,8 +476,8 @@ check runs for `analyze`, `migrate --dry-run` and `migrate --write`.
    `.terraform.lock.hcl` in the project root. If your lockfile selects a version
    below 9.1.0, constrain the provider to `>= 9.1.0, < 20.0.0` in
    `required_providers` and run `terraform init -upgrade` yourself to select a
-   supported release. The migration CLI never runs Terraform or upgrades the
-   provider for you. Do not rely on a loose range such as `~> 9.0`, which can
+   supported release. The migration CLI never installs or upgrades the provider
+   for you. Do not rely on a loose range such as `~> 9.0`, which can
    allow older releases.
 3. Run `terraform apply -refresh-only` with that provider so the state is
    persisted at schema 1.
@@ -514,7 +517,7 @@ the new provider: move credentials to `FASTLY_API_TOKEN` yourself.
 `api_token` expressions are not interpreted. Review aliases and module
 provider mappings in the generated diff.
 
-No Terraform commands are run by the CLI. It does not modify
+The CLI does not modify
 `.terraform.lock.hcl` or Terraform state. Keep a recovery copy of state,
 review the diff, install the GA provider with `terraform init -upgrade`,
 and verify the resulting `terraform plan` before applying changes.
@@ -626,9 +629,8 @@ unfinished manifest/lock and re-run preflight. Never blindly remove a lock
 or overwrite changed files. Keep the backup until a reviewed `terraform plan`
 confirms the desired outcome.
 
-`--write` does **not** run `terraform init`, `terraform plan`, `terraform
-apply`, Fastly API calls, or direct state mutation. Terraform itself handles
-provider-supported state moves when the user later runs `terraform apply`.
+The migrator never runs Terraform. Terraform performs state changes when
+you apply the reviewed target plan.
 Always review provider version, state migration prerequisites and the final
 Terraform plan before applying.
 
@@ -656,6 +658,11 @@ Backups contain original unredacted HCL, are private outside the repository
 and remain until manually removed. Existing source file permissions are
 preserved.
 
+Compute ACL prefixes are also protected. An inline entries map with members,
+a variable with a default, or an expression that may expose prefixes hides
+the source diff. Empty maps and direct root inputs without defaults allow
+the ordinary preview when no other sensitive fields are present.
+
 ### CDN rate limiters
 
 The migrator preserves the order of SDKv2 client keys and HTTP methods when
@@ -675,57 +682,98 @@ and run `make test-migration-rate-limiter-live`. The live scenario creates
 and destroys a test service and compares its active version, rate limiter ID
 and settings across the state move.
 
-### Compute ACLs with explicitly managed entries
+### Compute ACLs and their entries
 
-For a root-module `fastly_compute_acl_entries` with `manage_entries = true`,
-the CLI moves both the ACL and the entries resource with Terraform `moved`
-blocks. It preserves the ACL ID and every declared prefix and action. Future
-prefixes added outside Terraform remain unmanaged. Removing the target entries
-resource subsequently deletes its owned prefixes.
+The migration CLI checks that the project's `.terraform.lock.hcl` selects
+the Fastly Terraform provider (`fastly/fastly`) in the range
+`>= 10.3.0, < 20.0.0`. Version `10.3.0` is the minimum supported legacy
+(SDKv2) release for migrating Compute ACLs and their entries. Version
+`20.0.0` is the first dual-model release and the migration target.
 
-Use SDKv2 10.3.0 or a compatible later SDKv2 version with the paginated ACL
-reader. Start in the same initialized workspace and backend you will migrate.
-The entries map and parent name can be literals or direct root input variables
-whose values are present in the saved plan. In both cases,
-`compute_acl_id` must refer directly to that root ACL's `.id`. The supported
-pair uses the default Fastly provider with no resource meta-arguments or
-lifecycle overrides. An empty declared map is supported when the legacy ACL
-is also empty. Other eligible resources can migrate in the same project.
+Before rewriting the configuration, back up state in each Terraform workspace
+and verify that a refreshed plan with the legacy provider shows no changes.
+If saved state still contains seed values, review and apply the refresh-only
+changes with `terraform apply -refresh-only`. Use a Terraform version that
+supports cross-type state moves and `removed` with `destroy = false`.
 
-1. Back up state to private storage. Review and apply a refresh-only plan with
-   the legacy provider. Generate a fresh, full ordinary plan using the same
-   inputs, with refresh enabled. Stop if there is drift or any requested change.
-   Keep saved plans and their JSON exports private. For example, with
-   `backup` pointing to a private directory outside the configuration:
+Run the following commands once on the legacy configuration. The CLI works
+offline and requires no Terraform binary, initialized backend, credentials,
+workspace access, state file or plan export.
 
-   ```bash
-   umask 077
-   terraform state pull > "$backup/before.tfstate"
-   terraform plan -out="$backup/legacy.tfplan" -detailed-exitcode &&
-     terraform show -json "$backup/legacy.tfplan" > "$backup/legacy.json"
-   ```
+```bash
+fastly-tf-migrate analyze .
+fastly-tf-migrate migrate --dry-run .
+fastly-tf-migrate migrate --write .
+```
 
-2. Inspect the preview, then write the supported changes.
+A successful preview means the HCL can be rewritten. It cannot verify that
+the current Terraform workspace has matching state or that the remote ACL
+is unchanged.
 
-   ```bash
-   fastly-tf-migrate analyze --legacy-plan "$backup/legacy.json" .
-   fastly-tf-migrate migrate --dry-run --legacy-plan "$backup/legacy.json" .
-   fastly-tf-migrate migrate --write --legacy-plan "$backup/legacy.json" .
-   ```
+- **`manage_entries = true`** moves both the ACL and its entries. Declared
+  prefixes and actions must match refreshed and persisted state. The target
+  reconciles those prefixes and leaves future external additions unmanaged.
+- **`manage_entries = false` or omitted** moves the ACL and forgets the
+  entries address. SDKv2 added the configured entries when it created the
+  ACL. If someone later changed an action from `BLOCK` to `ALLOW` in Fastly,
+  it stays `ALLOW` after migration. **If Terraform recreates the ACL, it will
+  no longer populate it with the originally configured entries.** Keep a copy
+  of the original configuration if you need those entries for a future ACL.
+  Only `--write` lists the affected addresses again on stderr and asks for
+  confirmation. Type `forget` without quotes to confirm all listed collections.
+  Declining or closing stdin blocks the entire write. Never switch the flag
+  to true to work around a blocker.
+- **Mixed projects** use the same write. Each ACL must have a unique owner.
+  Unknown modes, conflicting addresses, multiple collections for the same
+  parent and references to a collection being forgotten block the write.
+  References to its parent can be rewritten.
 
-3. Select the migration-compatible target provider. Run `terraform validate`
-   and save a fresh target plan. Verify both moved addresses, the original ACL
-   ID, and the expected map. Apply that exact saved plan only when there are
-   zero remote creates, updates or deletes. Confirm a final no-op plan. A plan
-   export alone cannot authenticate the workspace or prove refresh was enabled.
-   Regenerate it if the workspace, configuration, or inventory changes.
+Supported pairs are root-module singletons with the default provider and
+no meta-arguments or lifecycle overrides. `compute_acl_id` must refer directly
+to the parent's `.id`. The parent name and managed entries map may be literals
+or direct root inputs. The ownership setting must be statically known or
+omitted. A variable default can be overridden, so `manage_entries = var.owner`
+blocks the write. Verify ownership separately in each workspace before making
+ownership explicit. Never share a rewrite across different ownership modes.
 
-Before Terraform applies the moves, the legacy state is still authoritative.
-An interrupted HCL write can be recovered using the CLI backup. If Terraform
-apply is interrupted, inspect the addresses in the same backend and generate a
-new plan with the moved blocks still present. Review the remaining moves and
-identities before continuing. No intermediate state removal or import is needed.
+For an unmanaged collection, `migration.tf` includes both declarations.
 
-False, omitted, and unresolved ownership settings block the write. Changing a
-false flag to true as a workaround can cause the SDK provider to delete external
-prefixes.
+```hcl
+moved {
+  from = fastly_compute_acl.example
+  to   = fastly_acl.example
+}
+
+removed {
+  from = fastly_compute_acl_entries.members
+  lifecycle {
+    destroy = false
+  }
+}
+```
+
+The target provider exposes the old entries type only for state compatibility.
+Its schema upgrade checks SDKv2 version 0 state even when Terraform skips the
+resource read during a forget. It rejects managed state, missing or nonempty
+maps and inconsistent IDs. Do not declare the legacy resource on the target.
+
+The target provider checks moved ACLs and managed entries on their first
+refresh and plan. It rejects changes to the moved values. A resource state
+move cannot prove that a source address exists in every workspace or that a
+different resource points to the same remote ACL. Check those identities
+against the original state. Use a full plan with refresh enabled.
+
+Review the generated files and install the matching target provider. Validate
+and inspect a saved target plan in the same workspace. Require the original
+ACL ID, the expected moves and forget actions, and zero remote changes. Stop
+on any create, update, replacement or destroy. Apply only that reviewed plan
+and verify an empty follow-up plan. No separate SDKv2 forget apply is needed.
+If interrupted, inspect state and replan with the generated blocks in place.
+Restoring a forgotten resource and applying it could seed the ACL again.
+
+`make test-migration-compute-acl-entries-config` checks offline CLI operation,
+then runs Terraform separately with synthetic SDKv2 state and a real target
+provider against a local HTTPS endpoint. With an isolated
+Fastly test account, run `make test-migration-compute-acl-unmanaged-live`
+for false and omitted, and `make test-migration-compute-acl-entries-live` for
+managed ownership.

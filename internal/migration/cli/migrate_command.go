@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bufio"
 	"context"
 	"fmt"
 	"io"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/fastly/terraform-provider-fastly-beta/internal/migration/compatibility"
 	migrationmigrate "github.com/fastly/terraform-provider-fastly-beta/internal/migration/migrate"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/migration/rewrite"
 )
 
 // MigrateDryRunFunc builds an in-memory migration plan without applying changes.
@@ -17,24 +19,18 @@ import (
 type MigrateDryRunFunc func(context.Context, string) (migrationmigrate.Result, error)
 
 func newMigrateCommand(config Config) *urfavecli.Command {
-	withPlan := migrationmigrate.New(compatibility.Default()).PlanWithLegacyPlan
-	planner := withPlan
-	if config.MigrateDryRun != nil {
-		planner = func(ctx context.Context, dir, evidence string) (migrationmigrate.Result, error) {
-			if evidence != "" {
-				return withPlan(ctx, dir, evidence)
-			}
-			return config.MigrateDryRun(ctx, dir)
-		}
+	planner := config.MigrateDryRun
+	if planner == nil {
+		planner = migrationmigrate.New(compatibility.Default()).Plan
 	}
+
 	return &urfavecli.Command{
 		Name:           "migrate",
-		Usage:          "Preview or explicitly write supported Terraform migration changes",
+		Usage:          "Migrate Terraform configuration offline without reading state or running Terraform",
 		Writer:         config.Writer,
 		ErrWriter:      config.ErrWriter,
 		ExitErrHandler: returnExitErrorToCaller,
 		Flags: []urfavecli.Flag{
-			legacyPlanFlag(),
 			&urfavecli.BoolFlag{
 				Name:  "dry-run",
 				Usage: "Preview deterministic HCL changes (source withheld for sensitive configurations); never write configuration or state",
@@ -72,7 +68,7 @@ func newMigrateCommand(config Config) *urfavecli.Command {
 			if len(args) == 1 {
 				dir = args[0]
 			}
-			result, err := planner(ctx, dir, command.String("legacy-plan"))
+			result, err := planner(ctx, dir)
 			if err != nil {
 				return exitError{
 					message: fmt.Sprintf("plan migration %q: %v", dir, err),
@@ -103,6 +99,13 @@ func newMigrateCommand(config Config) *urfavecli.Command {
 				return nil
 			}
 
+			if len(result.Analysis.ACLForgets) != 0 {
+				// Keep the confirmation visible when the preview is redirected.
+				prompt := strictOutputWriter{Writer: command.ErrWriter}
+				if err := confirmACLForgets(config.Reader, prompt, result.Analysis.ACLForgets); err != nil {
+					return err
+				}
+			}
 			applied, err := result.Apply(ctx, backupDir)
 			if err != nil {
 				return exitError{
@@ -129,8 +132,40 @@ func newMigrateCommand(config Config) *urfavecli.Command {
 	}
 }
 
-func legacyPlanFlag() *urfavecli.StringFlag {
-	return &urfavecli.StringFlag{Name: "legacy-plan", Usage: "Fresh terraform show -json plan from the current SDKv2 workspace, required for Compute ACL entries"}
+// Confirmation follows the complete preview and precedes even backup creation.
+// Only an explicit "forget" authorizes removal of the original entry configuration.
+func confirmACLForgets(in io.Reader, out io.Writer, steps []rewrite.ACLForget) error {
+	displayError := exitError{message: "cannot display ownership confirmation", code: exitCodeFailure}
+	const heading = `The following unmanaged collections will be removed from Terraform
+management:
+
+`
+	if _, err := fmt.Fprint(out, heading); err != nil {
+		return displayError
+	}
+	for _, step := range steps {
+		if _, err := fmt.Fprintf(out, "  fastly_compute_acl_entries.%s\n", step.Name); err != nil {
+			return displayError
+		}
+	}
+	const confirmation = `
+Existing entries will remain unchanged in Fastly.
+
+If Terraform recreates these ACLs in the future, it will no longer
+populate them with the originally configured entries.
+
+Type 'forget' to confirm:
+`
+	if _, err := fmt.Fprint(out, confirmation); err != nil {
+		return displayError
+	}
+	if in != nil {
+		scanner := bufio.NewScanner(in)
+		if scanner.Scan() && scanner.Text() == "forget" {
+			return nil
+		}
+	}
+	return exitError{message: "ACL ownership change declined. No files written.", code: exitCodeAnalysisBlocked}
 }
 
 // strictOutputWriter turns a short successful write into an error so the

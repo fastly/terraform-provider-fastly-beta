@@ -47,22 +47,16 @@ type parsedFile struct {
 }
 
 type analysisState struct {
-	aclPlan            *legacyACLPlan
-	seenACLCollections map[string]bool
-	root               string
-	result             Result
-	files              []parsedFile
-	addressMap         map[string]map[string]string
-	referenceTargets   map[string]map[string]rewrite.ReferenceTarget
+	aclOwners        map[string]string
+	root             string
+	result           Result
+	files            []parsedFile
+	addressMap       map[string]map[string]string
+	referenceTargets map[string]map[string]rewrite.ReferenceTarget
 }
 
 // Analyze inspects a Terraform working directory without modifying configuration or state.
 func (a *Analyzer) Analyze(ctx context.Context, workingDir string) (Result, error) {
-	return a.AnalyzeWithLegacyPlan(ctx, workingDir, "")
-}
-
-// AnalyzeWithLegacyPlan additionally verifies collection ownership against a saved SDKv2 plan.
-func (a *Analyzer) AnalyzeWithLegacyPlan(ctx context.Context, workingDir, planFile string) (Result, error) {
 	if a == nil || a.registry == nil {
 		return Result{}, errors.New("analyze: compatibility registry is required")
 	}
@@ -94,15 +88,7 @@ func (a *Analyzer) AnalyzeWithLegacyPlan(ctx context.Context, workingDir, planFi
 		referenceTargets: make(map[string]map[string]rewrite.ReferenceTarget),
 	}
 
-	if planFile != "" {
-		state.seenACLCollections = make(map[string]bool)
-		state.result.SourceDigests = make(map[string][sha256.Size]byte)
-		state.aclPlan, err = loadLegacyACLPlan(planFile)
-		if err != nil {
-			state.aclPlan = &legacyACLPlan{problem: err.Error()}
-			state.result.Findings = append(state.result.Findings, Finding{Severity: SeverityError, Message: err.Error(), Range: fileStartRange(planFile)})
-		}
-	}
+	state.result.SourceDigests = make(map[string][sha256.Size]byte)
 	if err := a.discover(ctx, state); err != nil {
 		return Result{}, err
 	}
@@ -113,18 +99,10 @@ func (a *Analyzer) AnalyzeWithLegacyPlan(ctx context.Context, workingDir, planFi
 		}
 		a.analyzeFile(state, file)
 	}
-	if state.aclPlan != nil {
-		for address, values := range state.aclPlan.resources {
-			if values.ACL != "" && !state.seenACLCollections[address] && !alreadyMovedACLCollection(state, address) {
-				state.result.Findings = append(state.result.Findings, Finding{
-					Severity:    SeverityError,
-					Range:       fileStartRange(planFile),
-					Message:     "Legacy plan contains an unmatched collection: " + address,
-					Remediation: "Generate a full plan from this workspace. Only root-module singleton Compute ACL collections are supported.",
-				})
-			}
-		}
+	if state.aclOwners == nil {
+		state.result.SourceDigests = nil
 	}
+	checkACLForgets(state)
 	checkSnippetOwnership(state)
 	a.findReferences(state)
 	a.checkSourceProviderVersion(state)
@@ -197,9 +175,7 @@ func (a *Analyzer) discover(ctx context.Context, state *analysisState) error {
 			if err != nil {
 				return fmt.Errorf("read Terraform file %q: %w", relativePath(state.root, path), err)
 			}
-			if state.result.SourceDigests != nil {
-				state.result.SourceDigests[relativePath(state.root, path)] = sha256.Sum256(source)
-			}
+			state.result.SourceDigests[relativePath(state.root, path)] = sha256.Sum256(source)
 			file, diags := hclsyntax.ParseConfig(source, path, hcl.Pos{Line: 1, Column: 1})
 			state.result.Files = append(state.result.Files, relativePath(state.root, path))
 			appendHCLDiagnostics(&state.result, path, diags)
@@ -315,6 +291,9 @@ func (a *Analyzer) analyzeFile(state *analysisState, parsed parsedFile) {
 	a.analyzeProviderRequirements(state, body)
 
 	for _, block := range body.Blocks {
+		if block.Type == "removed" {
+			inspectACLRemoval(state, parsed, block)
+		}
 		if len(block.Labels) != 2 {
 			continue
 		}
@@ -502,18 +481,26 @@ func (a *Analyzer) analyzeResource(
 
 	if resourceType == "fastly_compute_acl_entries" {
 		address := resourceType + "." + resourceName
-		if state.aclPlan != nil && moduleDir == state.root {
-			state.seenACLCollections[address] = true
-		}
-		if problem := verifyComputeACLOwnership(state, moduleDir, block); problem != "" {
+		forget, problem := classifyComputeACL(state, moduleDir, block)
+		if problem != "" {
 			state.result.Findings = append(state.result.Findings, Finding{
 				Severity: SeverityError, RuleID: rule.ID, Range: block.TypeRange, Message: address + ": " + problem,
 			})
 			return
 		}
+		if forget != nil {
+			state.result.ACLForgets = append(state.result.ACLForgets, *forget)
+			state.result.Findings = append(state.result.Findings, Finding{
+				Severity: SeverityWarning, RuleID: rule.ID, Range: block.TypeRange,
+				Message: address + ": Terraform will forget this unmanaged collection with destroy = false when moving its ACL. " +
+					"Existing entries will remain unchanged in Fastly. If Terraform recreates this ACL, it will no longer populate it with the originally configured entries. " +
+					"Offline analysis cannot verify state. Check the parent move and forget in the Terraform plan.",
+			})
+			return
+		}
 		state.result.Findings = append(state.result.Findings, Finding{
 			Severity: SeverityWarning, RuleID: rule.ID, Range: block.TypeRange,
-			Message: address + ": future externally added prefixes will remain unmanaged. Apply only a reviewed plan with no remote changes.",
+			Message: address + ": future externally added prefixes will remain unmanaged. Offline analysis cannot verify state. Apply only a reviewed plan with no remote changes.",
 		})
 	}
 	a.applyRule(state, rule, block.TypeRange, resourceType, resourceName)

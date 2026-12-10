@@ -581,10 +581,17 @@ func TestMigrateWriteRejectsShortPreviewOutputWithoutWriting(t *testing.T) {
 }
 
 func writeConfigFile(path string, data []byte) error {
-	if err := os.WriteFile(path, data, 0o600); err != nil {
+	dir := filepath.Dir(path)
+	root, err := os.OpenRoot(dir)
+	if err != nil {
 		return err
 	}
-	return testutil.SeedLegacyLockfile(filepath.Dir(path))
+	defer root.Close()
+
+	if err := root.WriteFile(filepath.Base(path), data, 0o600); err != nil {
+		return err
+	}
+	return testutil.SeedLegacyLockfile(dir)
 }
 
 func TestMigrateWriteBlockedByMissingLegacyLockfileWritesNothing(t *testing.T) {

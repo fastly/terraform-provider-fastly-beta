@@ -14,16 +14,28 @@ import (
 
 var _ resource.ResourceWithMoveState = (*Resource)(nil)
 
+type legacyEntriesState struct {
+	ID      types.String `tfsdk:"id"`
+	ACLID   types.String `tfsdk:"compute_acl_id"`
+	Manage  types.Bool   `tfsdk:"manage_entries"`
+	Entries types.Map    `tfsdk:"entries"`
+}
+
+func legacySchema() schema.Schema {
+	return schema.Schema{Attributes: map[string]schema.Attribute{
+		"id":             schema.StringAttribute{Computed: true},
+		"compute_acl_id": schema.StringAttribute{Required: true},
+		"manage_entries": schema.BoolAttribute{Optional: true},
+		"entries":        schema.MapAttribute{Required: true, ElementType: types.StringType},
+	}}
+}
+
 // MoveState translates a managed SDKv2 collection without invoking import adoption.
 func (r *Resource) MoveState(context.Context) []resource.StateMover {
+	prior := legacySchema()
 	return []resource.StateMover{{
-		SourceSchema: &schema.Schema{Attributes: map[string]schema.Attribute{
-			"id":             schema.StringAttribute{Computed: true},
-			"compute_acl_id": schema.StringAttribute{Required: true},
-			"manage_entries": schema.BoolAttribute{Optional: true},
-			"entries":        schema.MapAttribute{Required: true, ElementType: types.StringType},
-		}},
-		StateMover: moveManagedEntries,
+		SourceSchema: &prior,
+		StateMover:   moveManagedEntries,
 	}}
 }
 
@@ -38,12 +50,7 @@ func moveManagedEntries(ctx context.Context, req resource.MoveStateRequest, resp
 	if !legacystate.AcceptMove(req, source, target, importWith, &resp.Diagnostics) {
 		return
 	}
-	var old struct {
-		ID      types.String `tfsdk:"id"`
-		ACLID   types.String `tfsdk:"compute_acl_id"`
-		Manage  types.Bool   `tfsdk:"manage_entries"`
-		Entries types.Map    `tfsdk:"entries"`
-	}
+	var old legacyEntriesState
 	resp.Diagnostics.Append(req.SourceState.Get(ctx, &old)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -56,8 +63,7 @@ func moveManagedEntries(ctx context.Context, req resource.MoveStateRequest, resp
 		resp.Diagnostics.AddError("Missing managed Compute ACL entries", "Refresh the managed entries with the SDKv2 provider and verify a clean plan before retrying the move.")
 		return
 	}
-	id := old.ACLID.ValueString()
-	if strings.TrimSpace(id) == "" || strings.TrimSpace(id) != id || strings.Contains(id, "/") || old.ID.ValueString() != resourceID(id) {
+	if !old.validIdentity() {
 		legacystate.AddMoveError(&resp.Diagnostics, source, "has an invalid ACL ID or a collection ID that does not match `compute_acl_id/entries`", target, importWith)
 		return
 	}
@@ -70,4 +76,17 @@ func moveManagedEntries(ctx context.Context, req resource.MoveStateRequest, resp
 		}
 	}
 	resp.Diagnostics.Append(resp.TargetState.Set(ctx, Model{ID: old.ID, ACLID: old.ACLID, Entries: old.Entries})...)
+	legacystate.MarkACLMove(ctx, resp)
+}
+
+func (old legacyEntriesState) validIdentity() bool {
+	id := old.ACLID.ValueString()
+	return id != "" && strings.TrimSpace(id) == id && !strings.Contains(id, "/") && old.ID.ValueString() == resourceID(id)
+}
+
+var _ resource.ResourceWithModifyPlan = (*Resource)(nil)
+
+// ModifyPlan requires a state-only transition for the initial SDKv2 move.
+func (*Resource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	legacystate.CheckACLPlan(ctx, req, resp)
 }

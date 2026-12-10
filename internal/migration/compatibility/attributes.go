@@ -487,7 +487,7 @@ var attributeRules = []Rule{
 		HCL:            HCLRemove,
 		State:          StateNone,
 		ImportIdentity: ImportNone,
-		Notes:          "Remove only after verifying literal true and the configured ownership against a clean legacy plan.",
+		Notes:          "Remove the known true setting when moving managed prefixes. The target provider verifies the source state.",
 	},
 	{
 		ID:             "compute-acl-entries-parent-id",

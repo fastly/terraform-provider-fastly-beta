@@ -93,15 +93,10 @@ type moduleIndex struct {
 
 // Plan runs static preflight and builds a complete in-memory preview, or blockers.
 func (p *Planner) Plan(ctx context.Context, path string) (Result, error) {
-	return p.PlanWithLegacyPlan(ctx, path, "")
-}
-
-// PlanWithLegacyPlan uses saved plan evidence to authorize Compute ACL entries.
-func (p *Planner) PlanWithLegacyPlan(ctx context.Context, path, planFile string) (Result, error) {
 	if p == nil || p.registry == nil || p.analyzer == nil {
 		return Result{}, errors.New("migration planner requires a compatibility registry")
 	}
-	analysis, err := p.analyzer.AnalyzeWithLegacyPlan(ctx, path, planFile)
+	analysis, err := p.analyzer.Analyze(ctx, path)
 	if err != nil {
 		return Result{}, err
 	}
@@ -204,6 +199,11 @@ func (p *Planner) PlanWithLegacyPlan(ctx context.Context, path, planFile string)
 		return result, nil // Never produce a partial diff.
 	}
 
+	// Keep every authorized move and reference rewrite. The same Terraform
+	// plan can forget an unmanaged collection and move its parent.
+	for _, step := range analysis.ACLForgets {
+		edits = append(edits, step, rewrite.AddACLRemoval{File: "migration.tf", Name: step.Name})
+	}
 	plan, err := rewrite.Build(ctx, analysis.Root, edits...)
 	if err != nil {
 		result.Issues = []Issue{{
@@ -231,7 +231,7 @@ func (p *Planner) PlanWithLegacyPlan(ctx context.Context, path, planFile string)
 		return result, nil
 	}
 	result.Changes = changes
-	result.withholdDiff = planFile != "" || containsSensitiveConfiguration(index.snapshots)
+	result.withholdDiff = containsSensitiveConfiguration(index.snapshots)
 	for _, move := range moves {
 		if !move.ReferenceOnly {
 			result.Moves = append(result.Moves, move)

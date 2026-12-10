@@ -68,6 +68,11 @@ func writeText(writer io.Writer, result Result, applying bool) error {
 		len(result.Moves), len(result.Changes)); err != nil {
 		return err
 	}
+	for _, step := range result.Analysis.ACLForgets {
+		if _, err := fmt.Fprintf(writer, "  Forget fastly_compute_acl_entries.%s from state (destroy = false)\n", step.Name); err != nil {
+			return err
+		}
+	}
 	for _, move := range result.Moves {
 		if _, err := fmt.Fprintf(writer, "  [%s] %s -> %s\n", move.Module, move.From, move.To); err != nil {
 			return err

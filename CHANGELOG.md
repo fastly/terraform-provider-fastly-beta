@@ -4,6 +4,7 @@
 
 ### ENHANCEMENTS:
 
+- feat(migration): prompt before forgetting the Compute ACL entries resource when `manage_entries` is `false` or omitted, preserving all prefixes and actions in Fastly ([#277](https://github.com/fastly/terraform-provider-fastly-beta/pull/277))
 - test(migration): verify explicitly managed Image Optimizer default settings migrate unchanged from legacy VCL to CDN Auto, with state mover unit tests and a live `io-settings` E2E scenario ([#272](https://github.com/fastly/terraform-provider-fastly-beta/pull/272))
 - feat(migration): move explicitly managed Compute ACL entries with their ACL and preserve declared prefix ownership ([#274](https://github.com/fastly/terraform-provider-fastly-beta/pull/274))
 

@@ -2,6 +2,11 @@
 # Exercise the state moves on one test-owned Compute ACL.
 set -euo pipefail
 umask 077
+mode=${1:-true}
+case "$mode" in
+    true|false|omitted) ;;
+    *) echo "usage: $0 [true|false|omitted]" >&2; exit 2 ;;
+esac
 : "${FASTLY_API_TOKEN:?Set FASTLY_API_TOKEN for an isolated Compute ACL test account}"
 root=$(cd "$(dirname "$0")/../.." && pwd)
 for cmd in go terraform jq curl; do command -v "$cmd" >/dev/null; done
@@ -31,7 +36,7 @@ cleanup() {
     exit "$rc"
 }
 trap cleanup EXIT
-mkdir "$work/project" "$work/provider"
+mkdir "$work/project" "$work/provider" "$work/home"
 (cd "$root" && go build -o "$work/provider/terraform-provider-fastly" . && go build -o "$work/migrate" ./cmd/fastly-tf-migrate)
 cat > "$work/legacy.rc" <<'RC'
 provider_installation {
@@ -62,11 +67,17 @@ plan() {
     jq -e '.errored != true and .complete != false and (.deferred_changes | length == 0)' "$1.json" >/dev/null
 }
 apply() { terraform apply -input=false "$1.plan" >>"$work/terraform.log"; }
+# Run the actual CLI without credentials or a usable Terraform executable.
+migrate_offline() (
+    unset FASTLY_API_TOKEN FASTLY_API_KEY TF_CLI_CONFIG_FILE
+    export PATH="$root/internal/migration/cli/testdata/acl" ACL_TEST_LOG="$work/terraform-invoked"
+    "$work/migrate" "$@"
+)
 trace_start() { export FASTLY_DEBUG_MODE=true TF_LOG=TRACE TF_LOG_PATH="$1"; }
 trace_end() {
     local trace="$TF_LOG_PATH"
     unset FASTLY_DEBUG_MODE TF_LOG TF_LOG_PATH
-    awk -v path="/resources/acls/$id" '
+    awk -v path="/resources/acls/$id" -v require_entries="${1:-yes}" '
           /Fastly --> / {line=$0; sub(/^.*Fastly --> /,"",line)}
           /http\.Request \(dump\): / {line=$0; sub(/^.*http\.Request \(dump\): [^A-Z]*/,"",line)}
           !length(line) {next}
@@ -74,7 +85,7 @@ trace_end() {
           $1 !~ /^(GET|HEAD)$/ {unsafe=1}
           $1=="GET" && $2==path {parent=1}
           $1=="GET" && ($2==path"/entries" || index($2,path"/entries?")==1) {entries=1}
-          END {exit !(parent && entries && !unsafe)}' "$trace"
+          END {exit !(parent && (require_entries == "no" || entries) && !unsafe)}' "$trace"
 }
 change_entry() {
     jq -nc --arg op "$1" --arg k "$2" --arg a "$3" '{entries:[{op:$op,prefix:$k,action:$a}]}' |
@@ -98,11 +109,13 @@ export TF_CLI_CONFIG_FILE="$work/legacy.rc" FASTLY_API_KEY="$FASTLY_API_TOKEN"
 sdk_version="${LEGACY_PROVIDER_VERSION:-10.3.0}"
 [[ "$sdk_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 versions "= $sdk_version"
+ownership="manage_entries = $mode"
+if [[ "$mode" == omitted ]]; then ownership=""; fi
 cat > acl.tf <<HCL
 resource "fastly_compute_acl" "example" { name = "$name" }
 resource "fastly_compute_acl_entries" "members" {
   compute_acl_id = fastly_compute_acl.example.id
-  manage_entries = true
+  $ownership
   entries = { "$owned" = "BLOCK" }
 }
 HCL
@@ -115,16 +128,32 @@ id=$(terraform show -json | jq -er --arg n "$name" '
 terraform apply -auto-approve -input=false
 url="https://api.fastly.com/resources/acls/$id/entries"
 wait_entries "{\"$owned\":\"BLOCK\"}"
+if [[ "$mode" != true ]]; then
+    # Prove the seed no longer describes the live ACL before collecting evidence.
+    change_entry update "$owned" ALLOW
+    change_entry create "$external" BLOCK
+    wait_entries "{\"$owned\":\"ALLOW\",\"$external\":\"BLOCK\"}"
+fi
 terraform apply -refresh-only -auto-approve -input=false
 plan baseline
 jq -e 'all(.resource_changes[]; .change.actions == ["no-op"])' baseline.json >/dev/null
-terraform state pull > "$work/legacy.tfstate"
-"$work/migrate" analyze --legacy-plan baseline.json .
+cp terraform.tfstate "$work/legacy.tfstate"
+# Use the normal CLI backup location in an isolated home.
+export HOME="$work/home"
+if [[ "$mode" != true ]]; then
+    # shellcheck source=unmanaged.sh
+    source "$root/scripts/test-migration-compute-acl-entries/unmanaged.sh"
+    verify_unmanaged_migration
+    exit 0
+fi
+migrate_offline analyze .
 cp acl.tf "$work/original.tf"
-"$work/migrate" migrate --dry-run --legacy-plan baseline.json . > "$work/preview.log"
+migrate_offline migrate --dry-run . > "$work/preview.log"
 grep -Fq 'externally added prefixes will remain unmanaged' "$work/preview.log"
 cmp acl.tf "$work/original.tf"
-"$work/migrate" migrate --write --backup-dir "$work/backup" --legacy-plan baseline.json .
+migrate_offline migrate --write .
+[[ ! -e "$work/terraform-invoked" ]]
+cmp "$work/legacy.tfstate" terraform.tfstate
 grep -Fq '>= 20.0.0' versions.tf
 # The configured target is the locally built provider at the production address.
 rm -- .terraform.lock.hcl

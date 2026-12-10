@@ -1,6 +1,7 @@
 package migrate
 
 import (
+	"path/filepath"
 	"strings"
 
 	"github.com/fastly/terraform-provider-fastly-beta/internal/migration/compatibility"
@@ -9,18 +10,57 @@ import (
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 )
 
-// containsSensitiveConfiguration intentionally classifies by schema field
-// names, never by evaluating expressions. If any recognized sensitive field
+// containsSensitiveConfiguration classifies schema fields and ACL entry
+// expressions without evaluating them. If any recognized sensitive field
 // occurs anywhere in the tree, omit every source diff: a literal may be
 // repeated in a local, variable default, comment or neighboring context line.
 // This is not a general-purpose secret detector for arbitrary user HCL.
 func containsSensitiveConfiguration(files map[string][]byte) bool {
+	var aclInputs []string
+	requiredInputs := make(map[string]bool)
 	for filename, source := range files {
 		parsed, diagnostics := hclsyntax.ParseConfig(source, filename, hcl.Pos{Line: 1, Column: 1})
 		if diagnostics.HasErrors() || parsed == nil {
 			return true
 		}
-		if sensitiveBody(parsed.Body) {
+		body, ok := parsed.Body.(*hclsyntax.Body)
+		if !ok || sensitiveBody(body) {
+			return true
+		}
+		// ACL prefixes can appear in removed lines, context or a variable
+		// default in another file. Only the root module can supply an input
+		// directly from outside the source tree.
+		root := filepath.Dir(filename) == "."
+		for _, block := range body.Blocks {
+			if root && block.Type == "variable" && len(block.Labels) == 1 {
+				name := block.Labels[0]
+				_, duplicate := requiredInputs[name]
+				requiredInputs[name] = !duplicate && block.Body.Attributes["default"] == nil
+			}
+			if block.Type != "resource" || len(block.Labels) != 2 ||
+				(block.Labels[0] != "fastly_compute_acl_entries" && block.Labels[0] != "fastly_acl_entries") {
+				continue
+			}
+			entries := block.Body.Attributes["entries"]
+			if entries == nil {
+				continue
+			}
+			if obj, ok := entries.Expr.(*hclsyntax.ObjectConsExpr); ok && len(obj.Items) == 0 {
+				continue
+			}
+			tr, diags := hcl.AbsTraversalForExpr(entries.Expr)
+			if !root || diags.HasErrors() || len(tr) != 2 || tr.RootName() != "var" {
+				return true
+			}
+			input, ok := tr[1].(hcl.TraverseAttr)
+			if !ok {
+				return true
+			}
+			aclInputs = append(aclInputs, input.Name)
+		}
+	}
+	for _, name := range aclInputs {
+		if !requiredInputs[name] {
 			return true
 		}
 	}
