@@ -705,9 +705,9 @@ version supporting cross-type state moves and `removed` with `destroy = false`.
   managing them. A prefix seeded as `BLOCK` may now be `ALLOW`. It stays
   `ALLOW`. A replacement ACL will **no longer receive the seed entries**.
   Retain the seed configuration separately if you need it. Only `--write`
-  prompts for `forget`, once for all listed unmanaged collections. Declining
-  or closing stdin blocks the entire write. Never switch the flag to true to
-  work around a blocker.
+  lists the affected addresses again on stderr and prompts once for `forget`.
+  Declining or closing stdin blocks the entire write. Never switch the flag
+  to true to work around a blocker.
 - **Mixed projects** use the same write. Each ACL must have a unique owner.
   Unknown modes, conflicting addresses, multiple collections for the same
   parent and references to a collection being forgotten block the write.

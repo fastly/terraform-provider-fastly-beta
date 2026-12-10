@@ -10,6 +10,7 @@ import (
 
 	"github.com/fastly/terraform-provider-fastly-beta/internal/migration/compatibility"
 	migrationmigrate "github.com/fastly/terraform-provider-fastly-beta/internal/migration/migrate"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/migration/rewrite"
 )
 
 // MigrateDryRunFunc builds an in-memory migration plan without applying changes.
@@ -99,7 +100,9 @@ func newMigrateCommand(config Config) *urfavecli.Command {
 			}
 
 			if len(result.Analysis.ACLForgets) != 0 {
-				if err := confirmACLForgets(config.Reader, strictOutputWriter{Writer: command.Writer}); err != nil {
+				// Keep the confirmation visible when the preview is redirected.
+				prompt := strictOutputWriter{Writer: command.ErrWriter}
+				if err := confirmACLForgets(config.Reader, prompt, result.Analysis.ACLForgets); err != nil {
 					return err
 				}
 			}
@@ -131,9 +134,18 @@ func newMigrateCommand(config Config) *urfavecli.Command {
 
 // Confirmation follows the complete preview and precedes even backup creation.
 // A generic yes or closed stdin cannot silently authorize loss of seed data.
-func confirmACLForgets(in io.Reader, out io.Writer) error {
-	if _, err := fmt.Fprintln(out, "Recreating these ACLs will no longer seed entries. Type forget to leave the listed unmanaged collections outside Terraform:"); err != nil {
-		return exitError{message: "cannot display ownership confirmation", code: exitCodeFailure}
+func confirmACLForgets(in io.Reader, out io.Writer, steps []rewrite.ACLForget) error {
+	displayError := exitError{message: "cannot display ownership confirmation", code: exitCodeFailure}
+	if _, err := fmt.Fprintln(out, "Terraform will forget these collections and leave their prefixes in Fastly:"); err != nil {
+		return displayError
+	}
+	for _, step := range steps {
+		if _, err := fmt.Fprintf(out, "  fastly_compute_acl_entries.%s\n", step.Name); err != nil {
+			return displayError
+		}
+	}
+	if _, err := fmt.Fprintln(out, "Recreating these ACLs will no longer seed entries. Type forget to confirm:"); err != nil {
+		return displayError
 	}
 	if in != nil {
 		scanner := bufio.NewScanner(in)
