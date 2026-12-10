@@ -40,7 +40,7 @@ func classifyComputeACL(state *analysisState, moduleDir string, b *hclsyntax.Blo
 	if !named || !field || last.Name != "id" {
 		return nil, "compute_acl_id must directly reference a migrated Compute ACL's id."
 	}
-	if problem := checkACLParent(state, label.Name); problem != "" {
+	if problem := checkACLParent(state, label.Name, b.Labels[1], managed); problem != "" {
 		return nil, problem
 	}
 	if state.aclOwners == nil {
@@ -95,18 +95,33 @@ func aclRootInput(state *analysisState, expr hclsyntax.Expression) bool {
 	return false
 }
 
-func checkACLParent(state *analysisState, name string) string {
+func checkACLParent(state *analysisState, name, collection string, managed bool) string {
 	address := "fastly_compute_acl." + name
 	var parent *hclsyntax.Block
 	for _, file := range state.files {
+		if file.moduleDir != state.root {
+			continue
+		}
 		for _, b := range file.body.Blocks {
 			if b.Type != "resource" || len(b.Labels) != 2 {
 				continue
 			}
 			if b.Labels[0] == "fastly_acl_entries" {
-				return "existing fastly_acl_entries configuration makes ownership ambiguous. Migrate from a consistent SDKv2 configuration."
+				target := "fastly_acl_entries." + b.Labels[1]
+				// A forget has no target address. A move keeps the collection
+				// label, which can differ from the parent ACL label.
+				if managed && b.Labels[1] == collection {
+					return "the target address " + target + " is already occupied."
+				}
+				other := existingACLParent(b)
+				if other == "" {
+					return "cannot verify that " + target + " belongs to a different ACL. Check its acl_id reference."
+				}
+				if other == name {
+					return target + " already references the ACL being migrated (" + address + ")."
+				}
 			}
-			if file.moduleDir == state.root && b.Labels[0] == "fastly_compute_acl" && b.Labels[1] == name {
+			if b.Labels[0] == "fastly_compute_acl" && b.Labels[1] == name {
 				if parent != nil {
 					return "duplicate parent " + address + "."
 				}
@@ -133,4 +148,25 @@ func checkACLParent(state *analysisState, name string) string {
 		return "the name of " + address + " must be a nonempty literal or a declared root input."
 	}
 	return ""
+}
+
+// A direct reference to another ACL establishes a separate HCL owner.
+// An opaque ID or alias cannot establish that distinction offline.
+func existingACLParent(block *hclsyntax.Block) string {
+	attr := block.Body.Attributes["acl_id"]
+	if attr == nil {
+		return ""
+	}
+	tr, diags := hcl.AbsTraversalForExpr(attr.Expr)
+	if diags.HasErrors() || len(tr) == 0 {
+		return ""
+	}
+	typ, steps := tr.RootName(), tr[1:]
+	if typ == "resource" && len(steps) > 0 {
+		typ, steps = aclTraversalName(steps[0]), steps[1:]
+	}
+	if (typ != "fastly_acl" && typ != "fastly_compute_acl") || len(steps) != 2 || aclTraversalName(steps[1]) != "id" {
+		return ""
+	}
+	return aclTraversalName(steps[0])
 }
