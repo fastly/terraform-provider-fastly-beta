@@ -115,6 +115,64 @@ CRUD. Users manage service versions explicitly with actions such as
 `fastly_service_version_clone`, `fastly_service_version_activate`, and
 `fastly_service_version_stage`.
 
+## Example conventions
+
+These conventions keep the examples on resource pages consistent, so reviews
+don't have to relitigate them per pull request.
+
+### Parent services
+
+When an example needs a parent service, decide by whether the parent is
+load-bearing:
+
+- **Load-bearing**: the child's required argument is derived from the parent's
+  nested block, such as `acl_id` in `fastly_service_cdn_acl_entries`. Declare
+  the parent, including the block the child refers to.
+- **Scene-setting**: the child only needs a service ID, such as
+  `fastly_api_security_operation`. Don't declare the parent; reference it as
+  `fastly_service_cdn.example.id` (or `fastly_service_compute.example.id`) and
+  leave it undeclared, or declare a minimal stub.
+
+When a parent is declared but not all of it is relevant, use `# ...` in place of
+the unused attributes. This matters most on pages that show several variants,
+where the reader's job is to diff them.
+
+### Lifecycle families
+
+Every resource that exists in both lifecycle families shows an example for each:
+
+- Show the explicit-family example first.
+- Show the automatic-family example under a `## Automatic-lifecycle usage`
+  heading.
+- Which families a page needs can be read from the `_auto` resource schemas: if
+  a nested block exists on an `_auto` resource, the page documents it there.
+
+`fastly_service_logging_datadog` shows the complete layout: CDN explicit,
+Compute explicit, `fastly_service_cdn_auto`, and `fastly_service_compute_auto`.
+
+### CDN and Compute
+
+When a nested block exists on both `fastly_service_cdn_auto` and
+`fastly_service_compute_auto`, show both (for example `domain`, `backend`,
+`healthcheck`, `dictionary`, and the `logging_*` blocks). Blocks that exist on
+only one, such as `acl`, `snippet`, `dynamic_snippet`, and `custom_vcl` on CDN or
+`resource_link` and `package` on Compute, get a single-family example.
+
+### Open questions
+
+These have not been decided yet and are intentionally not part of the conventions
+above:
+
+- **Superseded patterns.** Whether examples are updated in place or carry both the
+  old and new variants, and what triggers carrying both. Until this is settled,
+  follow the precedent in the TLS pages: update incidental examples in place, and
+  carry both variants only where the older pattern is still valid for some
+  accounts, with the older one second and linked to the product documentation that
+  explains who can still use it.
+- **Enforcement.** Whether any of this should be checked by a lint or a pull
+  request checklist item. `make validate-docs` currently checks structure and file
+  layout, not example content.
+
 ## Documentation checklist
 
 Before merging documentation changes, confirm that:
@@ -124,7 +182,7 @@ Before merging documentation changes, confirm that:
 - Each registered data source has a page in `docs/data-sources/`.
 - Each registered action has a page in `docs/actions/`.
 - Each registered list resource has a page in `docs/list-resources/`.
-- User-facing examples are valid HCL.
+- User-facing examples are valid HCL and follow the example conventions above.
 - Managed resources document import behavior where supported.
 - Automatic and explicit lifecycle behavior are not mixed.
 - `make generate-docs` has been run.
