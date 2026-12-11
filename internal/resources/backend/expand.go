@@ -1,6 +1,8 @@
 package backend
 
 import (
+	"github.com/hashicorp/terraform-plugin-framework/types"
+
 	fastly "github.com/fastly/go-fastly/v19/fastly"
 
 	"github.com/fastly/terraform-provider-fastly-beta/internal/service"
@@ -32,6 +34,9 @@ func BuildCreateInput(serviceID string, version int, m NestedModel) *fastly.Crea
 	input.MaxUse = fastly.NullInt(int(service.Int64Value(m.MaxUse)))
 	input.Comment = fastly.NullString(service.StringValue(m.Comment))
 	setCreateOnlyNonEmptyStrings(input, m)
+	if !m.SSLEnablePQKEX.IsNull() && !m.SSLEnablePQKEX.IsUnknown() {
+		input.SSLEnablePQKEX = new(m.SSLEnablePQKEX.ValueBool())
+	}
 
 	return input
 }
@@ -72,6 +77,7 @@ func BuildUpdateInput(serviceID string, version int, plan NestedModel) *fastly.U
 	input.SSLClientCert = fastly.NullString(service.StringValue(plan.SSLClientCert))
 	input.SSLClientKey = fastly.NullString(service.StringValue(plan.SSLClientKey()))
 	input.SSLSNIHostname = fastly.NullString(service.StringValue(plan.SSLSNIHostname))
+	input.SSLEnablePQKEX = pqKexUpdateValue(plan.SSLEnablePQKEX)
 
 	return input
 }
@@ -87,4 +93,13 @@ func setCreateOnlyNonEmptyStrings(input *fastly.CreateBackendInput, m NestedMode
 	input.SSLClientCert = fastly.NullString(service.StringValue(m.SSLClientCert))
 	input.SSLClientKey = fastly.NullString(service.StringValue(m.SSLClientKey()))
 	input.SSLSNIHostname = fastly.NullString(service.StringValue(m.SSLSNIHostname))
+}
+
+// pqKexUpdateValue sends an explicit JSON null when the attribute is unset so removing it from
+// config reverts the backend to the platform default instead of leaving the old value in place.
+func pqKexUpdateValue(v types.Bool) *fastly.Nullable[bool] {
+	if v.IsNull() || v.IsUnknown() {
+		return fastly.NullValue[bool]()
+	}
+	return fastly.NewNullable(v.ValueBool())
 }

@@ -2,6 +2,7 @@ package backend
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/healthcheck"
@@ -1126,4 +1127,74 @@ func TestBackendTLSMigrationSchemaContract(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSSLEnablePQKEX(t *testing.T) {
+	t.Parallel()
+
+	t.Run("flatten maps nil, true and false", func(t *testing.T) {
+		t.Parallel()
+		assert.True(t, FlattenToNestedModel(&fastly.Backend{Name: new("a")}).SSLEnablePQKEX.IsNull())
+		assert.Equal(t, types.BoolValue(true), FlattenToNestedModel(&fastly.Backend{Name: new("a"), SSLEnablePQKEX: new(true)}).SSLEnablePQKEX)
+		assert.Equal(t, types.BoolValue(false), FlattenToNestedModel(&fastly.Backend{Name: new("a"), SSLEnablePQKEX: new(false)}).SSLEnablePQKEX)
+	})
+
+	t.Run("create sends the value only when set", func(t *testing.T) {
+		t.Parallel()
+		m := defaultNestedModel()
+		m.SSLEnablePQKEX = types.BoolNull()
+		assert.Nil(t, BuildCreateInput("svc", 1, m).SSLEnablePQKEX)
+
+		m.SSLEnablePQKEX = types.BoolValue(false)
+		got := BuildCreateInput("svc", 1, m).SSLEnablePQKEX
+		if assert.NotNil(t, got) {
+			assert.False(t, *got)
+		}
+	})
+
+	t.Run("update sends an explicit null when unset", func(t *testing.T) {
+		t.Parallel()
+		m := defaultNestedModel()
+		m.SSLEnablePQKEX = types.BoolNull()
+		got, err := json.Marshal(BuildUpdateInput("svc", 1, m).SSLEnablePQKEX)
+		assert.NoError(t, err)
+		assert.JSONEq(t, "null", string(got))
+
+		m.SSLEnablePQKEX = types.BoolValue(true)
+		got, err = json.Marshal(BuildUpdateInput("svc", 1, m).SSLEnablePQKEX)
+		assert.NoError(t, err)
+		assert.JSONEq(t, "true", string(got))
+	})
+
+	t.Run("null and false are different", func(t *testing.T) {
+		t.Parallel()
+		null, off, on := defaultNestedModel(), defaultNestedModel(), defaultNestedModel()
+		null.SSLEnablePQKEX = types.BoolNull()
+		off.SSLEnablePQKEX = types.BoolValue(false)
+		on.SSLEnablePQKEX = types.BoolValue(true)
+		assert.False(t, null.ModelsEqual(off))
+		assert.False(t, off.ModelsEqual(on))
+		assert.True(t, null.ModelsEqual(defaultNestedModel()))
+		assert.True(t, on.ModelsEqual(on))
+	})
+
+	t.Run("compute model and schema omit it", func(t *testing.T) {
+		t.Parallel()
+		assert.Contains(t, CommonAttributes(), "ssl_enable_pq_kex")
+		assert.Contains(t, ResourceAttributes(), "ssl_enable_pq_kex")
+		assert.NotContains(t, ComputeAttributes(), "ssl_enable_pq_kex")
+
+		withPQ := defaultNestedModel()
+		withPQ.SSLEnablePQKEX = types.BoolValue(true)
+		roundTripped := withPQ.ToCompute().ToNested()
+		assert.True(t, roundTripped.SSLEnablePQKEX.IsNull())
+		assert.True(t, roundTripped.ModelsEqual(func() NestedModel { m := defaultNestedModel(); return m }()))
+	})
+
+	t.Run("compute equality ignores a remote pq kex value", func(t *testing.T) {
+		t.Parallel()
+		remote := &fastly.Backend{Name: new("a"), SSLEnablePQKEX: new(true)}
+		desired := FlattenToNestedModel(&fastly.Backend{Name: new("a")}).ToCompute()
+		assert.True(t, computeOps{}.Equal(desired, remote))
+	})
 }

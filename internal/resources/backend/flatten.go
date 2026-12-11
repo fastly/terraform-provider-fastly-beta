@@ -58,6 +58,7 @@ func FlattenToNestedModel(b *fastly.Backend) NestedModel {
 	m.SSLSNIHostname = service.StringPointerOrDefault(b.SSLSNIHostname, DefaultSSLSNIHostname)
 	m.UseSSL = service.BoolPointerOrDefault(b.UseSSL, DefaultUseSSL)
 	m.Weight = service.Int64PointerOrDefault(b.Weight, DefaultWeight)
+	m.SSLEnablePQKEX = types.BoolPointerValue(b.SSLEnablePQKEX)
 
 	if b.Comment != nil && *b.Comment != "" {
 		m.Comment = types.StringValue(*b.Comment)

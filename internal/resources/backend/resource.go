@@ -10,6 +10,8 @@ import (
 	"github.com/fastly/terraform-provider-fastly-beta/internal/service"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/validation"
 
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -82,6 +84,11 @@ func (r *Resource) Create(ctx context.Context, req resource.CreateRequest, resp 
 		"name":       service.StringValue(plan.Name),
 	})
 
+	isCompute, err := r.rejectPQKEXOnCompute(ctx, plan.Service.ValueString(), plan.NestedModel, &resp.Diagnostics)
+	if err != nil || resp.Diagnostics.HasError() {
+		return
+	}
+
 	resp.Diagnostics.Append(r.providerData.VersionChecker.EnsureMutable(ctx, plan.Service.ValueString(), int(plan.Version.ValueInt64()))...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -96,6 +103,7 @@ func (r *Resource) Create(ctx context.Context, req resource.CreateRequest, resp 
 	}
 
 	flatten(ctx, b, &plan)
+	clearPQKEXOnCompute(isCompute, &plan.NestedModel)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 	if !resp.Diagnostics.HasError() && resp.Identity != nil {
 		resp.Diagnostics.Append(resp.Identity.Set(ctx, resourceidentity.NamedVersioned(plan.Service, plan.Name))...)
@@ -134,6 +142,12 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 	}
 
 	flatten(ctx, b, &state)
+	serviceType, err := r.providerData.TypeChecker.GetType(ctx, state.Service.ValueString())
+	if err != nil {
+		resp.Diagnostics.AddError("Error determining Fastly service type", err.Error())
+		return
+	}
+	clearPQKEXOnCompute(serviceType == service.TypeCompute, &state.NestedModel)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 	if !resp.Diagnostics.HasError() && resp.Identity != nil {
 		resp.Diagnostics.Append(resp.Identity.Set(ctx, resourceidentity.NamedVersioned(state.Service, state.Name))...)
@@ -155,6 +169,11 @@ func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 		return
 	}
 
+	isCompute, err := r.rejectPQKEXOnCompute(ctx, plan.Service.ValueString(), plan.NestedModel, &resp.Diagnostics)
+	if err != nil || resp.Diagnostics.HasError() {
+		return
+	}
+
 	resp.Diagnostics.Append(r.providerData.VersionChecker.EnsureMutable(ctx, plan.Service.ValueString(), int(plan.Version.ValueInt64()))...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -165,6 +184,9 @@ func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 		int(plan.Version.ValueInt64()),
 		plan.NestedModel,
 	)
+	if isCompute {
+		opts.SSLEnablePQKEX = nil
+	}
 
 	tflog.Debug(ctx, "Updating Fastly service backend", map[string]any{
 		"service_id": opts.ServiceID,
@@ -179,6 +201,7 @@ func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 	}
 
 	flatten(ctx, b, &plan)
+	clearPQKEXOnCompute(isCompute, &plan.NestedModel)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 	if !resp.Diagnostics.HasError() && resp.Identity != nil {
 		resp.Diagnostics.Append(resp.Identity.Set(ctx, resourceidentity.NamedVersioned(plan.Service, plan.Name))...)
@@ -266,5 +289,32 @@ func (r *Resource) ImportState(ctx context.Context, req resource.ImportStateRequ
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 	if !resp.Diagnostics.HasError() && resp.Identity != nil {
 		resp.Diagnostics.Append(resp.Identity.Set(ctx, resourceidentity.NamedVersioned(state.Service, state.Name))...)
+	}
+}
+
+// rejectPQKEXOnCompute reports whether serviceID is a Compute service and adds an error if
+// ssl_enable_pq_kex is configured on one: the setting is CDN-only.
+func (r *Resource) rejectPQKEXOnCompute(ctx context.Context, serviceID string, m NestedModel, diags *diag.Diagnostics) (bool, error) {
+	serviceType, err := r.providerData.TypeChecker.GetType(ctx, serviceID)
+	if err != nil {
+		diags.AddError("Error determining Fastly service type", err.Error())
+		return false, err
+	}
+	isCompute := serviceType == service.TypeCompute
+	if isCompute && !m.SSLEnablePQKEX.IsNull() && !m.SSLEnablePQKEX.IsUnknown() {
+		diags.AddAttributeError(
+			path.Root("ssl_enable_pq_kex"),
+			"Unsupported attribute for Compute services",
+			"ssl_enable_pq_kex is only available on CDN services. Remove it from this fastly_service_backend, or attach it to a CDN service.",
+		)
+	}
+	return isCompute, nil
+}
+
+// clearPQKEXOnCompute nulls ssl_enable_pq_kex for Compute services, where the API reports
+// post-quantum key exchange as on by default regardless of configuration.
+func clearPQKEXOnCompute(isCompute bool, m *NestedModel) {
+	if isCompute {
+		m.SSLEnablePQKEX = types.BoolNull()
 	}
 }
