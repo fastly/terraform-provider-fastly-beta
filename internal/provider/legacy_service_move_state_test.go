@@ -43,7 +43,7 @@ var legacyMoveCases = []legacyMoveCase{
 	{
 		source: "fastly_service_vcl", target: "fastly_service_cdn_auto",
 		fixtureDir: "servicecdnauto", fixtureBase: "legacy_service_vcl_schema_v1_type.json",
-		fixtureCurrent: "legacy_service_vcl_schema_v1_10_3_0_type.json", version: 1,
+		fixtureCurrent: "legacy_service_vcl_schema_v1_10_5_0_type.json", version: 1,
 	},
 	{
 		source: "fastly_service_compute", target: "fastly_service_compute_auto",
@@ -71,7 +71,7 @@ func readLegacyMoveFixture(t *testing.T, tc legacyMoveCase, file string) legacyS
 }
 
 // historicalLegacyMoveFixture uses the existing SDKv2 snapshot and the
-// source-derived 10.3.0 snapshot. The optional published-schema suite below
+// source-derived 10.3.0 and 10.5.0 snapshots. The optional published-schema suite below
 // independently checks the assumptions against the actual registry binaries.
 func historicalLegacyMoveFixture(t *testing.T, tc legacyMoveCase, release string) legacyServiceSchema {
 	t.Helper()
@@ -87,8 +87,12 @@ func historicalLegacyMoveFixture(t *testing.T, tc legacyMoveCase, release string
 	}
 
 	fixture := readLegacyMoveFixture(t, tc, tc.fixtureCurrent)
-	if release != "10.3.0" {
+	if release != "10.3.0" && release != "10.4.0" && release != "10.5.0" {
 		delete(fixture.Block.BlockTypes, "logging_fos")
+	}
+	if release != "10.5.0" && tc.source == "fastly_service_vcl" {
+		backend := fixture.Block.BlockTypes["backend"]
+		delete(backend.Block.Attributes, "ssl_enable_pq_kex")
 	}
 	if release == "9.8.0" {
 		// The published 9.8.0 schemas omit public_key for both services;
@@ -430,7 +434,7 @@ func TestLegacyServiceMoveStateHistoricalSchemas(t *testing.T) {
 	for _, tc := range legacyMoveCases {
 		t.Run(tc.source, func(t *testing.T) {
 			t.Parallel()
-			releases := []string{"9.5.0", "9.8.0", "10.2.0", "10.3.0"}
+			releases := []string{"9.5.0", "9.8.0", "10.2.0", "10.3.0", "10.4.0", "10.5.0"}
 			if tc.source == "fastly_service_vcl" {
 				releases = append([]string{"9.1.0"}, releases...)
 			}
@@ -688,7 +692,7 @@ func TestLegacyServiceMoveStatePublishedSchemas(t *testing.T) {
 	for _, tc := range legacyMoveCases {
 		t.Run(tc.source, func(t *testing.T) {
 			t.Parallel()
-			releases := []string{"9.5.0", "9.8.0", "10.2.0", "10.3.0"}
+			releases := []string{"9.5.0", "9.8.0", "10.2.0", "10.3.0", "10.4.0", "10.5.0"}
 			if tc.source == "fastly_service_vcl" {
 				releases = append([]string{"9.1.0"}, releases...)
 			}
