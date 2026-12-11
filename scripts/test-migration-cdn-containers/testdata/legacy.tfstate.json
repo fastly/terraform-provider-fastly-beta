@@ -1,0 +1,34 @@
+{
+  "version": 4,
+  "terraform_version": "1.9.8",
+  "serial": 1,
+  "lineage": "75ef4c3e-b27f-4c29-9efc-929b866c6946",
+  "outputs": {
+    "acl_ids": {"sensitive":false,"type":["object",{"a_trusted":"string","z_blocked":"string"}],"value":{"a_trusted":"A1","z_blocked":"A2"}},
+    "dictionary_ids": {"sensitive":false,"type":["object",{"a_config":"string","z_private":"string"}],"value":{"a_config":"D1","z_private":"D2"}}
+  },
+  "resources": [{
+    "mode": "managed",
+    "type": "fastly_service_vcl",
+    "name": "demo",
+    "provider": "provider[\"registry.terraform.io/fastly/fastly\"]",
+    "instances": [{
+      "schema_version": 1,
+      "attributes": {
+        "id": "SID123",
+        "name": "cdn-containers-migration",
+        "force_destroy": true,
+        "reuse": false,
+        "active_version": 7,
+        "acl": [
+          {"name":"z_blocked","acl_id":"A2","force_destroy":true},
+          {"name":"a_trusted","acl_id":"A1","force_destroy":false}
+        ],
+        "dictionary": [
+          {"name":"z_private","dictionary_id":"D2","write_only":true,"force_destroy":true},
+          {"name":"a_config","dictionary_id":"D1","write_only":false,"force_destroy":false}
+        ]
+      }
+    }]
+  }]
+}

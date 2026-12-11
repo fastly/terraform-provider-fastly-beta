@@ -85,8 +85,8 @@ check_prerequisites() {
     [[ "$LEGACY_PROVIDER_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
         fail "LEGACY_PROVIDER_VERSION must be an exact published release (for example 10.3.0)"
     case "$VCL_MIGRATION_SCENARIO" in
-        basic|traffic|snippets|rate_limiter) ;;
-        *) fail "VCL_MIGRATION_SCENARIO must be basic, traffic, snippets or rate_limiter" ;;
+        basic|traffic|snippets|rate_limiter|cdn_containers) ;;
+        *) fail "VCL_MIGRATION_SCENARIO must be basic, traffic, snippets, rate_limiter or cdn_containers" ;;
     esac
     local cmd
     for cmd in terraform go jq curl cksum; do
@@ -135,6 +135,11 @@ terraform {
 provider "fastly" {}
 
 EOF
+    if [[ "$VCL_MIGRATION_SCENARIO" == cdn_containers ]]; then
+        cat "$REPO_ROOT/internal/migration/migrate/testdata/traffic/cdn_containers/legacy.tf" >> "$PROJECT_DIR/main.tf"
+        export TF_VAR_service_name="$SERVICE_NAME"
+        return
+    fi
     if [[ "$VCL_MIGRATION_SCENARIO" == snippets ]]; then
         local fixture="$REPO_ROOT/internal/migration/migrate/testdata/snippets"
         cat "$fixture/legacy/main.tf" >> "$PROJECT_DIR/main.tf"
@@ -241,6 +246,10 @@ snapshot_live_service() {
         jq -S '{id, name, active_version: ([.versions[]? | select(.active == true) | .number] | max)}' > "$destination"
     jq -e '.active_version | type == "number"' "$destination" >/dev/null ||
         fail "Live service has no active version"
+    if [[ "$VCL_MIGRATION_SCENARIO" == cdn_containers ]]; then
+        "$REPO_ROOT/scripts/test-migration-cdn-containers/snapshot.sh" "$destination" "${2:-verify}"
+        return
+    fi
     if [[ "$VCL_MIGRATION_SCENARIO" == snippets ]]; then
         "$REPO_ROOT/scripts/test-migration-snippets/snapshot.sh" "$destination" "$PROJECT_DIR"
         return
@@ -332,6 +341,17 @@ assert_no_mutating_service_calls() {
     if ! grep -q -E '^(GET|HEAD) /service/' <<< "$calls"; then
         fail "No service GET/HEAD captured; provider HTTP audit was not active"
     fi
+    if [[ "$VCL_MIGRATION_SCENARIO" == cdn_containers ]]; then
+        local active kind
+        active="$(jq -er '.active_version' "$WORK_DIR/service-before.json")"
+        for kind in acl dictionary; do
+            grep -Fxq "GET /service/$SERVICE_ID/version/$active/$kind" <<< "$calls" ||
+                fail "Missing $kind read in the migration trace"
+        done
+        if grep -qvE '^(GET|HEAD) ' <<< "$calls"; then
+            fail "Unexpected Fastly write during CDN container migration"
+        fi
+    fi
     unsafe="$(awk '$1 !~ /^(GET|HEAD)$/ && $2 ~ /^\/(service|enabled-products|rate-limiters)\// {print}' <<< "$calls")"
     [[ -z "$unsafe" ]] ||
         fail "Provider made mutating service, product or rate limiter API requests during migration: $unsafe"
@@ -376,6 +396,16 @@ plan_apply_and_verify() {
       | select(.change.importing != null)] | length' "$WORK_DIR/migration-plan.json")"
     [[ "$actual_imports" == 0 ]] ||
         fail "VCL-only migration must have zero imports; got $actual_imports"
+    if [[ "$VCL_MIGRATION_SCENARIO" == cdn_containers ]]; then
+        jq -e --slurpfile before "$WORK_DIR/service-before.json" '
+          (.resource_changes | length) == 1 and
+          (.resource_changes[0].change | .actions == ["no-op"] and
+              .after.id == $before[0].id and .after.active_version == $before[0].active_version and
+              .after.acl == $before[0].acl and .after.dictionary == $before[0].dictionary) and
+          all(.output_changes[]; .actions == ["no-op"])
+        ' "$WORK_DIR/migration-plan.json" >/dev/null ||
+            fail "CDN service, nested containers or ID outputs changed in the migration plan"
+    fi
     info "Migration plan: VCL state move, zero imports, no infrastructure changes"
 
     PHASE="new-apply"
@@ -425,7 +455,7 @@ main() {
     info "Starting VCL -> CDN Auto state-migration acceptance test ($VCL_MIGRATION_SCENARIO scenario)"
     write_legacy_config
     apply_legacy
-    snapshot_live_service "$WORK_DIR/service-before.json"
+    snapshot_live_service "$WORK_DIR/service-before.json" seed
 
     run_migrator
     plan_apply_and_verify

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Validates migrated traffic-block test configurations against the target provider schema.
-# No init, state or API calls.
+# The dedicated CDN container scenario also tests a state move against a loopback mock.
 set -euo pipefail
 umask 077
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 fixture_set="${1-traffic}"
-if (( $# > 1 )) || [[ "$fixture_set" != traffic && "$fixture_set" != rate_limiter ]]; then
-    printf 'Usage: %s [traffic|rate_limiter]\n' "${0##*/}" >&2
+if (( $# > 1 )) || [[ "$fixture_set" != traffic && "$fixture_set" != rate_limiter && "$fixture_set" != cdn_containers ]]; then
+    printf 'Usage: %s [traffic|rate_limiter|cdn_containers]\n' "${0##*/}" >&2
     exit 2
 fi
 FIXTURES="$REPO_ROOT/internal/migration/migrate/testdata/$fixture_set"
@@ -33,7 +33,11 @@ provider "registry.terraform.io/fastly/fastly" {
   version = "10.3.0"
 }
 HCL
-for fixture in "$FIXTURES"/*/; do
+fixtures=("$FIXTURES"/*/)
+if [[ "$fixture_set" == cdn_containers ]]; then
+    fixtures=("$REPO_ROOT/internal/migration/migrate/testdata/traffic/cdn_containers/")
+fi
+for fixture in "${fixtures[@]}"; do
     name="$(basename "$fixture")"
     mkdir -p "$WORK_DIR/$name"
     cd "$WORK_DIR/$name"
@@ -49,4 +53,7 @@ for fixture in "$FIXTURES"/*/; do
     fi
     terraform validate
     echo "[INFO] $name: migrated configuration is valid"
+    if [[ "$fixture_set" == cdn_containers ]]; then
+        "$REPO_ROOT/scripts/test-migration-cdn-containers/verify.sh"
+    fi
 done

@@ -3,6 +3,7 @@ package servicecdnauto
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	fastlyclient "github.com/fastly/terraform-provider-fastly-beta/internal/client"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/errors"
@@ -823,11 +824,17 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 		return
 	}
 
+	verifyContainers, diags := req.Private.GetKey(ctx, verifyMovedContainersKey)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	details, err := r.providerData.AutoClient().GetServiceDetails(ctx, &fastly.GetServiceDetailsInput{
 		ServiceID: state.ID.ValueString(),
 	})
 	if err != nil {
-		if errors.IsNotFound(err) {
+		if errors.IsNotFound(err) && len(verifyContainers) == 0 {
 			resp.State.RemoveResource(ctx)
 			return
 		}
@@ -874,11 +881,22 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 		resp.Diagnostics.Append(resp.Private.SetKey(ctx, imageOptimizerImportedPrivateKey, nil)...)
 	}
 
+	priorACLs, priorDictionaries := state.ACL, state.Dictionary
 	if label, err := runReadSteps(ctx, r.providerData.AutoClient(), state.ID.ValueString(), readVersion, readSteps(&state, imported)); err != nil {
 		resp.Diagnostics.AddError(fmt.Sprintf("Error reading %s", label), err.Error())
 		return
 	}
 
+	if len(verifyContainers) != 0 {
+		// Read restores the prior name order. Never transfer force_destroy
+		// to a same-name replacement or accept a change in dictionary privacy.
+		if !slices.Equal(priorACLs, state.ACL) || !slices.Equal(priorDictionaries, state.Dictionary) {
+			resp.Diagnostics.AddError("CDN containers changed during migration",
+				"The refreshed ACLs or dictionaries differ from the legacy service state. Verify the active version, container names, IDs and dictionary write_only settings with the SDKv2 provider before retrying.")
+			return
+		}
+		resp.Diagnostics.Append(resp.Private.SetKey(ctx, verifyMovedContainersKey, nil)...)
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
