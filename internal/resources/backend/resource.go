@@ -301,7 +301,7 @@ func (r *Resource) rejectPQKEXOnCompute(ctx context.Context, serviceID string, m
 		return false, err
 	}
 	isCompute := serviceType == service.TypeCompute
-	if isCompute && !m.SSLEnablePQKEX.IsNull() && !m.SSLEnablePQKEX.IsUnknown() {
+	if isCompute && PQKEXMode(m.SSLEnablePQKEX) != DefaultSSLEnablePQKEX {
 		diags.AddAttributeError(
 			path.Root("ssl_enable_pq_kex"),
 			"Unsupported attribute for Compute services",
@@ -311,10 +311,10 @@ func (r *Resource) rejectPQKEXOnCompute(ctx context.Context, serviceID string, m
 	return isCompute, nil
 }
 
-// clearPQKEXOnCompute nulls ssl_enable_pq_kex for Compute services, where the API reports
+// clearPQKEXOnCompute resets ssl_enable_pq_kex to "default" for Compute services, where the API reports
 // post-quantum key exchange as on by default regardless of configuration.
 func clearPQKEXOnCompute(isCompute bool, m *NestedModel) {
 	if isCompute {
-		m.SSLEnablePQKEX = types.BoolNull()
+		m.SSLEnablePQKEX = types.StringValue(DefaultSSLEnablePQKEX)
 	}
 }

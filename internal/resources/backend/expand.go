@@ -34,8 +34,8 @@ func BuildCreateInput(serviceID string, version int, m NestedModel) *fastly.Crea
 	input.MaxUse = fastly.NullInt(int(service.Int64Value(m.MaxUse)))
 	input.Comment = fastly.NullString(service.StringValue(m.Comment))
 	setCreateOnlyNonEmptyStrings(input, m)
-	if !m.SSLEnablePQKEX.IsNull() && !m.SSLEnablePQKEX.IsUnknown() {
-		input.SSLEnablePQKEX = new(m.SSLEnablePQKEX.ValueBool())
+	if mode := PQKEXMode(m.SSLEnablePQKEX); mode != DefaultSSLEnablePQKEX {
+		input.SSLEnablePQKEX = new(mode == "true")
 	}
 
 	return input
@@ -95,11 +95,12 @@ func setCreateOnlyNonEmptyStrings(input *fastly.CreateBackendInput, m NestedMode
 	input.SSLSNIHostname = fastly.NullString(service.StringValue(m.SSLSNIHostname))
 }
 
-// pqKexUpdateValue sends an explicit JSON null when the attribute is unset so removing it from
-// config reverts the backend to the platform default instead of leaving the old value in place.
-func pqKexUpdateValue(v types.Bool) *fastly.Nullable[bool] {
-	if v.IsNull() || v.IsUnknown() {
+// pqKexUpdateValue sends an explicit JSON null for "default" so switching back to it reverts the
+// backend to the platform default instead of leaving the old value in place.
+func pqKexUpdateValue(v types.String) *fastly.Nullable[bool] {
+	mode := PQKEXMode(v)
+	if mode == DefaultSSLEnablePQKEX {
 		return fastly.NullValue[bool]()
 	}
-	return fastly.NewNullable(v.ValueBool())
+	return fastly.NewNullable(mode == "true")
 }

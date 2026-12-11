@@ -5,5 +5,5 @@ backend {
   use_ssl           = true
   ssl_cert_hostname = "api.example.com"
   ssl_sni_hostname  = "api.example.com"
-  ssl_enable_pq_kex = true
+  ssl_enable_pq_kex = "true"
 }

@@ -2026,7 +2026,7 @@ func TestAccFastlyServiceCDNAuto_backendSSLEnablePQKEX(t *testing.T) {
 				// Removing the attribute must send an explicit null so the backend reverts to the platform default.
 				Config: ConfigCDNAutoWithBackendPQKEX(serviceName, domainName, backendName, "unset"),
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckNoResourceAttr(res, "backend.0.ssl_enable_pq_kex"),
+					resource.TestCheckResourceAttr(res, "backend.0.ssl_enable_pq_kex", "default"),
 					resource.TestCheckResourceAttr(res, "active_version", "3"),
 				),
 			},

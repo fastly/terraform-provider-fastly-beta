@@ -3,5 +3,5 @@ resource "fastly_service_backend" "origin" {
   version           = {{.SERVICE_VERSION}}
   name              = "{{.BACKEND_NAME}}"
   address           = "api.example.com"
-  ssl_enable_pq_kex = true
+  ssl_enable_pq_kex = "true"
 }

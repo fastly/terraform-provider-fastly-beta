@@ -126,7 +126,7 @@ Optional:
 - `ssl_ciphers` (String) Cipher list for TLS connections to this backend.
 - `ssl_client_cert` (String) Client certificate used when connecting to the backend. This is a public certificate and is not marked sensitive; the matching private key belongs in `ssl_client_secrets`.
 - `ssl_client_secrets` (Attributes) Sensitive client key value used when connecting to the backend. (see [below for nested schema](#nestedatt--backend--ssl_client_secrets))
-- `ssl_enable_pq_kex` (Boolean) Whether to offer post-quantum key exchange for TLS 1.3 connections to this backend. Leave unset to follow the platform default. CDN services only.
+- `ssl_enable_pq_kex` (String) Whether to offer post-quantum key exchange for TLS 1.3 connections to this backend. One of `true`, `false`, or `default`. `default` follows the platform default. Default `default`. CDN services only.
 - `ssl_sni_hostname` (String) Hostname used for SNI in the TLS handshake.
 - `use_ssl` (Boolean) Whether to use SSL to reach the backend. Default `false`.
 - `weight` (Number) Portion of traffic to send to this backend. Default `100`.

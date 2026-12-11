@@ -9,6 +9,7 @@ import (
 	"github.com/fastly/terraform-provider-fastly-beta/internal/service"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/validation"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
@@ -17,6 +18,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	fastly "github.com/fastly/go-fastly/v19/fastly"
@@ -47,6 +49,7 @@ const (
 	DefaultSSLClientCert       = ""
 	DefaultSSLClientKey        = ""
 	DefaultSSLSNIHostname      = ""
+	DefaultSSLEnablePQKEX      = "default"
 	DefaultUseSSL              = false
 	DefaultWeight              = 100
 )
@@ -81,7 +84,7 @@ type NestedModel struct {
 	SSLSNIHostname      types.String `tfsdk:"ssl_sni_hostname"`
 	UseSSL              types.Bool   `tfsdk:"use_ssl"`
 	Weight              types.Int64  `tfsdk:"weight"`
-	SSLEnablePQKEX      types.Bool   `tfsdk:"ssl_enable_pq_kex"`
+	SSLEnablePQKEX      types.String `tfsdk:"ssl_enable_pq_kex"`
 }
 
 // ComputeNestedModel is NestedModel for Compute services: it omits ssl_enable_pq_kex, which the
@@ -119,7 +122,7 @@ type ComputeNestedModel struct {
 	Weight              types.Int64  `tfsdk:"weight"`
 }
 
-// ToNested widens c to a NestedModel with ssl_enable_pq_kex null, so Compute can reuse the shared
+// ToNested widens c to a NestedModel with ssl_enable_pq_kex set to "default", so Compute can reuse the shared
 // expand/flatten/equality code.
 func (c ComputeNestedModel) ToNested() NestedModel {
 	return NestedModel{
@@ -134,7 +137,7 @@ func (c ComputeNestedModel) ToNested() NestedModel {
 		SSLCiphers: c.SSLCiphers, SSLClientCert: c.SSLClientCert,
 		SSLClientSecrets: c.SSLClientSecrets, SSLSNIHostname: c.SSLSNIHostname,
 		UseSSL: c.UseSSL, Weight: c.Weight,
-		SSLEnablePQKEX: types.BoolNull(),
+		SSLEnablePQKEX: types.StringValue(DefaultSSLEnablePQKEX),
 	}
 }
 
@@ -224,18 +227,15 @@ func (n NestedModel) ModelsEqual(other NestedModel) bool {
 		service.StringValue(n.SSLSNIHostname) == service.StringValue(other.SSLSNIHostname) &&
 		service.BoolValue(n.UseSSL) == service.BoolValue(other.UseSSL) &&
 		service.Int64Value(n.Weight) == service.Int64Value(other.Weight) &&
-		nullableBoolEqual(n.SSLEnablePQKEX, other.SSLEnablePQKEX)
+		PQKEXMode(n.SSLEnablePQKEX) == PQKEXMode(other.SSLEnablePQKEX)
 }
 
-// nullableBoolEqual keeps null ("use the platform default") distinct from false, which
-// service.BoolValue would conflate.
-func nullableBoolEqual(a, b types.Bool) bool {
-	aSet := !a.IsNull() && !a.IsUnknown()
-	bSet := !b.IsNull() && !b.IsUnknown()
-	if aSet != bSet {
-		return false
+// PQKEXMode normalizes an unset ssl_enable_pq_kex to "default".
+func PQKEXMode(v types.String) string {
+	if v.IsNull() || v.IsUnknown() || v.ValueString() == "" {
+		return DefaultSSLEnablePQKEX
 	}
-	return !aSet || a.ValueBool() == b.ValueBool()
+	return v.ValueString()
 }
 
 func CommonAttributes() map[string]schema.Attribute {
@@ -410,9 +410,12 @@ func CommonAttributes() map[string]schema.Attribute {
 			Default:     stringdefault.StaticString(DefaultSSLSNIHostname),
 			Description: "Hostname used for SNI in the TLS handshake.",
 		},
-		"ssl_enable_pq_kex": schema.BoolAttribute{
+		"ssl_enable_pq_kex": schema.StringAttribute{
 			Optional:    true,
-			Description: "Whether to offer post-quantum key exchange for TLS 1.3 connections to this backend. Leave unset to follow the platform default. CDN services only.",
+			Computed:    true,
+			Default:     stringdefault.StaticString(DefaultSSLEnablePQKEX),
+			Validators:  []validator.String{stringvalidator.OneOf("true", "false", DefaultSSLEnablePQKEX)},
+			Description: "Whether to offer post-quantum key exchange for TLS 1.3 connections to this backend. One of `true`, `false`, or `default`. `default` follows the platform default. Default `default`. CDN services only.",
 		},
 		"use_ssl": schema.BoolAttribute{
 			Optional:    true,
@@ -601,7 +604,10 @@ func (o computeOps) Equal(desired ComputeNestedModel, remote *fastly.Backend) bo
 }
 
 func (o computeOps) Update(ctx context.Context, client *fastly.Client, serviceID string, version int, desired ComputeNestedModel) (*fastly.Backend, error) {
-	return o.ops.Update(ctx, client, serviceID, version, desired.ToNested())
+	input := BuildUpdateInput(serviceID, version, desired.ToNested())
+	// The API rejects any ssl_enable_pq_kex in a Compute update, even an explicit null.
+	input.SSLEnablePQKEX = nil
+	return client.UpdateBackend(ctx, input)
 }
 
 func (o computeOps) ToModel(api *fastly.Backend) ComputeNestedModel {
