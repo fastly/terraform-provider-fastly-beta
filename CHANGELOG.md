@@ -10,6 +10,8 @@
 
 ### BUG FIXES:
 
+- fix(migration): preserve nested ACL and dictionary IDs, `force_destroy` and dictionary `write_only` when moving VCL services to CDN Auto
+
 ### Dependencies:
 
 - build(deps): upgrade Go from 1.26.11 to 1.26.12
