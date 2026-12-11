@@ -9,6 +9,7 @@ import (
 	"github.com/fastly/terraform-provider-fastly-beta/internal/service"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/validation"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
@@ -17,6 +18,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	fastly "github.com/fastly/go-fastly/v19/fastly"
@@ -47,6 +49,7 @@ const (
 	DefaultSSLClientCert       = ""
 	DefaultSSLClientKey        = ""
 	DefaultSSLSNIHostname      = ""
+	DefaultSSLEnablePQKEX      = "default"
 	DefaultUseSSL              = false
 	DefaultWeight              = 100
 )
@@ -81,6 +84,78 @@ type NestedModel struct {
 	SSLSNIHostname      types.String `tfsdk:"ssl_sni_hostname"`
 	UseSSL              types.Bool   `tfsdk:"use_ssl"`
 	Weight              types.Int64  `tfsdk:"weight"`
+	SSLEnablePQKEX      types.String `tfsdk:"ssl_enable_pq_kex"`
+}
+
+// ComputeNestedModel is NestedModel for Compute services: it omits ssl_enable_pq_kex, which the
+// API only honors on CDN services. The API reports post-quantum key exchange as on for Compute,
+// so carrying the field would make every Compute backend plan a spurious diff.
+type ComputeNestedModel struct {
+	Name                types.String `tfsdk:"name"`
+	Address             types.String `tfsdk:"address"`
+	Port                types.Int64  `tfsdk:"port"`
+	Comment             types.String `tfsdk:"comment"`
+	AutoLoadbalance     types.Bool   `tfsdk:"auto_loadbalance"`
+	BetweenBytesTimeout types.Int64  `tfsdk:"between_bytes_timeout"`
+	ConnectTimeout      types.Int64  `tfsdk:"connect_timeout"`
+	FirstByteTimeout    types.Int64  `tfsdk:"first_byte_timeout"`
+	HealthCheck         types.String `tfsdk:"healthcheck"`
+	KeepaliveTime       types.Int64  `tfsdk:"keepalive_time"`
+	MaxConn             types.Int64  `tfsdk:"max_conn"`
+	MaxLifetime         types.Int64  `tfsdk:"max_lifetime"`
+	MaxTLSVersion       types.String `tfsdk:"max_tls_version"`
+	MaxUse              types.Int64  `tfsdk:"max_use"`
+	MinTLSVersion       types.String `tfsdk:"min_tls_version"`
+	OverrideHost        types.String `tfsdk:"override_host"`
+	PreferIPv6          types.Bool   `tfsdk:"prefer_ipv6"`
+	RequestCondition    types.String `tfsdk:"request_condition"`
+	ShareKey            types.String `tfsdk:"share_key"`
+	Shield              types.String `tfsdk:"shield"`
+	SSLCACert           types.String `tfsdk:"ssl_ca_cert"`
+	SSLCertHostname     types.String `tfsdk:"ssl_cert_hostname"`
+	SSLCheckCert        types.Bool   `tfsdk:"ssl_check_cert"`
+	SSLCiphers          types.String `tfsdk:"ssl_ciphers"`
+	SSLClientCert       types.String `tfsdk:"ssl_client_cert"`
+	SSLClientSecrets    types.Object `tfsdk:"ssl_client_secrets"`
+	SSLSNIHostname      types.String `tfsdk:"ssl_sni_hostname"`
+	UseSSL              types.Bool   `tfsdk:"use_ssl"`
+	Weight              types.Int64  `tfsdk:"weight"`
+}
+
+// ToNested widens c to a NestedModel with ssl_enable_pq_kex set to "default", so Compute can reuse the shared
+// expand/flatten/equality code.
+func (c ComputeNestedModel) ToNested() NestedModel {
+	return NestedModel{
+		Name: c.Name, Address: c.Address, Port: c.Port, Comment: c.Comment,
+		AutoLoadbalance: c.AutoLoadbalance, BetweenBytesTimeout: c.BetweenBytesTimeout,
+		ConnectTimeout: c.ConnectTimeout, FirstByteTimeout: c.FirstByteTimeout,
+		HealthCheck: c.HealthCheck, KeepaliveTime: c.KeepaliveTime, MaxConn: c.MaxConn,
+		MaxLifetime: c.MaxLifetime, MaxTLSVersion: c.MaxTLSVersion, MaxUse: c.MaxUse,
+		MinTLSVersion: c.MinTLSVersion, OverrideHost: c.OverrideHost, PreferIPv6: c.PreferIPv6,
+		RequestCondition: c.RequestCondition, ShareKey: c.ShareKey, Shield: c.Shield,
+		SSLCACert: c.SSLCACert, SSLCertHostname: c.SSLCertHostname, SSLCheckCert: c.SSLCheckCert,
+		SSLCiphers: c.SSLCiphers, SSLClientCert: c.SSLClientCert,
+		SSLClientSecrets: c.SSLClientSecrets, SSLSNIHostname: c.SSLSNIHostname,
+		UseSSL: c.UseSSL, Weight: c.Weight,
+		SSLEnablePQKEX: types.StringValue(DefaultSSLEnablePQKEX),
+	}
+}
+
+// ToCompute narrows n to a ComputeNestedModel, dropping ssl_enable_pq_kex.
+func (n NestedModel) ToCompute() ComputeNestedModel {
+	return ComputeNestedModel{
+		Name: n.Name, Address: n.Address, Port: n.Port, Comment: n.Comment,
+		AutoLoadbalance: n.AutoLoadbalance, BetweenBytesTimeout: n.BetweenBytesTimeout,
+		ConnectTimeout: n.ConnectTimeout, FirstByteTimeout: n.FirstByteTimeout,
+		HealthCheck: n.HealthCheck, KeepaliveTime: n.KeepaliveTime, MaxConn: n.MaxConn,
+		MaxLifetime: n.MaxLifetime, MaxTLSVersion: n.MaxTLSVersion, MaxUse: n.MaxUse,
+		MinTLSVersion: n.MinTLSVersion, OverrideHost: n.OverrideHost, PreferIPv6: n.PreferIPv6,
+		RequestCondition: n.RequestCondition, ShareKey: n.ShareKey, Shield: n.Shield,
+		SSLCACert: n.SSLCACert, SSLCertHostname: n.SSLCertHostname, SSLCheckCert: n.SSLCheckCert,
+		SSLCiphers: n.SSLCiphers, SSLClientCert: n.SSLClientCert,
+		SSLClientSecrets: n.SSLClientSecrets, SSLSNIHostname: n.SSLSNIHostname,
+		UseSSL: n.UseSSL, Weight: n.Weight,
+	}
 }
 
 var sslClientSecretsAttributeTypes = map[string]attr.Type{
@@ -151,7 +226,16 @@ func (n NestedModel) ModelsEqual(other NestedModel) bool {
 		service.StringValue(n.SSLClientKey()) == service.StringValue(other.SSLClientKey()) &&
 		service.StringValue(n.SSLSNIHostname) == service.StringValue(other.SSLSNIHostname) &&
 		service.BoolValue(n.UseSSL) == service.BoolValue(other.UseSSL) &&
-		service.Int64Value(n.Weight) == service.Int64Value(other.Weight)
+		service.Int64Value(n.Weight) == service.Int64Value(other.Weight) &&
+		PQKEXMode(n.SSLEnablePQKEX) == PQKEXMode(other.SSLEnablePQKEX)
+}
+
+// PQKEXMode normalizes an unset ssl_enable_pq_kex to "default".
+func PQKEXMode(v types.String) string {
+	if v.IsNull() || v.IsUnknown() || v.ValueString() == "" {
+		return DefaultSSLEnablePQKEX
+	}
+	return v.ValueString()
 }
 
 func CommonAttributes() map[string]schema.Attribute {
@@ -326,6 +410,13 @@ func CommonAttributes() map[string]schema.Attribute {
 			Default:     stringdefault.StaticString(DefaultSSLSNIHostname),
 			Description: "Hostname used for SNI in the TLS handshake.",
 		},
+		"ssl_enable_pq_kex": schema.StringAttribute{
+			Optional:    true,
+			Computed:    true,
+			Default:     stringdefault.StaticString(DefaultSSLEnablePQKEX),
+			Validators:  []validator.String{stringvalidator.OneOf("true", "false", DefaultSSLEnablePQKEX)},
+			Description: "Whether to offer post-quantum key exchange for TLS 1.3 connections to this backend. One of `true`, `false`, or `default`. `default` follows the platform default. Default `default`. CDN services only.",
+		},
 		"use_ssl": schema.BoolAttribute{
 			Optional:    true,
 			Computed:    true,
@@ -378,16 +469,21 @@ func NestedBlockSchema() schema.ListNestedBlock {
 	}
 }
 
-// ComputeNestedBlockSchema is NestedBlockSchema for Compute services, where the
-// legacy provider (and so the migration source) defaults prefer_ipv6 to true.
-func ComputeNestedBlockSchema() schema.ListNestedBlock {
-	block := NestedBlockSchema()
+// ComputeAttributes is CommonAttributes for Compute services, where prefer_ipv6 defaults to true
+// and ssl_enable_pq_kex does not exist.
+func ComputeAttributes() map[string]schema.Attribute {
 	attrs := CommonAttributes()
+	delete(attrs, "ssl_enable_pq_kex")
 	preferIPv6 := attrs["prefer_ipv6"].(schema.BoolAttribute)
 	preferIPv6.Default = booldefault.StaticBool(DefaultComputePreferIPv6)
 	preferIPv6.Description = "Prefer IPv6 connections to origins for hostname backends. Default `true` for Compute services."
 	attrs["prefer_ipv6"] = preferIPv6
-	block.NestedObject.Attributes = attrs
+	return attrs
+}
+
+func ComputeNestedBlockSchema() schema.ListNestedBlock {
+	block := NestedBlockSchema()
+	block.NestedObject.Attributes = ComputeAttributes()
 	return block
 }
 
@@ -494,6 +590,65 @@ func MatchOrder(items, order []NestedModel) []NestedModel {
 		}
 	}
 	return matched
+}
+
+type computeOps struct{ ops }
+
+func (o computeOps) Create(ctx context.Context, client *fastly.Client, serviceID string, version int, desired ComputeNestedModel) (*fastly.Backend, error) {
+	return o.ops.Create(ctx, client, serviceID, version, desired.ToNested())
+}
+
+func (o computeOps) Equal(desired ComputeNestedModel, remote *fastly.Backend) bool {
+	// Compare through ToModel so the API's own ssl_enable_pq_kex value for Compute doesn't read as drift.
+	return desired.ToNested().ModelsEqual(o.ToModel(remote).ToNested())
+}
+
+func (o computeOps) Update(ctx context.Context, client *fastly.Client, serviceID string, version int, desired ComputeNestedModel) (*fastly.Backend, error) {
+	input := BuildUpdateInput(serviceID, version, desired.ToNested())
+	// The API rejects any ssl_enable_pq_kex in a Compute update, even an explicit null.
+	input.SSLEnablePQKEX = nil
+	return client.UpdateBackend(ctx, input)
+}
+
+func (o computeOps) ToModel(api *fastly.Backend) ComputeNestedModel {
+	return o.ops.ToModel(api).ToCompute()
+}
+
+var computeReconciler = &reconcile.Resource[ComputeNestedModel, fastly.Backend]{
+	Ops: computeOps{},
+	GetName: func(m ComputeNestedModel) string {
+		return service.StringValue(m.Name)
+	},
+	Sortable: true,
+}
+
+func ComputeReadForVersion(ctx context.Context, client *fastly.Client, serviceID string, version int) ([]ComputeNestedModel, error) {
+	return computeReconciler.ReadForVersion(ctx, client, serviceID, version)
+}
+
+func ComputeReconcile(ctx context.Context, client *fastly.Client, serviceID string, version int, desired []ComputeNestedModel) error {
+	return computeReconciler.Run(ctx, client, serviceID, version, desired)
+}
+
+func ComputeEqual(a, b []ComputeNestedModel) bool {
+	return reconcile.ModelsEqual(a, b, func(m ComputeNestedModel) string { return service.StringValue(m.Name) }, func(x, y ComputeNestedModel) bool { return x.ToNested().ModelsEqual(y.ToNested()) }, true)
+}
+
+func ComputeMatchOrder(items, order []ComputeNestedModel) []ComputeNestedModel {
+	matched := MatchOrder(widen(items), widen(order))
+	out := make([]ComputeNestedModel, len(matched))
+	for i, m := range matched {
+		out[i] = m.ToCompute()
+	}
+	return out
+}
+
+func widen(in []ComputeNestedModel) []NestedModel {
+	out := make([]NestedModel, len(in))
+	for i, m := range in {
+		out[i] = m.ToNested()
+	}
+	return out
 }
 
 // ValidateHealthcheckReferences rejects a healthcheck naming a health check block absent from config.

@@ -3,6 +3,7 @@ package acceptancetests
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
@@ -110,6 +111,7 @@ func TestAccFastlyServiceBackend_fullConfig(t *testing.T) {
 					resource.TestCheckResourceAttr("fastly_service_backend.origin", "shield", "iad-va-us"),
 					resource.TestCheckResourceAttr("fastly_service_backend.origin", "auto_loadbalance", "true"),
 					resource.TestCheckResourceAttr("fastly_service_backend.origin", "comment", "Full test backend"),
+					resource.TestCheckResourceAttr("fastly_service_backend.origin", "ssl_enable_pq_kex", "true"),
 				),
 			},
 			{
@@ -129,6 +131,7 @@ func TestAccFastlyServiceBackend_fullConfig(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("fastly_service_backend.origin", "weight", "50"),
 					resource.TestCheckResourceAttr("fastly_service_backend.origin", "keepalive_time", "60"),
+					resource.TestCheckResourceAttr("fastly_service_backend.origin", "ssl_enable_pq_kex", "false"),
 				),
 			},
 		},
@@ -327,4 +330,22 @@ func CheckBackendExistsInFastly(serviceName, backendName string, version int) re
 
 		return nil
 	}
+}
+
+func TestAccFastlyServiceBackend_sslEnablePQKEXUnsupportedOnCompute(t *testing.T) {
+	t.Parallel()
+	serviceName := fmt.Sprintf("tf-test-compute-%s", acctest.RandString(10))
+	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { PreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		CheckDestroy:             CheckServiceDestroy("fastly_service_compute"),
+		Steps: []resource.TestStep{
+			{
+				Config:      ConfigBackendPQKEXOnComputeService(serviceName, backendName),
+				ExpectError: regexp.MustCompile(`ssl_enable_pq_kex is only available on CDN`),
+			},
+		},
+	})
 }

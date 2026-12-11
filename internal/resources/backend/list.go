@@ -103,7 +103,7 @@ func (l *ListResource) List(ctx context.Context, req list.ListRequest, stream *l
 				result.Diagnostics.Append(result.Identity.Set(ctx, resourceidentity.NamedVersioned(types.StringValue(serviceID), types.StringValue(fastly.ToValue(b.Name))))...)
 
 				if req.IncludeResource {
-					result.Diagnostics.Append(setResourceAttrs(ctx, &result, b, serviceID, version)...)
+					result.Diagnostics.Append(setResourceAttrs(ctx, &result, b, serviceID, version, *svc.Type == service.TypeCompute)...)
 				}
 
 				if !push(result) {
@@ -114,13 +114,15 @@ func (l *ListResource) List(ctx context.Context, req list.ListRequest, stream *l
 	}
 }
 
-func setResourceAttrs(ctx context.Context, result *list.ListResult, b *fastly.Backend, serviceID string, version int) diag.Diagnostics {
+func setResourceAttrs(ctx context.Context, result *list.ListResult, b *fastly.Backend, serviceID string, version int, isCompute bool) diag.Diagnostics {
 	var diags diag.Diagnostics
 
 	id := serviceID + "-" + fmt.Sprintf("%d", version) + "-" + fastly.ToValue(b.Name)
 
+	nested := FlattenToNestedModel(b)
+	clearPQKEXOnCompute(isCompute, &nested)
 	model := Model{
-		NestedModel: FlattenToNestedModel(b),
+		NestedModel: nested,
 		ID:          types.StringValue(id),
 		Service:     types.StringValue(serviceID),
 		Version:     types.Int64Value(int64(version)),
