@@ -7,7 +7,7 @@
 - feat(migration): prompt before forgetting the Compute ACL entries resource when `manage_entries` is `false` or omitted, preserving all prefixes and actions in Fastly ([#277](https://github.com/fastly/terraform-provider-fastly-beta/pull/277))
 - test(migration): verify explicitly managed Image Optimizer default settings migrate unchanged from legacy VCL to CDN Auto, with state mover unit tests and a live `io-settings` E2E scenario ([#272](https://github.com/fastly/terraform-provider-fastly-beta/pull/272))
 - feat(migration): move explicitly managed Compute ACL entries with their ACL and preserve declared prefix ownership ([#274](https://github.com/fastly/terraform-provider-fastly-beta/pull/274))
-- feat(backend): add `ssl_enable_pq_kex` (`true`, `false`, or `default`, matching the legacy provider) to `fastly_service_backend` and `fastly_service_cdn_auto` backends to offer post-quantum key exchange on TLS 1.3 origin connections, and migrate it from `fastly_service_vcl` ([#278](https://github.com/fastly/terraform-provider-fastly-beta/pull/278))
+- feat(backend): add `ssl_enable_pq_kex` (`true`, `false`, or `default`) to `fastly_service_backend` and `fastly_service_cdn_auto` backends to offer post-quantum key exchange on TLS 1.3 origin connections, and migrate it from `fastly_service_vcl` ([#278](https://github.com/fastly/terraform-provider-fastly-beta/pull/278))
 
 ### BUG FIXES:
 

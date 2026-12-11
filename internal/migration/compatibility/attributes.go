@@ -334,7 +334,7 @@ var attributeRules = []Rule{
 		HCL:            HCLUnchanged,
 		State:          StateMove,
 		ImportIdentity: ImportNone,
-		Notes:          "Same `true`, `false`, or `default` string values as the legacy provider; the value is read back from the API after the state move.",
+		Notes:          "Keeps the `true`, `false`, or `default` string values; the value is read back from the API after the state move.",
 	},
 	{
 		ID:             "compute-backend-ssl-client-cert",
