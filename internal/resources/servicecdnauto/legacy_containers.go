@@ -67,7 +67,22 @@ func moveLegacyCDNContainers(ctx context.Context, req resource.MoveStateRequest,
 	if len(dictionaries) != 0 {
 		resp.Diagnostics.Append(resp.TargetState.SetAttribute(ctx, path.Root("dictionary"), dictionary.MatchOrder(dictionaries, nil))...)
 	}
-	if !resp.Diagnostics.HasError() && resp.TargetPrivate != nil {
-		resp.Diagnostics.Append(resp.TargetPrivate.SetKey(ctx, verifyMovedContainersKey, []byte("true"))...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if resp.TargetPrivate == nil {
+		resp.Diagnostics.AddError("Missing CDN container migration data", "Cannot mark the moved ACLs and dictionaries for verification.")
+		return
+	}
+	resp.Diagnostics.Append(resp.TargetPrivate.SetKey(ctx, verifyMovedContainersKey, []byte("true"))...)
+}
+
+// ModifyPlan blocks the initial move until Read verifies the remote containers.
+func (*Resource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	pending, diags := req.Private.GetKey(ctx, verifyMovedContainersKey)
+	resp.Diagnostics.Append(diags...)
+	if len(pending) != 0 {
+		resp.Diagnostics.AddError("CDN container migration requires refresh",
+			"Run a new Terraform plan with refresh enabled so the provider can verify the moved ACLs and dictionaries before applying changes.")
 	}
 }

@@ -28,6 +28,20 @@ endpoint="$(cat endpoint)"
 [[ "$endpoint" =~ ^https://127[.]0[.]0[.]1:[0-9]+$ ]]
 export FASTLY_API_URL="$endpoint" FASTLY_API_TOKEN=offline-only SSL_CERT_FILE="$PWD/cert.pem" CHECKPOINT_DISABLE=1
 
+# Removing this force_destroy ACL would use the old ID and policy without Read.
+jq '.resources[0].instances[0].attributes.acl[0].acl_id = "old-id"' "$data/legacy.tfstate.json" >terraform.tfstate
+cat >override.tf <<'HCL'
+resource "fastly_service_cdn_auto" "demo" {
+  acl { name = "a_trusted" }
+}
+HCL
+if terraform plan -refresh=false -input=false -no-color >skipped.log 2>&1; then
+    echo "Migration accepted an ACL removal without verifying the moved container IDs" >&2
+    exit 1
+fi
+grep -Fq 'CDN container migration requires refresh' skipped.log || { cat skipped.log >&2; exit 1; }
+rm -- override.tf
+
 # A same-name replacement must never inherit the original deletion policy.
 for mismatch in 'acl[0].acl_id = "other"' 'dictionary[0].dictionary_id = "other"' \
     'dictionary[0].write_only = false' 'acl = .acl[1:]'; do
