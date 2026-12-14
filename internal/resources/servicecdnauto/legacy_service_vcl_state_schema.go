@@ -1,11 +1,13 @@
 // This decoder snapshots the Terraform value type of fastly/fastly
-// fastly_service_vcl schema version 1 through SDKv2 10.3.0.
+// fastly_service_vcl schema version 1 through SDKv2 10.5.0.
 //
 // The original v1 fixture is retained for historical regression coverage.
 // The 10_3_0 fixture includes GCS public_key (absent in 9.8.0, present
-// by 10.2.0), 10.2.0 VCL backend IAM, and 10.3.0 FOS logging. These
-// changes did not bump the resource schema version. Older JSON states omit the added attributes;
-// the Terraform JSON decoder must decode those omissions as null.
+// by 10.2.0), 10.2.0 VCL backend IAM, and 10.3.0 FOS logging. The 10_5_0
+// fixture adds the 10.5.0 VCL backend ssl_enable_pq_kex (10.4.0 is unchanged
+// from 10.3.0). These changes did not bump the resource schema version. Older
+// JSON states omit the added attributes; the Terraform JSON decoder must
+// decode those omissions as null.
 //
 // This schema is decode-only: configuration semantics are intentionally omitted.
 package servicecdnauto
@@ -26,7 +28,7 @@ func legacyServiceVCLMoveStateSchema() schema.Schema {
 			"acl":                              schema.SetAttribute{Computed: true, ElementType: types.ObjectType{AttrTypes: map[string]attr.Type{"acl_id": types.StringType, "force_destroy": types.BoolType, "name": types.StringType}}},
 			"activate":                         schema.BoolAttribute{Computed: true},
 			"active_version":                   schema.NumberAttribute{Computed: true},
-			"backend":                          schema.SetAttribute{Computed: true, ElementType: types.ObjectType{AttrTypes: map[string]attr.Type{"address": types.StringType, "auto_loadbalance": types.BoolType, "between_bytes_timeout": types.NumberType, "connect_timeout": types.NumberType, "error_threshold": types.NumberType, "first_byte_timeout": types.NumberType, "healthcheck": types.StringType, "iam_external_id": types.StringType, "iam_product": types.StringType, "iam_region": types.StringType, "iam_role": types.StringType, "iam_vendor": types.StringType, "keepalive_time": types.NumberType, "max_conn": types.NumberType, "max_lifetime": types.NumberType, "max_tls_version": types.StringType, "max_use": types.NumberType, "min_tls_version": types.StringType, "name": types.StringType, "override_host": types.StringType, "port": types.NumberType, "prefer_ipv6": types.BoolType, "request_condition": types.StringType, "share_key": types.StringType, "shield": types.StringType, "ssl_ca_cert": types.StringType, "ssl_cert_hostname": types.StringType, "ssl_check_cert": types.BoolType, "ssl_ciphers": types.StringType, "ssl_client_cert": types.StringType, "ssl_client_key": types.StringType, "ssl_sni_hostname": types.StringType, "use_ssl": types.BoolType, "weight": types.NumberType}}},
+			"backend":                          schema.SetAttribute{Computed: true, ElementType: types.ObjectType{AttrTypes: map[string]attr.Type{"address": types.StringType, "auto_loadbalance": types.BoolType, "between_bytes_timeout": types.NumberType, "connect_timeout": types.NumberType, "error_threshold": types.NumberType, "first_byte_timeout": types.NumberType, "healthcheck": types.StringType, "iam_external_id": types.StringType, "iam_product": types.StringType, "iam_region": types.StringType, "iam_role": types.StringType, "iam_vendor": types.StringType, "keepalive_time": types.NumberType, "max_conn": types.NumberType, "max_lifetime": types.NumberType, "max_tls_version": types.StringType, "max_use": types.NumberType, "min_tls_version": types.StringType, "name": types.StringType, "override_host": types.StringType, "port": types.NumberType, "prefer_ipv6": types.BoolType, "request_condition": types.StringType, "share_key": types.StringType, "shield": types.StringType, "ssl_ca_cert": types.StringType, "ssl_cert_hostname": types.StringType, "ssl_check_cert": types.BoolType, "ssl_ciphers": types.StringType, "ssl_client_cert": types.StringType, "ssl_client_key": types.StringType, "ssl_enable_pq_kex": types.StringType, "ssl_sni_hostname": types.StringType, "use_ssl": types.BoolType, "weight": types.NumberType}}},
 			"cache_setting":                    schema.SetAttribute{Computed: true, ElementType: types.ObjectType{AttrTypes: map[string]attr.Type{"action": types.StringType, "cache_condition": types.StringType, "name": types.StringType, "stale_ttl": types.NumberType, "ttl": types.NumberType}}},
 			"cloned_version":                   schema.NumberAttribute{Computed: true},
 			"comment":                          schema.StringAttribute{Computed: true},

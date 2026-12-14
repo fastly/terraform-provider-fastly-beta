@@ -12,6 +12,8 @@ version bump. It does **not** implement new HCL migration features.
 | 9.8.0 | Yes | Yes |
 | 10.2.0 | Yes | Yes |
 | 10.3.0 | Yes | Yes |
+| 10.4.0 | Yes | Yes |
+| 10.5.0 | Yes | Yes |
 
 The original fixtures are retained. Current and intermediate fixtures are
 reconstructed from the historical snapshots and source changes. The
@@ -59,11 +61,11 @@ and manage the appropriate service types. VCL also needs curl and cksum.
 Compute needs package upload permission.
 
 ```sh
-for version in 9.1.0 9.5.0 9.8.0 10.2.0 10.3.0; do
+for version in 9.1.0 9.5.0 9.8.0 10.2.0 10.3.0 10.4.0 10.5.0; do
   LEGACY_PROVIDER_VERSION="$version" make test-migration-vcl || exit 1
 done
 
-for version in 9.5.0 9.8.0 10.2.0 10.3.0; do
+for version in 9.5.0 9.8.0 10.2.0 10.3.0 10.4.0 10.5.0; do
   LEGACY_PROVIDER_VERSION="$version" ./scripts/test-migration-state-schemas/run-compute.sh || exit 1
 done
 ```

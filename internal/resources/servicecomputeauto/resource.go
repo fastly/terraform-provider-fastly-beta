@@ -84,7 +84,7 @@ type Model struct {
 	ManagedVersion          types.Int64                                  `tfsdk:"managed_version"`
 	Domain                  []domain.NestedModel                         `tfsdk:"domain"`
 	HealthCheck             []healthcheck.NestedModel                    `tfsdk:"healthcheck"`
-	Backend                 []backend.NestedModel                        `tfsdk:"backend"`
+	Backend                 []backend.ComputeNestedModel                 `tfsdk:"backend"`
 	Dictionary              []dictionary.NestedModel                     `tfsdk:"dictionary"`
 	ResourceLink            []resourcelink.NestedModel                   `tfsdk:"resource_link"`
 	Package                 []computepackage.Model                       `tfsdk:"package"`
@@ -304,19 +304,19 @@ func (r *Resource) Create(ctx context.Context, req resource.CreateRequest, resp 
 	}
 	plan.HealthCheck = healthcheck.MatchOrder(healthChecks, plan.HealthCheck)
 
-	if err := backend.Reconcile(ctx, r.providerData.AutoClient(), serviceID, version, plan.Backend); err != nil {
+	if err := backend.ComputeReconcile(ctx, r.providerData.AutoClient(), serviceID, version, plan.Backend); err != nil {
 		recordOrphanSafeState()
 		resp.Diagnostics.AddError("Error reconciling backends", err.Error())
 		return
 	}
 
-	backends, err := backend.ReadForVersion(ctx, r.providerData.AutoClient(), serviceID, version)
+	backends, err := backend.ComputeReadForVersion(ctx, r.providerData.AutoClient(), serviceID, version)
 	if err != nil {
 		recordOrphanSafeState()
 		resp.Diagnostics.AddError("Error reading service backends", err.Error())
 		return
 	}
-	plan.Backend = backend.MatchOrder(backends, plan.Backend)
+	plan.Backend = backend.ComputeMatchOrder(backends, plan.Backend)
 
 	if err := dictionary.ReconcileWithPrevious(ctx, r.providerData.AutoClient(), serviceID, version, nil, plan.Dictionary); err != nil {
 		recordOrphanSafeState()
@@ -832,7 +832,7 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 		resp.Diagnostics.AddError("Error reading service health checks", err.Error())
 		return
 	}
-	backends, err := backend.ReadForVersion(ctx, r.providerData.AutoClient(), state.ID.ValueString(), readVersion)
+	backends, err := backend.ComputeReadForVersion(ctx, r.providerData.AutoClient(), state.ID.ValueString(), readVersion)
 	if err != nil {
 		resp.Diagnostics.AddError("Error reading service backends", err.Error())
 		return
@@ -984,7 +984,7 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 	}
 	state.Domain = domain.MatchOrder(domains, state.Domain)
 	state.HealthCheck = healthcheck.MatchOrder(healthChecks, state.HealthCheck)
-	state.Backend = backend.MatchOrder(backends, state.Backend)
+	state.Backend = backend.ComputeMatchOrder(backends, state.Backend)
 	state.Dictionary = dictionary.MatchOrder(dictionaries, state.Dictionary)
 	state.LoggingBlobStorage = loggingblobstorage.ComputeMatchOrder(loggingBlobStorages, state.LoggingBlobStorage)
 	state.LoggingCloudfiles = loggingcloudfiles.ComputeMatchOrder(loggingCloudfiless, state.LoggingCloudfiles)
@@ -1071,7 +1071,7 @@ func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 	packageChanged := !computepackage.Equal(plan.Package, state.Package)
 	nestedChanged := !domain.Equal(plan.Domain, state.Domain) ||
 		!healthcheck.Equal(plan.HealthCheck, state.HealthCheck) ||
-		!backend.Equal(plan.Backend, state.Backend) ||
+		!backend.ComputeEqual(plan.Backend, state.Backend) ||
 		!dictionary.Equal(plan.Dictionary, state.Dictionary) ||
 		!resourcelink.Equal(plan.ResourceLink, state.ResourceLink) ||
 		packageChanged ||
@@ -1164,17 +1164,17 @@ func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 		}
 		plan.HealthCheck = healthcheck.MatchOrder(healthChecks, plan.HealthCheck)
 
-		if err := backend.Reconcile(ctx, r.providerData.AutoClient(), serviceID, targetVersion, plan.Backend); err != nil {
+		if err := backend.ComputeReconcile(ctx, r.providerData.AutoClient(), serviceID, targetVersion, plan.Backend); err != nil {
 			resp.Diagnostics.AddError("Error reconciling backends", err.Error())
 			return
 		}
 
-		backends, err := backend.ReadForVersion(ctx, r.providerData.AutoClient(), serviceID, targetVersion)
+		backends, err := backend.ComputeReadForVersion(ctx, r.providerData.AutoClient(), serviceID, targetVersion)
 		if err != nil {
 			resp.Diagnostics.AddError("Error reading service backends", err.Error())
 			return
 		}
-		plan.Backend = backend.MatchOrder(backends, plan.Backend)
+		plan.Backend = backend.ComputeMatchOrder(backends, plan.Backend)
 
 		if err := dictionary.ReconcileWithPrevious(ctx, r.providerData.AutoClient(), serviceID, targetVersion, state.Dictionary, plan.Dictionary); err != nil {
 			resp.Diagnostics.AddError("Error reconciling dictionaries", err.Error())
@@ -1582,7 +1582,7 @@ func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 		plan.ActiveVersion = state.ActiveVersion
 		plan.Domain = domain.MatchOrder(state.Domain, plan.Domain)
 		plan.HealthCheck = healthcheck.MatchOrder(state.HealthCheck, plan.HealthCheck)
-		plan.Backend = backend.MatchOrder(state.Backend, plan.Backend)
+		plan.Backend = backend.ComputeMatchOrder(state.Backend, plan.Backend)
 		plan.Dictionary = dictionary.MatchOrder(state.Dictionary, plan.Dictionary)
 		plan.ResourceLink = resourcelink.MatchOrder(state.ResourceLink, plan.ResourceLink)
 		plan.Package = computepackage.MergeUnchanged(state.Package, plan.Package)

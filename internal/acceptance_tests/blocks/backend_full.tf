@@ -8,6 +8,7 @@ resource "fastly_service_backend" "origin" {
   ssl_check_cert        = false
   ssl_cert_hostname     = "cert.example.com"
   ssl_sni_hostname      = "sni.example.com"
+  ssl_enable_pq_kex     = "true"
   ssl_client_cert = <<-EOT
 -----BEGIN CERTIFICATE-----
 MIIDQTCCAimgAwIBAgIUKp4VT3Ue7gL5L3MIYbexM0+MQNIwDQYJKoZIhvcNAQEL

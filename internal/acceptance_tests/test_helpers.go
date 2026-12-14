@@ -12017,3 +12017,37 @@ func ConfigFastlyRoutingConfigNestedDynamic(serviceName, routingConfigName strin
 	})
 	return joinBlocks(service, rc)
 }
+
+// ConfigCDNAutoWithBackendPQKEX returns a CDN auto service config whose backend sets
+// ssl_enable_pq_kex per variant: "true", "false", or "unset" (attribute omitted).
+func ConfigCDNAutoWithBackendPQKEX(serviceName, domainName, backendName, variant string) string {
+	block := "internal/acceptance_tests/blocks/backend_single.tf"
+	if variant != "unset" {
+		block = "internal/acceptance_tests/blocks/backend_pq_kex_" + variant + ".tf"
+	}
+	return BuildConfig(
+		ServiceCDNAuto,
+		map[string]string{
+			"SERVICE_NAME": serviceName,
+			"DOMAIN_NAME":  domainName,
+			"BACKEND_NAME": backendName,
+		},
+		"internal/acceptance_tests/blocks/domain_single.tf",
+		block,
+	)
+}
+
+// ConfigBackendPQKEXOnComputeService returns an explicit backend with ssl_enable_pq_kex set,
+// attached to a Compute service, where that attribute is unsupported.
+func ConfigBackendPQKEXOnComputeService(serviceName, backendName string) string {
+	return BuildConfig(
+		ServiceCompute,
+		map[string]string{
+			"SERVICE_NAME":    serviceName,
+			"SERVICE_COMMENT": "",
+			"SERVICE_VERSION": "1",
+			"BACKEND_NAME":    backendName,
+		},
+		"internal/acceptance_tests/blocks/backend_explicit_pq_kex_on_compute.tf",
+	)
+}

@@ -1995,3 +1995,45 @@ func TestAccFastlyServiceCDNAuto_importWithGzip(t *testing.T) {
 		},
 	})
 }
+
+func TestAccFastlyServiceCDNAuto_backendSSLEnablePQKEX(t *testing.T) {
+	t.Parallel()
+	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
+	const res = "fastly_service_cdn_auto.test"
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { PreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		CheckDestroy:             CheckServiceDestroy("fastly_service_cdn_auto"),
+		Steps: []resource.TestStep{
+			{
+				Config: ConfigCDNAutoWithBackendPQKEX(serviceName, domainName, backendName, "true"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(res, "backend.0.ssl_enable_pq_kex", "true"),
+					resource.TestCheckResourceAttr(res, "active_version", "1"),
+				),
+			},
+			{
+				Config: ConfigCDNAutoWithBackendPQKEX(serviceName, domainName, backendName, "false"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(res, "backend.0.ssl_enable_pq_kex", "false"),
+					resource.TestCheckResourceAttr(res, "active_version", "2"),
+				),
+			},
+			{
+				// Removing the attribute must send an explicit null so the backend reverts to the platform default.
+				Config: ConfigCDNAutoWithBackendPQKEX(serviceName, domainName, backendName, "unset"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(res, "backend.0.ssl_enable_pq_kex", "default"),
+					resource.TestCheckResourceAttr(res, "active_version", "3"),
+				),
+			},
+			{
+				Config:   ConfigCDNAutoWithBackendPQKEX(serviceName, domainName, backendName, "unset"),
+				PlanOnly: true,
+			},
+		},
+	})
+}

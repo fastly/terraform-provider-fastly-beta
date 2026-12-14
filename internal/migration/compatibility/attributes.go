@@ -325,6 +325,18 @@ var attributeRules = []Rule{
 		Notes:          "Client certificate is public material and stays a top-level backend attribute.",
 	},
 	{
+		ID:             "cdn-backend-ssl-enable-pq-kex",
+		Kind:           ConstructAttribute,
+		Family:         FamilyCDN,
+		Legacy:         "fastly_service_vcl.backend.ssl_enable_pq_kex",
+		Target:         "fastly_service_cdn_auto.backend.ssl_enable_pq_kex",
+		Support:        SupportAutomatic,
+		HCL:            HCLUnchanged,
+		State:          StateMove,
+		ImportIdentity: ImportNone,
+		Notes:          "Keeps the `true`, `false`, or `default` string values; the value is read back from the API after the state move.",
+	},
+	{
 		ID:             "compute-backend-ssl-client-cert",
 		Kind:           ConstructAttribute,
 		Family:         FamilyCompute,
