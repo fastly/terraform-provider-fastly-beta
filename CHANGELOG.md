@@ -12,7 +12,10 @@
 ### BUG FIXES:
 
 ### Dependencies:
-
+- build(deps): upgrade Go from 1.26.11 to 1.26.12
+- build(deps): `github.com/fastly/go-fastly/v19` from 19.4.1 to 19.5.0 ([#280](https://github.com/fastly/terraform-provider-fastly-beta/pull/280))
+- build(deps): `golang.org/x/crypto` from 0.59.0 to 0.60.0 ([#280](https://github.com/fastly/terraform-provider-fastly-beta/pull/280))
+- build(deps): `golang.org/x/sys` from 0.50.0 to 0.51.0 ([#280](https://github.com/fastly/terraform-provider-fastly-beta/pull/280))
 - build(deps): upgrade Go from 1.26.11 to 1.26.12
 
 ## 0.3.0 (December 08, 2026)
