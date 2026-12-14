@@ -534,8 +534,10 @@ func (a *Analyzer) analyzeResource(
 		state.referenceTargets[moduleDir][address] = rewrite.ResourceReferenceTarget(rule.Target+"."+resourceName, block)
 	}
 
-	if (resourceType == "fastly_compute_acl_entries" || strings.HasPrefix(resourceType, "fastly_ngwaf_") ||
-		strings.HasPrefix(resourceType, "fastly_ai_runtime_control_")) && rule.Support == compatibility.SupportAutomatic {
+	if (resourceType == "fastly_compute_acl_entries" ||
+		strings.HasPrefix(resourceType, "fastly_ngwaf_") ||
+		strings.HasPrefix(resourceType, "fastly_ai_runtime_control_")) &&
+		rule.Support == compatibility.SupportAutomatic {
 		a.analyzeStandaloneBody(state, block.Body, resourceType, resourceName)
 		return
 	}

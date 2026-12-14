@@ -70,9 +70,12 @@ func (r *Registry) ReferenceAttribute(sourceType, targetType, name string) (stri
 	// The alert integration and AI Runtime Control credentials are the verified
 	// object reshapes: a single-nested object, so the dotted path is a valid
 	// reference.
-	if object, field, nested := strings.Cut(path, "."); nested && object == "authentication" &&
-		(strings.HasPrefix(sourceType, "fastly_ngwaf_alert_") || strings.HasPrefix(sourceType, "fastly_ai_runtime_control_")) &&
-		field != "" && !strings.Contains(field, ".") {
+	if object, field, nested := strings.Cut(path, "."); nested &&
+		object == "authentication" &&
+		(strings.HasPrefix(sourceType, "fastly_ngwaf_alert_") ||
+			strings.HasPrefix(sourceType, "fastly_ai_runtime_control_")) &&
+		field != "" &&
+		!strings.Contains(field, ".") {
 		return path, true
 	}
 	// Arbitrary object or collection reshapes need separate semantic evidence.
@@ -88,8 +91,11 @@ func (r *Registry) ReshapedOutput(sourceType, targetType, path string) bool {
 		return false
 	}
 	for _, rule := range r.All() {
-		if rule.Kind == ConstructAttribute && rule.Support == SupportAutomatic && rule.HCL == HCLReshape &&
-			strings.HasPrefix(rule.Legacy, sourceType+".") && rule.Target == targetType+"."+path {
+		if rule.Kind == ConstructAttribute &&
+			rule.Support == SupportAutomatic &&
+			rule.HCL == HCLReshape &&
+			strings.HasPrefix(rule.Legacy, sourceType+".") &&
+			rule.Target == targetType+"."+path {
 			return true
 		}
 	}

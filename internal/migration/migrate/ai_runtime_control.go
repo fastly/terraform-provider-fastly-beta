@@ -33,8 +33,10 @@ func compileAIRuntimeControlResource(key resourceKey, actions []selectedAction, 
 		rule := a.rule
 		switch rule.Kind {
 		case compatibility.ConstructResource:
-			if rule.Legacy != key.typ || rule.Target != key.typ ||
-				rule.HCL != compatibility.HCLReshape || rule.State != compatibility.StateUpgrade {
+			if rule.Legacy != key.typ ||
+				rule.Target != key.typ ||
+				rule.HCL != compatibility.HCLReshape ||
+				rule.State != compatibility.StateUpgrade {
 				issue(rule.ID, fmt.Sprintf("unimplemented resource conversion %s -> %s", rule.Legacy, rule.Target))
 				continue
 			}
