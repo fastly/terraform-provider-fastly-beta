@@ -53,6 +53,14 @@ for mismatch in 'acl[0].acl_id = "other"' 'dictionary[0].dictionary_id = "other"
     grep -Fq 'CDN containers changed during migration' blocked.log || { cat blocked.log >&2; exit 1; }
 done
 
+# A 404 on the first refresh must require a recovery decision.
+jq '.resources[0].instances[0].attributes.id = "missing-service"' "$data/legacy.tfstate.json" >terraform.tfstate
+if terraform plan -input=false -no-color >missing.log 2>&1; then
+    echo "Migration accepted a missing service" >&2
+    exit 1
+fi
+grep -Fq 'Fastly service not found during CDN container migration' missing.log || { cat missing.log >&2; exit 1; }
+
 cp "$data/legacy.tfstate.json" terraform.tfstate
 terraform plan -input=false -out=move.tfplan
 terraform show -json move.tfplan | jq -e '
@@ -78,6 +86,12 @@ terraform plan -input=false -refresh-only -out=refresh.tfplan
 terraform show -json refresh.tfplan | jq -e '
     any(.resource_drift[]?; .address == "fastly_service_cdn_auto.demo" and
         .change.before.acl[0].acl_id == "stale" and .change.after.acl[0].acl_id == "A1")' >/dev/null
+# An ordinary 404 after verification still reports external deletion.
+jq '.resources[0].instances[0].attributes.id = "missing-service"' terraform.tfstate >missing.json
+mv -- missing.json terraform.tfstate
+terraform plan -refresh-only -input=false -out=missing.tfplan
+terraform show -json missing.tfplan | jq -e '
+    any(.resource_drift[]?; .address == "fastly_service_cdn_auto.demo" and .change.actions == ["delete"])' >/dev/null
 for kind in acl dictionary; do
     grep -Fxq "GET /service/SID123/version/7/$kind" requests.log
 done

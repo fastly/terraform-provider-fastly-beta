@@ -835,7 +835,14 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 		ServiceID: state.ID.ValueString(),
 	})
 	if err != nil {
-		if errors.IsNotFound(err) && len(verifyContainers) == 0 {
+		if errors.IsNotFound(err) {
+			if len(verifyContainers) != 0 {
+				resp.Diagnostics.AddError("Fastly service not found during CDN container migration",
+					fmt.Sprintf("Fastly returned 404 for service %q before its ACLs and dictionaries could be verified. Check the service ID, account and token access. "+
+						"If you confirm the service was deleted, back up the current state and use terraform state list to find its recorded address before running terraform state rm on that address. "+
+						"Keeping the service in configuration will plan a new service.", state.ID.ValueString()))
+				return
+			}
 			resp.State.RemoveResource(ctx)
 			return
 		}
