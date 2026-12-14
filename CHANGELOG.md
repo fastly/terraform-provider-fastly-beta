@@ -12,6 +12,8 @@
 
 ### BUG FIXES:
 
+- fix(migration): preserve nested ACL and dictionary IDs, `force_destroy` and dictionary `write_only` when moving VCL services to CDN Auto
+
 ### Dependencies:
 - build(deps): upgrade Go from 1.26.11 to 1.26.12
 - build(deps): `github.com/fastly/go-fastly/v19` from 19.4.1 to 19.5.0 ([#280](https://github.com/fastly/terraform-provider-fastly-beta/pull/280))

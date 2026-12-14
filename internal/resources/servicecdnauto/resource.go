@@ -3,6 +3,7 @@ package servicecdnauto
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	fastlyclient "github.com/fastly/terraform-provider-fastly-beta/internal/client"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/errors"
@@ -83,6 +84,7 @@ var (
 	_ resource.Resource                   = &Resource{}
 	_ resource.ResourceWithConfigure      = &Resource{}
 	_ resource.ResourceWithImportState    = &Resource{}
+	_ resource.ResourceWithModifyPlan     = &Resource{}
 	_ resource.ResourceWithMoveState      = &Resource{}
 	_ resource.ResourceWithValidateConfig = &Resource{}
 )
@@ -823,11 +825,24 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 		return
 	}
 
+	verifyContainers, diags := req.Private.GetKey(ctx, verifyMovedContainersKey)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	details, err := r.providerData.AutoClient().GetServiceDetails(ctx, &fastly.GetServiceDetailsInput{
 		ServiceID: state.ID.ValueString(),
 	})
 	if err != nil {
 		if errors.IsNotFound(err) {
+			if len(verifyContainers) != 0 {
+				resp.Diagnostics.AddError("Fastly service not found during CDN container migration",
+					fmt.Sprintf("Fastly returned 404 for service %q before its ACLs and dictionaries could be verified. Check the service ID, account and token access. "+
+						"If you confirm the service was deleted, back up the current state and use terraform state list to find its recorded address before running terraform state rm on that address. "+
+						"Keeping the service in configuration will plan a new service.", state.ID.ValueString()))
+				return
+			}
 			resp.State.RemoveResource(ctx)
 			return
 		}
@@ -874,11 +889,24 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 		resp.Diagnostics.Append(resp.Private.SetKey(ctx, imageOptimizerImportedPrivateKey, nil)...)
 	}
 
+	priorACLs, priorDictionaries := state.ACL, state.Dictionary
 	if label, err := runReadSteps(ctx, r.providerData.AutoClient(), state.ID.ValueString(), readVersion, readSteps(&state, imported)); err != nil {
 		resp.Diagnostics.AddError(fmt.Sprintf("Error reading %s", label), err.Error())
 		return
 	}
 
+	if len(verifyContainers) != 0 {
+		// Read restores the prior name order. Never transfer force_destroy
+		// to a same-name replacement or accept a change in dictionary privacy.
+		if !slices.Equal(priorACLs, state.ACL) || !slices.Equal(priorDictionaries, state.Dictionary) {
+			resp.Diagnostics.AddError("CDN containers changed during migration",
+				"Compare the active Fastly service version, container names and IDs, and dictionary write_only settings with your pre-move state backup. "+
+					"To verify with SDKv2, use the original configuration and provider with a copy of that backup in an isolated local backend. "+
+					"Reconcile the difference before retrying the move.")
+			return
+		}
+		resp.Diagnostics.Append(resp.Private.SetKey(ctx, verifyMovedContainersKey, nil)...)
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
