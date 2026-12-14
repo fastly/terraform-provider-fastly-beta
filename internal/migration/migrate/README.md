@@ -198,6 +198,23 @@ opt-in `make test-migration-backend-tls` exercise uses freshly generated
 test certificates and keys and checks exact legacy and target TLS state,
 stable service/consumer identities, no-op plans and no mutating API calls.
 
+## AI Runtime Control resource migration
+
+`fastly_ai_runtime_control_provider_connection` and
+`fastly_ai_runtime_control_virtual_key` keep their type names, so the writer
+edits them in place and adds no `moved` block. The provider upgrades the
+legacy state on the next plan, keeping the virtual key access token, which
+can't be retrieved again.
+
+- `api_key` moves into `authentication = { api_key = ... }`.
+- `model` is removed from virtual keys.
+- References to `access_token` become `authentication.access_token`.
+
+References to `model`, `rpm_limit`, or `tpm_limit` block the plan: `model` no
+longer exists, and an unset legacy limit is `0` but reads as null. A
+`fastly_ai_runtime_control_virtual_keys` data source that sets `model` also
+blocks the plan, because dropping the filter would return more keys.
+
 ## Logging TLS and mixed authentication migration
 
 The five static logging blocks below retain their names in CDN Auto and

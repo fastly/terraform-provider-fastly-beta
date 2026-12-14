@@ -121,7 +121,7 @@ func compileNGWAFResource(key resourceKey, actions []selectedAction, index modul
 		if rule.Kind != compatibility.ConstructAttribute {
 			continue
 		}
-		if field, ok := ngwafAuthenticationField(rule, key.typ, target); ok {
+		if field, ok := authenticationObjectField(rule, key.typ, target); ok {
 			authentication = append(authentication, field)
 			continue
 		}
@@ -152,9 +152,9 @@ func compileNGWAFResource(key resourceKey, actions []selectedAction, index modul
 	return edits, &Move{Module: module, From: fromAddress, To: toAddress}, nil
 }
 
-// ngwafAuthenticationField authorizes only the registry's automatic alert
-// credential reshapes into the target's single-nested authentication object.
-func ngwafAuthenticationField(rule compatibility.Rule, legacyType, targetType string) (rewrite.ObjectField, bool) {
+// authenticationObjectField authorizes only the registry's automatic credential
+// reshapes into the target's single-nested authentication object.
+func authenticationObjectField(rule compatibility.Rule, legacyType, targetType string) (rewrite.ObjectField, bool) {
 	if rule.Support != compatibility.SupportAutomatic || rule.HCL != compatibility.HCLReshape {
 		return rewrite.ObjectField{}, false
 	}

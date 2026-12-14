@@ -48,6 +48,9 @@ func compileResource(
 	if strings.HasPrefix(key.typ, "fastly_ngwaf_") {
 		return compileNGWAFResource(key, actions, index)
 	}
+	if strings.HasPrefix(key.typ, "fastly_ai_runtime_control_") {
+		return compileAIRuntimeControlResource(key, actions, index)
+	}
 	autoType, supportedService := serviceAutoTypes[key.typ]
 	if !supportedService {
 		for _, a := range actions {

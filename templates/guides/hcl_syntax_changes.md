@@ -155,6 +155,7 @@ themselves sensitive: for example, the `tls` block contains
 |---|---|
 |`fastly_tls_private_key`|`private_key`|
 |`fastly_integration` and the NGWAF alert integrations|`authentication`|
+|`fastly_ai_runtime_control_provider_connection` and `fastly_ai_runtime_control_virtual_key`|`authentication`|
 |The `backend` block|`ssl_client_secrets`|
 |The `logging_https` block|`tls`|
 |The `logging_elasticsearch`, `logging_kafka`, `logging_splunk`, and `logging_syslog` blocks|`tls` and `authentication`|
@@ -324,6 +325,20 @@ to reflect that they apply to a workspace, not the entire account.
 became singular, reflecting that each resource manages a single
 threshold or Virtual Patch.
 
+### AI Runtime Control
+
+The AI Runtime Control resources keep their names. Credentials move
+into an `authentication` block: `api_key` on
+`fastly_ai_runtime_control_provider_connection`, and the computed
+`access_token` on `fastly_ai_runtime_control_virtual_key`, which is
+now read as `authentication.access_token`. Existing access tokens are
+kept in state when you upgrade.
+
+Virtual keys no longer take `model`, and the
+`fastly_ai_runtime_control_virtual_keys` data source no longer filters
+by it or returns it. In that data source, `rpm_limit`, `tpm_limit`,
+and unset timestamps are null rather than `0` or `""`.
+
 ### Resources and Data Sources Not Available
 
 Some resources and data sources from the legacy provider have no
@@ -334,11 +349,6 @@ counterpart in this provider.
 |`fastly_user`|Not available|
 |`fastly_service_authorization`|Not available|
 |`logging_logentries` block of `fastly_service_vcl`|Not available|
-|`fastly_ai_runtime_control_provider_connection`|Not currently available|
-|`fastly_ai_runtime_control_virtual_key`|Not currently available|
-|`fastly_ai_runtime_control_provider_connections` data source|Not currently available|
-|`fastly_ai_runtime_control_providers` data source|Not currently available|
-|`fastly_ai_runtime_control_virtual_keys` data source|Not currently available|
 
 `fastly_user` is not available because user management through the
 Fastly API is no longer offered to all customers, so it can't be
@@ -349,7 +359,3 @@ and their service access in the Fastly Control Panel.
 The `logging_logentries` block has no equivalent in this provider. A
 configuration that uses it must remove the block before moving to
 `fastly_service_cdn_auto`.
-
-The AI Runtime Control resources and data sources are not yet part of
-this provider. Continue to use the legacy provider for them in the
-meantime.
