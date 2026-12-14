@@ -316,6 +316,20 @@ var unsupportedLegacyDataSources = map[string]string{
 
 func (a *Analyzer) analyzeDataSource(state *analysisState, block *hclsyntax.Block) {
 	dataType := block.Labels[0]
+	// The target virtual keys data source has no model filter, and dropping
+	// the filter would silently return more keys.
+	if dataType == "fastly_ai_runtime_control_virtual_keys" {
+		if attr := block.Body.Attributes["model"]; attr != nil {
+			state.result.Findings = append(state.result.Findings, Finding{
+				Severity: SeverityError,
+				Range:    attr.SrcRange,
+				Message:  fmt.Sprintf("data.%s.%s filters by model, which the target data source doesn't support.", dataType, block.Labels[1]),
+				Remediation: "Remove model, then filter the returned virtual_keys in Terraform if you still need to. " +
+					"Then run the migration again.",
+			})
+		}
+		return
+	}
 	replacement, ok := unsupportedLegacyDataSources[dataType]
 	if !ok {
 		return
@@ -520,7 +534,10 @@ func (a *Analyzer) analyzeResource(
 		state.referenceTargets[moduleDir][address] = rewrite.ResourceReferenceTarget(rule.Target+"."+resourceName, block)
 	}
 
-	if (resourceType == "fastly_compute_acl_entries" || strings.HasPrefix(resourceType, "fastly_ngwaf_")) && rule.Support == compatibility.SupportAutomatic {
+	if (resourceType == "fastly_compute_acl_entries" ||
+		strings.HasPrefix(resourceType, "fastly_ngwaf_") ||
+		strings.HasPrefix(resourceType, "fastly_ai_runtime_control_")) &&
+		rule.Support == compatibility.SupportAutomatic {
 		a.analyzeStandaloneBody(state, block.Body, resourceType, resourceName)
 		return
 	}

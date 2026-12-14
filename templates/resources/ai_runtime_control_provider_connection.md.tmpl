@@ -1,0 +1,84 @@
+---
+page_title: "fastly_ai_runtime_control_provider_connection Resource - fastly"
+subcategory: ""
+description: |-
+  Manages a Fastly AI Runtime Control provider connection.
+---
+
+# fastly_ai_runtime_control_provider_connection (Resource)
+
+Manages a Fastly AI Runtime Control provider connection, which holds the
+credentials used to send requests to an AI provider on your behalf, along with
+the set of models the connection is allowed to use. Each account is limited to
+25 provider connections.
+
+A connection authenticates in one of three ways, selected by `auth_type`:
+
+* `api-key` (default): authenticates with the provider's API key. Requires
+  `base_url` and `authentication.api_key`.
+* `aws-iam`: authenticates with Amazon Bedrock by assuming an IAM role in your
+  AWS account. Requires `name = "bedrock"`, `region`, and
+  `authentication.customer_role_arn`.
+* `gcp-iam`: authenticates with Google Vertex AI through workload identity
+  federation. Requires `name = "vertex"`, `region`, and every Google Cloud field
+  in `authentication`.
+
+~> **Note:** None of the `authentication` values are returned by the API, so
+changes made outside of Terraform are not detected. A change to `secret_id`
+indicates the credentials were changed outside of Terraform.
+
+~> **Note:** Deleting a provider connection also removes it from the failover
+policy of every virtual key that targets it. A virtual key whose only target
+was this connection is left with no failover targets.
+
+## Example Usage
+
+```terraform
+resource "fastly_ai_runtime_control_provider_connection" "openai" {
+  name     = "openai"
+  base_url = "https://api.openai.com"
+  models   = ["gpt-4o", "gpt-4o-mini"]
+
+  authentication = {
+    api_key = var.openai_api_key
+  }
+}
+
+resource "fastly_ai_runtime_control_provider_connection" "bedrock" {
+  name      = "bedrock"
+  auth_type = "aws-iam"
+  region    = "us-east-1"
+  models    = ["anthropic.claude-sonnet-4-20250514-v1:0"]
+
+  authentication = {
+    customer_role_arn = "arn:aws:iam::123456789012:role/fastly-ai-runtime-control"
+  }
+}
+
+resource "fastly_ai_runtime_control_provider_connection" "vertex" {
+  name      = "vertex"
+  auth_type = "gcp-iam"
+  region    = "us-central1"
+  models    = ["gemini-2.0-flash"]
+
+  authentication = {
+    pool_id               = "fastly-ai-runtime"
+    workload_provider_id  = "fastly-ai-runtime-oidc"
+    service_account_email = "ai-runtime-control@my-project.iam.gserviceaccount.com"
+    project_id            = "my-project"
+    project_number        = "123456789012"
+  }
+}
+```
+
+{{ .SchemaMarkdown | trimspace }}
+
+## Import
+
+Provider connections are imported using the provider connection ID. The
+`authentication` values can't be imported, so the first `apply` after an import
+sends them to the API.
+
+```shell
+terraform import fastly_ai_runtime_control_provider_connection.example PROVIDER_CONNECTION_ID
+```

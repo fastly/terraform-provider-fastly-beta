@@ -1,0 +1,44 @@
+---
+page_title: "fastly_ai_runtime_control_virtual_key_failover_policy Resource - fastly"
+subcategory: ""
+description: |-
+  Manages the failover policy of a Fastly AI Runtime Control virtual key.
+---
+
+# fastly_ai_runtime_control_virtual_key_failover_policy (Resource)
+
+Manages the failover policy of a Fastly AI Runtime Control virtual key: an
+ordered list of provider connections, and the conditions that cause a request
+to fail over to the next one.
+
+A virtual key's failover policy can't be deleted, so destroying this resource
+resets it instead: the targets are removed and every failover condition is
+enabled.
+
+## Example Usage
+
+```terraform
+resource "fastly_ai_runtime_control_virtual_key_failover_policy" "example" {
+  key_id = fastly_ai_runtime_control_virtual_key.example.id
+
+  target {
+    provider_connection_id = fastly_ai_runtime_control_provider_connection.primary.id
+  }
+
+  target {
+    provider_connection_id = fastly_ai_runtime_control_provider_connection.fallback.id
+  }
+
+  timeout_enabled = false
+}
+```
+
+{{ .SchemaMarkdown | trimspace }}
+
+## Import
+
+Failover policies are imported using the virtual key ID.
+
+```shell
+terraform import fastly_ai_runtime_control_virtual_key_failover_policy.example VIRTUAL_KEY_ID
+```

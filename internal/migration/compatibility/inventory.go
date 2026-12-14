@@ -78,6 +78,9 @@ var legacyResourceInventory = []string{
 }
 
 var targetResourceInventory = []string{
+	"fastly_ai_runtime_control_provider_connection",
+	"fastly_ai_runtime_control_virtual_key",
+	"fastly_ai_runtime_control_virtual_key_failover_policy",
 	"fastly_acl",
 	"fastly_acl_entries",
 	"fastly_alert",
