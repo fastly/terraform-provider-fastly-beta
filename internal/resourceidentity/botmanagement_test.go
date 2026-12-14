@@ -96,3 +96,39 @@ func stateForTest(ctx context.Context, values map[string]string) tfsdk.State {
 	s := schema.Schema{Attributes: attrs}
 	return tfsdk.State{Schema: s, Raw: tftypes.NewValue(s.Type().TerraformType(ctx), nil)}
 }
+
+func TestImportAIRuntimeControlCopiesIdentityToState(t *testing.T) {
+	tests := map[string]struct {
+		schema   identityschema.Schema
+		values   map[string]string
+		importFn func(context.Context, resource.ImportStateRequest, *resource.ImportStateResponse)
+	}{
+		"object":          {AIRuntimeControlObjectSchema(), map[string]string{"id": "key-id"}, ImportAIRuntimeControlObject},
+		"failover policy": {AIRuntimeControlFailoverPolicySchema(), map[string]string{"key_id": "key-id"}, ImportAIRuntimeControlFailoverPolicy},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			req := resource.ImportStateRequest{Identity: identityForTest(ctx, tt.schema, tt.values)}
+			resp := &resource.ImportStateResponse{
+				State:    stateForTest(ctx, tt.values),
+				Identity: identityForTest(ctx, tt.schema, nil),
+			}
+
+			tt.importFn(ctx, req, resp)
+			if resp.Diagnostics.HasError() {
+				t.Fatal(resp.Diagnostics)
+			}
+			for attr, want := range tt.values {
+				var got types.String
+				if diags := resp.State.GetAttribute(ctx, path.Root(attr), &got); diags.HasError() {
+					t.Fatal(diags)
+				}
+				if got.ValueString() != want {
+					t.Errorf("state %s = %q, want %q", attr, got.ValueString(), want)
+				}
+			}
+		})
+	}
+}

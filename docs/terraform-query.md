@@ -97,6 +97,8 @@ It is not used for the automatic compatibility resource family.
 - `fastly_bot_management_workspace`
 - `fastly_bot_management_category`
 - `fastly_bot_management_bot` (bots set to `inherit` are omitted)
+- `fastly_ai_runtime_control_provider_connection` (`authentication` is never returned, so add it to the generated configuration)
+- `fastly_ai_runtime_control_virtual_key` (access tokens are only returned when a key is created, so imported keys have no `authentication.access_token`)
 
 These resources are first-class Terraform resources, so they can be discovered
 independently and generated as separate resource blocks.

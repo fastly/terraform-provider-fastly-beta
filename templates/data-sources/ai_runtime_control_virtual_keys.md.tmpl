@@ -1,0 +1,25 @@
+---
+page_title: "fastly_ai_runtime_control_virtual_keys Data Source - fastly"
+subcategory: ""
+description: |-
+  Use this data source to retrieve Fastly AI Runtime Control virtual keys.
+---
+
+# fastly_ai_runtime_control_virtual_keys (Data Source)
+
+Use this data source to retrieve Fastly AI Runtime Control virtual keys,
+optionally filtered by provider or name. Access tokens are never returned.
+
+## Example Usage
+
+```terraform
+data "fastly_ai_runtime_control_virtual_keys" "anthropic" {
+  provider_name = "Anthropic"
+}
+
+output "virtual_key_ids" {
+  value = data.fastly_ai_runtime_control_virtual_keys.anthropic.virtual_keys[*].id
+}
+```
+
+{{ .SchemaMarkdown | trimspace }}

@@ -78,7 +78,7 @@ func BotManagementBot(workspaceID, categoryID, botID types.String) *BotManagemen
 // import so the resource's normal Read can populate the remaining state.
 func ImportBotManagementWorkspace(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	var identity BotManagementWorkspaceModel
-	importBotManagement(ctx, req, resp, &identity, func() map[string]types.String {
+	importIdentityAttributes(ctx, req, resp, &identity, func() map[string]types.String {
 		return map[string]types.String{"workspace_id": identity.WorkspaceID}
 	})
 }
@@ -87,7 +87,7 @@ func ImportBotManagementWorkspace(ctx context.Context, req resource.ImportStateR
 // identity-based import.
 func ImportBotManagementCategory(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	var identity BotManagementCategoryModel
-	importBotManagement(ctx, req, resp, &identity, func() map[string]types.String {
+	importIdentityAttributes(ctx, req, resp, &identity, func() map[string]types.String {
 		return map[string]types.String{
 			"workspace_id": identity.WorkspaceID,
 			"category_id":  identity.CategoryID,
@@ -99,7 +99,7 @@ func ImportBotManagementCategory(ctx context.Context, req resource.ImportStateRe
 // identity-based import.
 func ImportBotManagementBot(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	var identity BotManagementBotModel
-	importBotManagement(ctx, req, resp, &identity, func() map[string]types.String {
+	importIdentityAttributes(ctx, req, resp, &identity, func() map[string]types.String {
 		return map[string]types.String{
 			"workspace_id": identity.WorkspaceID,
 			"category_id":  identity.CategoryID,
@@ -108,10 +108,10 @@ func ImportBotManagementBot(ctx context.Context, req resource.ImportStateRequest
 	})
 }
 
-// importBotManagement decodes identity, then copies each attribute returned by
+// importIdentityAttributes decodes identity, then copies each attribute returned by
 // fields into the state attribute of the same name. fields is a closure so it
 // observes identity after decoding.
-func importBotManagement(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse, identity any, fields func() map[string]types.String) {
+func importIdentityAttributes(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse, identity any, fields func() map[string]types.String) {
 	if !requireImportIdentity(req, resp) {
 		return
 	}

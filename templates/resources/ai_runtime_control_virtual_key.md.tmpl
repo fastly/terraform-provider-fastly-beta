@@ -1,0 +1,53 @@
+---
+page_title: "fastly_ai_runtime_control_virtual_key Resource - fastly"
+subcategory: ""
+description: |-
+  Manages a Fastly AI Runtime Control virtual key.
+---
+
+# fastly_ai_runtime_control_virtual_key (Resource)
+
+Manages a Fastly AI Runtime Control virtual key, which clients use to
+authenticate requests sent through AI Runtime Control. Usage and session logs
+are attributed to the key that made each request.
+
+The key's access token is only returned when the key is created, and is stored
+in `authentication.access_token`. It can't be retrieved again, so protect your
+Terraform state accordingly.
+
+~> **Note:** Removing `expires_at` forces a new virtual key, with a new access
+token, to be created.
+
+~> **Note:** Deleting a virtual key also deletes its AI Firewall configuration.
+
+## Example Usage
+
+```terraform
+resource "fastly_ai_runtime_control_virtual_key" "example" {
+  name          = "example"
+  provider_name = "Anthropic"
+  expires_at    = "2027-12-31T23:59:59Z"
+
+  security_enabled    = true
+  security_action     = "block"
+  rpm_limit           = 600
+  tpm_limit           = 100000
+  spend_limit_enabled = true
+}
+
+output "access_token" {
+  value     = fastly_ai_runtime_control_virtual_key.example.authentication.access_token
+  sensitive = true
+}
+```
+
+{{ .SchemaMarkdown | trimspace }}
+
+## Import
+
+Virtual keys are imported using the virtual key ID. The access token isn't
+returned after creation, so `authentication` is empty after an import.
+
+```shell
+terraform import fastly_ai_runtime_control_virtual_key.example VIRTUAL_KEY_ID
+```

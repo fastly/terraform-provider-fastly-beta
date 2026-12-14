@@ -1,0 +1,25 @@
+---
+page_title: "fastly_ai_runtime_control_providers Data Source - fastly"
+subcategory: ""
+description: |-
+  Use this data source to retrieve the AI providers supported by Fastly AI Runtime Control, with each provider's available models.
+---
+
+# fastly_ai_runtime_control_providers (Data Source)
+
+Use this data source to retrieve the AI providers supported by Fastly AI
+Runtime Control, with each provider's available models.
+
+## Example Usage
+
+```terraform
+data "fastly_ai_runtime_control_providers" "available" {}
+
+output "anthropic_models" {
+  value = one([
+    for p in data.fastly_ai_runtime_control_providers.available.providers : p.models[*].id if p.id == "anthropic"
+  ])
+}
+```
+
+{{ .SchemaMarkdown | trimspace }}
