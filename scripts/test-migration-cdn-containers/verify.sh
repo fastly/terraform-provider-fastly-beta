@@ -51,6 +51,7 @@ for mismatch in 'acl[0].acl_id = "other"' 'dictionary[0].dictionary_id = "other"
         exit 1
     fi
     grep -Fq 'CDN containers changed during migration' blocked.log || { cat blocked.log >&2; exit 1; }
+    grep -Fq 'pre-move' blocked.log || { cat blocked.log >&2; exit 1; }
 done
 
 # A 404 on the first refresh must require a recovery decision.

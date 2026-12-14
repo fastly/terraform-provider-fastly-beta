@@ -900,7 +900,9 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 		// to a same-name replacement or accept a change in dictionary privacy.
 		if !slices.Equal(priorACLs, state.ACL) || !slices.Equal(priorDictionaries, state.Dictionary) {
 			resp.Diagnostics.AddError("CDN containers changed during migration",
-				"The refreshed ACLs or dictionaries differ from the legacy service state. Verify the active version, container names, IDs and dictionary write_only settings with the SDKv2 provider before retrying.")
+				"Compare the active Fastly service version, container names and IDs, and dictionary write_only settings with your pre-move state backup. "+
+					"To verify with SDKv2, use the original configuration and provider with a copy of that backup in an isolated local backend. "+
+					"Reconcile the difference before retrying the move.")
 			return
 		}
 		resp.Diagnostics.Append(resp.Private.SetKey(ctx, verifyMovedContainersKey, nil)...)
