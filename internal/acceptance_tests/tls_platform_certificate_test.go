@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"math/big"
 	"os"
@@ -217,29 +218,47 @@ func waitForBulkCertificateListed(client *fastly.Client, resourceName string) re
 		}
 		certID := rs.Primary.ID
 
-		deadline := time.Now().Add(2 * time.Minute)
+		const timeout = 2 * time.Minute
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
+		defer cancel()
+
 		for {
-			for page := 1; ; page++ {
-				certs, err := client.ListBulkCertificates(context.Background(), &fastly.ListBulkCertificatesInput{
-					PageNumber: page,
-					PageSize:   50,
-				})
-				if err != nil {
-					return fmt.Errorf("error listing bulk certificates: %w", err)
+			listed, err := bulkCertificateListed(ctx, client, certID)
+			if err != nil {
+				if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+					return fmt.Errorf("certificate %s not listed by the API after %s", certID, timeout)
 				}
-				if len(certs) == 0 {
-					break
-				}
-				for _, c := range certs {
-					if c.ID == certID {
-						return nil
-					}
-				}
+				return fmt.Errorf("error listing bulk certificates: %w", err)
 			}
-			if time.Now().After(deadline) {
-				return fmt.Errorf("certificate %s not listed by the API after 2 minutes", certID)
+			if listed {
+				return nil
 			}
-			time.Sleep(5 * time.Second)
+
+			select {
+			case <-ctx.Done():
+				return fmt.Errorf("certificate %s not listed by the API after %s", certID, timeout)
+			case <-time.After(5 * time.Second):
+			}
+		}
+	}
+}
+
+func bulkCertificateListed(ctx context.Context, client *fastly.Client, certID string) (bool, error) {
+	for page := 1; ; page++ {
+		certs, err := client.ListBulkCertificates(ctx, &fastly.ListBulkCertificatesInput{
+			PageNumber: page,
+			PageSize:   50,
+		})
+		if err != nil {
+			return false, err
+		}
+		if len(certs) == 0 {
+			return false, nil
+		}
+		for _, c := range certs {
+			if c.ID == certID {
+				return true, nil
+			}
 		}
 	}
 }
