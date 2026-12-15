@@ -4,8 +4,7 @@
 
 ### ENHANCEMENTS:
 
-- feat(backend): add IAM authentication (`iam_vendor`, `iam_product`, `iam_region` and `authentication.iam_role`/`iam_external_id`) to `fastly_service_backend`, `fastly_service_cdn_auto` and `fastly_service_compute_auto` backends ([#TBD](https://github.com/fastly/terraform-provider-fastly-beta/pull/TBD))
-- feat(migration): migrate legacy CDN backend IAM settings to `fastly_service_cdn_auto`, moving `iam_role` and `iam_external_id` into `authentication` and blocking settings the target rejects ([#TBD](https://github.com/fastly/terraform-provider-fastly-beta/pull/TBD))
+- feat(backend): add IAM authentication  to `fastly_service_backend`, `fastly_service_cdn_auto` and `fastly_service_compute_auto` backends and related migrators ([#289](https://github.com/fastly/terraform-provider-fastly-beta/pull/289))
 
 ### BUG FIXES:
 
