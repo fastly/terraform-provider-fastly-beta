@@ -2,7 +2,6 @@ package cdnaclentries
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -43,7 +42,7 @@ func (m preserveEntryIDsModifier) PlanModifySet(ctx context.Context, req planmod
 		if entry.ID.IsNull() || entry.ID.IsUnknown() {
 			continue
 		}
-		key := entryContentKey(entry)
+		key := plannedEntryContentKey(entry)
 		stateByContent[key] = entry.ID.ValueString()
 	}
 
@@ -53,7 +52,7 @@ func (m preserveEntryIDsModifier) PlanModifySet(ctx context.Context, req planmod
 			continue
 		}
 
-		key := entryContentKey(planEntries[i])
+		key := plannedEntryContentKey(planEntries[i])
 		if existingID, found := stateByContent[key]; found {
 			planEntries[i].ID = types.StringValue(existingID)
 			modified = true
@@ -71,26 +70,4 @@ func (m preserveEntryIDsModifier) PlanModifySet(ctx context.Context, req planmod
 	}
 
 	resp.PlanValue = updatedSet
-}
-
-func entryContentKey(e EntryModel) string {
-	ip := ""
-	subnet := int64(0)
-	negated := false
-	comment := ""
-
-	if !e.IP.IsNull() && !e.IP.IsUnknown() {
-		ip = e.IP.ValueString()
-	}
-	if !e.Subnet.IsNull() && !e.Subnet.IsUnknown() {
-		subnet = e.Subnet.ValueInt64()
-	}
-	if !e.Negated.IsNull() && !e.Negated.IsUnknown() {
-		negated = e.Negated.ValueBool()
-	}
-	if !e.Comment.IsNull() && !e.Comment.IsUnknown() {
-		comment = e.Comment.ValueString()
-	}
-
-	return fmt.Sprintf("%s|%d|%t|%s", ip, subnet, negated, comment)
 }

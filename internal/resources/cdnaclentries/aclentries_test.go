@@ -706,7 +706,7 @@ func TestFilterManagedRemoteEntries(t *testing.T) {
 		{IP: types.StringValue("172.16.0.1"), Subnet: types.Int64Value(16)}, // deleted externally, absent from remote
 	}
 
-	got := filterManagedRemoteEntries(remote, managed)
+	got := matchRemoteEntries(remote, managed, false)
 
 	assert.Len(t, got, 1)
 	assert.Equal(t, "e1", *got[0].EntryID)
@@ -810,4 +810,17 @@ func TestRemoteEntryIdentityKey_MatchesEntryIdentityKey(t *testing.T) {
 	model := EntryModel{IP: types.StringValue("10.0.0.1"), Subnet: types.Int64Value(24)}
 
 	assert.Equal(t, entryIdentityKey(model), remoteEntryIdentityKey(remote))
+}
+
+func TestEquivalentIPv6BatchIdentity(t *testing.T) {
+	desired := EntryModel{IP: types.StringValue("2001:DB8:0::"), Subnet: types.Int64Value(64)}
+	remote := []*fastly.ACLEntry{{EntryID: new("original"), IP: new("2001:db8::"), Subnet: new(64)}}
+	owned := []EntryModel{desired}
+	assert.Empty(t, buildBatchEntries(t.Context(), remote, owned, owned))
+	desired.Comment = types.StringValue("updated")
+	batch := buildBatchEntries(t.Context(), remote, owned, []EntryModel{desired})
+	if assert.Len(t, batch, 1) {
+		assert.Equal(t, fastly.UpdateBatchOperation, *batch[0].Operation)
+		assert.Equal(t, new("original"), batch[0].EntryID)
+	}
 }

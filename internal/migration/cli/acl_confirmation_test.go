@@ -14,7 +14,24 @@ func TestMixedCollectionForgetPromptListsOnlyUnmanagedAddresses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	cdn := make(map[string][]byte)
+	for dst, path := range map[string]string{"service.tf": "traffic/cdn_containers/legacy.tf", "cdn.tf": "cdn_acl_entries/managed.tf"} {
+		data, err := os.ReadFile(filepath.Join("..", "migrate", "testdata", path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if dst == "cdn.tf" {
+			data = bytes.Replace(data, []byte("manage_entries = true"), []byte("manage_entries = false"), 1)
+		}
+		cdn[dst] = data
+	}
 	aclWorkspace(t, "true")
+	for name, data := range cdn {
+		if err := writeConfigFile(name, data); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := writeConfigFile("managed-store.tf", managedStore); err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +56,7 @@ resource "fastly_configstore_entries" "first" {
 		t.Fatal(err)
 	}
 	before := make(map[string]string)
-	for _, file := range []string{"main.tf", "first.tf", "second.tf", "store.tf", "managed-store.tf", ".terraform.lock.hcl", "terraform.tfstate"} {
+	for _, file := range []string{"main.tf", "first.tf", "second.tf", "store.tf", "managed-store.tf", "service.tf", "cdn.tf", ".terraform.lock.hcl", "terraform.tfstate"} {
 		data, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)
@@ -73,6 +90,7 @@ management:
   fastly_compute_acl_entries.first
   fastly_compute_acl_entries.second
   fastly_configstore_entries.first
+  fastly_service_acl_entries.members
 
 Existing entries will remain unchanged in Fastly.
 

@@ -432,11 +432,9 @@ dictionary `write_only` settings against Fastly on the first refresh. If they
 differ, stop and investigate the legacy service and active version. Review the
 target plan for the service move, unchanged outputs and zero remote changes.
 
-External entries and items stay outside the service state. Configurations
-that also declare `fastly_service_acl_entries` or
-`fastly_service_dictionary_items` remain blocked pending support for their
-ownership modes. Keep their declarations in place until that migration is
-supported or you have reviewed a separate state transition.
+The service move preserves the ACL and dictionary containers. For a separate
+`fastly_service_acl_entries` resource, see [CDN ACL entries](#cdn-acl-entries).
+Dependent dictionary item resources still require a separate state transition.
 
 Run `make test-migration-cdn-containers-config` with Go, Terraform and jq for
 the offline fixture and local HTTPS test. With `FASTLY_API_TOKEN` for an
@@ -888,3 +886,38 @@ Reapplying the original entries declaration after a forget can reseed keys.
 Run `make test-migration-configstore-entries-config` for the loopback
 Terraform tests or `make test-migration-configstore-entries-live` with
 an isolated Fastly account for the three ownership cases.
+
+### CDN ACL entries
+
+Use the usual offline `analyze`, `migrate --dry-run` and `migrate --write`
+commands. The supported source is SDKv2 schema version 0 with a selected
+provider version `>= 10.3.0, < 20.0.0`. Back up state and verify a clean,
+refreshed SDKv2 plan in each affected workspace before changing providers.
+
+The collection and VCL service must be root-module singletons. Select the
+ACL by a literal name from the same service, for example:
+
+```hcl
+service_id = fastly_service_vcl.demo.id
+acl_id     = { for a in fastly_service_vcl.demo.acl : a.name => a.acl_id }["z_blocked"]
+```
+
+For a service with one ACL, its name and the lookup key can also reference
+the same declared root input. Its value can vary by workspace.
+
+With `manage_entries = true`, the CLI renames the collection, removes the
+flag and converts known decimal subnet strings to Terraform numbers. An
+explicit `"0"` remains zero. Omitted or empty masks use the target default.
+The provider checks service, ACL and entry identities and the complete remote
+entry set on the first refresh. Review the saved target plan for state-only
+moves. Future entries added outside Terraform remain unmanaged.
+
+With `false` or the omitted default, one confirmation lists every unmanaged
+collection. The generated `removed` block forgets each resource with
+`destroy = false`. Existing entries stay in Fastly. A recreated ACL will
+no longer be seeded. Unknown ownership, positional ACL lookups, multiple
+owners, and multi-instance collections require manual review.
+
+If interrupted, retain the generated blocks, inspect the state in the same
+backend and replan with refresh enabled. If identities or contents differ,
+compare the pre-move backup and current Fastly values before proceeding.

@@ -247,6 +247,12 @@ func TestPlanCdnTransformsFromRegistry(t *testing.T) {
 // The entries resource also requires its parent ACL.
 func planAutomaticResourceRule(t *testing.T, dir string, rule compatibility.Rule) Result {
 	t.Helper()
+	if rule.Legacy == "fastly_service_acl_entries" {
+		parent := trafficFixture(t, "cdn_containers", "legacy.tf")
+		writeConfig(t, dir, "main.tf", parent+cdnEntriesFixture(t, "managed.tf"))
+		writeConfig(t, dir, ".terraform.lock.hcl", aclFixture(t, "before/.terraform.lock.hcl"))
+		return newPlan(t, dir)
+	}
 	if rule.Legacy == "fastly_configstore_entries" {
 		writeConfig(t, dir, "main.tf", configStoreFixture(t, "managed.tf"))
 		writeConfig(t, dir, ".terraform.lock.hcl", aclFixture(t, "before/.terraform.lock.hcl"))
@@ -297,6 +303,9 @@ func TestAllAutomaticResourceRulesAreCovered(t *testing.T) {
 						{Module: ".", From: "fastly_compute_acl.example", To: "fastly_acl.example"},
 						{Module: ".", From: "fastly_compute_acl_entries.members", To: "fastly_acl_entries.members"},
 					}
+				}
+				if rule.Legacy == "fastly_service_acl_entries" {
+					wantMoves = []Move{{Module: ".", From: rule.Legacy + ".members", To: rule.Target + ".members"}, {Module: ".", From: "fastly_service_vcl.demo", To: "fastly_service_cdn_auto.demo"}}
 				}
 				if len(result.Changes) != 2 || !slices.Equal(result.Moves, wantMoves) {
 					t.Fatalf("expected two changed files and moves %v, got %d changed files and moves %v", wantMoves, len(result.Changes), result.Moves)

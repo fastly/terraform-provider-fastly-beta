@@ -6,6 +6,9 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/fastly/terraform-provider-fastly-beta/internal/cdnacl"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/legacystate"
+
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -110,7 +113,7 @@ func (r *Resource) Create(ctx context.Context, req resource.CreateRequest, resp 
 		return
 	}
 
-	plan.Entry = flattenEntries(ctx, filterManagedRemoteEntries(refreshed, desired), plan.Entry, &resp.Diagnostics)
+	plan.Entry = flattenEntries(ctx, matchRemoteEntries(refreshed, desired, false), plan.Entry, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 	if !resp.Diagnostics.HasError() && resp.Identity != nil {
 		resp.Diagnostics.Append(resp.Identity.Set(ctx, resourceidentity.ACLCollection(plan.ServiceID, plan.ACLID))...)
@@ -132,9 +135,13 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 		"acl_id":     aclID,
 	})
 
+	pending := legacystate.CDNACLMove.Pending(ctx, req, resp)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	remote, err := r.listEntries(ctx, serviceID, aclID)
 	if err != nil {
-		if errors.IsNotFound(err) {
+		if errors.IsNotFound(err) && !pending {
 			tflog.Warn(ctx, "ACL not found, removing ACL entries from state", map[string]any{
 				"service_id": serviceID,
 				"acl_id":     aclID,
@@ -152,16 +159,20 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 		return
 	}
 
-	// Import adopts every existing entry. Ordinary refreshes read only entries
-	// this resource already owns, so undeclared entries never enter state.
-	if adoptAll {
+	// Compare the entire live collection on the initial move. Prior nulls
+	// must not mask an out-of-band edit. Ordinary reads filter by ownership.
+	switch {
+	case pending:
+		managed := expandEntries(ctx, state.Entry, &resp.Diagnostics)
+		state.Entry = flattenEntries(ctx, matchRemoteEntries(remote, managed, true), types.SetNull(types.ObjectType{AttrTypes: entryAttrTypes}), &resp.Diagnostics)
+	case adoptAll:
 		state.Entry = flattenEntries(ctx, remote, state.Entry, &resp.Diagnostics)
-	} else {
+	default:
 		managed := expandEntries(ctx, state.Entry, &resp.Diagnostics)
 		if resp.Diagnostics.HasError() {
 			return
 		}
-		state.Entry = flattenEntries(ctx, filterManagedRemoteEntries(remote, managed), state.Entry, &resp.Diagnostics)
+		state.Entry = flattenEntries(ctx, matchRemoteEntries(remote, managed, false), state.Entry, &resp.Diagnostics)
 	}
 	if resp.Diagnostics.HasError() {
 		return
@@ -172,6 +183,7 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 	if !resp.Diagnostics.HasError() && resp.Identity != nil {
 		resp.Diagnostics.Append(resp.Identity.Set(ctx, resourceidentity.ACLCollection(state.ServiceID, state.ACLID))...)
 	}
+	legacystate.CDNACLMove.CheckRefresh(ctx, req, resp)
 }
 
 func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -231,7 +243,7 @@ func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 		return
 	}
 
-	plan.Entry = flattenEntries(ctx, filterManagedRemoteEntries(refreshed, desired), plan.Entry, &resp.Diagnostics)
+	plan.Entry = flattenEntries(ctx, matchRemoteEntries(refreshed, desired, false), plan.Entry, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 	if !resp.Diagnostics.HasError() && resp.Identity != nil {
 		resp.Diagnostics.Append(resp.Identity.Set(ctx, resourceidentity.ACLCollection(plan.ServiceID, plan.ACLID))...)
@@ -441,50 +453,43 @@ func remoteEntryMatchesDesired(remote *fastly.ACLEntry, desired EntryModel) bool
 	return true
 }
 
-// filterManagedRemoteEntries returns only remote entries already owned by
-// this Terraform resource. Undeclared ACL entries are intentionally ignored.
-func filterManagedRemoteEntries(remote []*fastly.ACLEntry, managed []EntryModel) []*fastly.ACLEntry {
-	managedIdentities := make(map[string]struct{}, len(managed))
-	for _, e := range managed {
-		managedIdentities[entryIdentityKey(e)] = struct{}{}
+// matchRemoteEntries retains the managed spelling of equivalent addresses so a
+// different API spelling cannot change a Terraform set element. The first read
+// after a move also needs unowned entries to detect drift in the full collection.
+func matchRemoteEntries(remote []*fastly.ACLEntry, managed []EntryModel, includeUnowned bool) []*fastly.ACLEntry {
+	managedIPs := make(map[string]string, len(managed))
+	for _, entry := range managed {
+		managedIPs[entryIdentityKey(entry)] = entry.IP.ValueString()
 	}
 
 	var result []*fastly.ACLEntry
-	for _, e := range remote {
-		if _, ok := managedIdentities[remoteEntryIdentityKey(e)]; ok {
-			result = append(result, e)
+	for _, entry := range remote {
+		ip, owned := managedIPs[remoteEntryIdentityKey(entry)]
+		if !owned && !includeUnowned {
+			continue
 		}
+		if owned && entry.IP != nil && ip != *entry.IP {
+			matched := *entry
+			matched.IP = &ip
+			entry = &matched
+		}
+		result = append(result, entry)
 	}
 	return result
 }
 
-// entryIdentityKey returns the (ip, subnet) pair Fastly's ACL enforces
-// uniqueness on, for entries sourced from Terraform configuration/state.
 func entryIdentityKey(e EntryModel) string {
-	ip := ""
-	subnet := int64(0)
-
-	if !e.IP.IsNull() && !e.IP.IsUnknown() {
-		ip = e.IP.ValueString()
-	}
-	if !e.Subnet.IsNull() && !e.Subnet.IsUnknown() {
-		subnet = e.Subnet.ValueInt64()
-	}
-
-	return fmt.Sprintf("%s|%d", ip, subnet)
+	return cdnacl.EntryKey(e.IP.ValueString(), e.Subnet.ValueInt64())
 }
 
-// remoteEntryIdentityKey mirrors entryIdentityKey for entries sourced from the API.
 func remoteEntryIdentityKey(e *fastly.ACLEntry) string {
 	ip := ""
-	subnet := 0
-
+	var subnet int64
 	if e.IP != nil {
 		ip = *e.IP
 	}
 	if e.Subnet != nil {
-		subnet = *e.Subnet
+		subnet = int64(*e.Subnet)
 	}
-
-	return fmt.Sprintf("%s|%d", ip, subnet)
+	return cdnacl.EntryKey(ip, subnet)
 }
