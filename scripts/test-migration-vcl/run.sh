@@ -4,7 +4,10 @@
 # Deliberately does NOT enable or import any Fastly products.
 # Scope: a VCL service without any product enablement. The default "basic"
 # scenario has one domain and backend; VCL_MIGRATION_SCENARIO=traffic uses the
-# multi-block traffic-management test configuration.
+# multi-block traffic-management test configuration; VCL_MIGRATION_SCENARIO=settings
+# sets non-default top-level service settings and outputs that reference them;
+# VCL_MIGRATION_SCENARIO=settings_defaults writes those settings at their default
+# values and references them.
 #
 # This is deliberately opt-in: it creates and destroys LIVE Fastly services.
 set -euo pipefail
@@ -22,6 +25,8 @@ API_BASE="${FASTLY_API_URL:-https://api.fastly.com}"
 LEGACY_PROVIDER_VERSION="${LEGACY_PROVIDER_VERSION:-10.3.0}"
 KEEP_WORK_DIR="${KEEP_WORK_DIR:-}"
 VCL_MIGRATION_SCENARIO="${VCL_MIGRATION_SCENARIO:-basic}"
+# Adds http3 = true to the settings scenario; needs the HTTP/3 entitlement.
+VCL_MIGRATION_HTTP3="${VCL_MIGRATION_HTTP3:-}"
 TRAFFIC_FIXTURE="$REPO_ROOT/internal/migration/migrate/testdata/traffic/multi_block/legacy.tf"
 
 PHASE="setup"
@@ -85,8 +90,8 @@ check_prerequisites() {
     [[ "$LEGACY_PROVIDER_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
         fail "LEGACY_PROVIDER_VERSION must be an exact published release (for example 10.3.0)"
     case "$VCL_MIGRATION_SCENARIO" in
-        basic|traffic|snippets|rate_limiter|cdn_containers) ;;
-        *) fail "VCL_MIGRATION_SCENARIO must be basic, traffic, snippets, rate_limiter or cdn_containers" ;;
+        basic|traffic|snippets|rate_limiter|cdn_containers|settings|settings_defaults) ;;
+        *) fail "VCL_MIGRATION_SCENARIO must be basic, traffic, snippets, rate_limiter, cdn_containers, settings or settings_defaults" ;;
     esac
     local cmd
     for cmd in terraform go jq curl cksum; do
@@ -160,6 +165,97 @@ EOF
             "$TRAFFIC_FIXTURE" >> "$PROJECT_DIR/main.tf"
         grep -Fq 'resource "fastly_service_vcl" "demo"' "$PROJECT_DIR/main.tf" ||
             fail "Traffic fixture could not be rendered"
+        return
+    fi
+    if [[ "$VCL_MIGRATION_SCENARIO" == settings_defaults ]]; then
+        cat >> "$PROJECT_DIR/main.tf" <<EOF
+resource "fastly_service_vcl" "demo" {
+  name               = "$SERVICE_NAME"
+  force_destroy      = true
+  default_ttl        = 3600
+  http3              = false
+  stale_if_error     = false
+  stale_if_error_ttl = 43200
+
+  domain {
+    name    = "$SERVICE_NAME.example.com"
+    comment = "VCL migration E2E test"
+  }
+
+  backend {
+    name    = "origin"
+    address = "www.example.com"
+    port    = 443
+  }
+}
+
+output "default_ttl" {
+  value = fastly_service_vcl.demo.default_ttl
+}
+
+output "http3" {
+  value = fastly_service_vcl.demo.http3
+}
+
+output "stale_if_error" {
+  value = fastly_service_vcl.demo.stale_if_error
+}
+
+output "stale_if_error_ttl" {
+  value = fastly_service_vcl.demo.stale_if_error_ttl
+}
+EOF
+        return
+    fi
+    if [[ "$VCL_MIGRATION_SCENARIO" == settings ]]; then
+        # http3 is opt-in: it needs an entitlement the test account may lack.
+        local http3_attr="" http3_output=""
+        if [[ -n "$VCL_MIGRATION_HTTP3" ]]; then
+            http3_attr="http3              = true"
+            http3_output='output "http3" {
+  value = fastly_service_vcl.demo.http3
+}
+'
+        fi
+        cat >> "$PROJECT_DIR/main.tf" <<EOF
+resource "fastly_service_vcl" "demo" {
+  name               = "$SERVICE_NAME"
+  force_destroy      = true
+  default_host       = "origin.example.com"
+  default_ttl        = 7200
+  stale_if_error     = true
+  stale_if_error_ttl = 86400
+  $http3_attr
+
+  domain {
+    name    = "$SERVICE_NAME.example.com"
+    comment = "VCL migration E2E test"
+  }
+
+  backend {
+    name    = "origin"
+    address = "www.example.com"
+    port    = 443
+  }
+}
+
+output "default_host" {
+  value = fastly_service_vcl.demo.default_host
+}
+
+output "default_ttl" {
+  value = fastly_service_vcl.demo.default_ttl
+}
+
+output "stale_if_error" {
+  value = fastly_service_vcl.demo.stale_if_error
+}
+
+output "stale_if_error_ttl" {
+  value = fastly_service_vcl.demo.stale_if_error_ttl
+}
+$http3_output
+EOF
         return
     fi
     cat >> "$PROJECT_DIR/main.tf" <<EOF
@@ -271,6 +367,45 @@ snapshot_live_service() {
         mv -- "$destination.tmp" "$destination"
         return
     fi
+    if [[ "$VCL_MIGRATION_SCENARIO" == settings_defaults ]]; then
+        local active
+        active="$(jq -er '.active_version' "$destination")"
+        curl --fail --silent --show-error -H "Fastly-Key: $FASTLY_API_TOKEN" \
+            "$API_BASE/service/$SERVICE_ID/version/$active/settings" |
+            jq -eS '{"general.default_host": ."general.default_host",
+                     "general.default_ttl": ."general.default_ttl",
+                     "general.stale_if_error": ."general.stale_if_error",
+                     "general.stale_if_error_ttl": ."general.stale_if_error_ttl"}' \
+            > "$destination.settings"
+        jq -e '."general.default_ttl" == 3600 and ."general.stale_if_error_ttl" == 43200' \
+            "$destination.settings" >/dev/null ||
+            fail "Live service does not carry the default settings"
+        jq -S --slurpfile settings "$destination.settings" '. + {settings: $settings[0]}' \
+            "$destination" > "$destination.tmp"
+        rm -f -- "$destination.settings"
+        mv -- "$destination.tmp" "$destination"
+        return
+    fi
+    if [[ "$VCL_MIGRATION_SCENARIO" == settings ]]; then
+        local active
+        active="$(jq -er '.active_version' "$destination")"
+        curl --fail --silent --show-error -H "Fastly-Key: $FASTLY_API_TOKEN" \
+            "$API_BASE/service/$SERVICE_ID/version/$active/settings" |
+            jq -eS '{"general.default_host": ."general.default_host",
+                     "general.default_ttl": ."general.default_ttl",
+                     "general.stale_if_error": ."general.stale_if_error",
+                     "general.stale_if_error_ttl": ."general.stale_if_error_ttl",
+                     "general.http3": (."general.http3" // null)}' \
+            > "$destination.settings"
+        jq -e '."general.default_ttl" == 7200 and ."general.default_host" == "origin.example.com"' \
+            "$destination.settings" >/dev/null ||
+            fail "Live service does not carry the configured settings"
+        jq -S --slurpfile settings "$destination.settings" '. + {settings: $settings[0]}' \
+            "$destination" > "$destination.tmp"
+        rm -f -- "$destination.settings"
+        mv -- "$destination.tmp" "$destination"
+        return
+    fi
     [[ "$VCL_MIGRATION_SCENARIO" == traffic ]] || return 0
 
     # Traffic blocks on the active version, including director backend
@@ -315,6 +450,28 @@ run_migrator() {
         fail "Missing moved.to in migration.tf"
     grep -Fq 'version = ">= 20.0.0"' main.tf ||
         fail "Migrated provider requirement must use GA >= 20.0.0"
+
+    if [[ "$VCL_MIGRATION_SCENARIO" == settings_defaults ]]; then
+        local attribute
+        for attribute in default_ttl http3 stale_if_error stale_if_error_ttl; do
+            grep -Fq "fastly_service_cdn_auto.demo.settings[0].$attribute" main.tf ||
+                fail "Output reference to $attribute was not rewritten to settings[0]"
+        done
+        ! grep -Fq 'fastly_service_vcl.demo' main.tf ||
+            fail "Reference to the legacy service remains"
+    fi
+
+    if [[ "$VCL_MIGRATION_SCENARIO" == settings ]]; then
+        local attribute
+        local attributes="default_host default_ttl stale_if_error stale_if_error_ttl"
+        [[ -z "$VCL_MIGRATION_HTTP3" ]] || attributes="$attributes http3"
+        for attribute in $attributes; do
+            grep -Fq "fastly_service_cdn_auto.demo.settings[0].$attribute" main.tf ||
+                fail "Output reference to $attribute was not rewritten to settings[0]"
+        done
+        ! grep -Fq 'fastly_service_vcl.demo' main.tf ||
+            fail "Reference to the legacy service remains"
+    fi
 
     ! grep -Fq 'product_enablement' main.tf ||
         fail "VCL fixture unexpectedly includes product enablement"
@@ -374,14 +531,50 @@ plan_apply_and_verify() {
     terraform plan -input=false -out="$WORK_DIR/migration.tfplan"
     terraform show -json "$WORK_DIR/migration.tfplan" > "$WORK_DIR/migration-plan.json"
 
+    # State cannot show that a default was written out in the configuration, so
+    # a service that references a default-valued setting gets its settings block
+    # from one in-place update. Nothing may be created, replaced or destroyed.
+    local allowed_update=""
+    [[ "$VCL_MIGRATION_SCENARIO" != settings_defaults ]] || allowed_update="fastly_service_cdn_auto.demo"
     local unsafe
-    unsafe="$(jq -r '
+    unsafe="$(jq -r --arg allowed "$allowed_update" '
       .resource_changes[]?
       | select((.change.actions | all(. == "no-op" or . == "read")) | not)
+      | select(.address != $allowed or .change.actions != ["update"])
       | "\(.address): \(.change.actions | join(","))"
     ' "$WORK_DIR/migration-plan.json")"
     [[ -z "$unsafe" ]] ||
         fail "Migration plan contains create/update/delete/replace actions: $unsafe"
+
+    if [[ "$VCL_MIGRATION_SCENARIO" == settings_defaults ]]; then
+        # Besides the default settings block, only values the plan marks as
+        # unknown (new version numbers and computed fields) may differ. Any
+        # other change to the service, such as a backend or domain, fails.
+        jq -e '
+          def prune($v; $u):
+            if ($u | type) == "boolean" then (if $u then null else $v end)
+            elif ($u | type) == "object" and ($v | type) == "object" then
+              $v | with_entries(select(($u[.key] // false) != true)
+                                | .value = prune(.value; $u[.key] // false))
+            elif ($u | type) == "array" and ($v | type) == "array" then
+              [range(0; $v | length) as $i | prune($v[$i]; $u[$i] // false)]
+            else $v end;
+          [.resource_changes[]?
+           | select(.address == "fastly_service_cdn_auto.demo")
+           | .change as $c
+           | ($c.after_unknown // {}) as $u
+           | select(
+               (($c.before.settings // []) | length) == 0
+               and (($c.after.settings // []) | length) == 1
+               and ($c.after.settings[0]
+                 | .default_ttl == 3600 and .http3 == false
+                   and .stale_if_error == false and .stale_if_error_ttl == 43200
+                   and ((.default_host // "") == ""))
+               and (prune($c.before | del(.settings); $u) == prune($c.after | del(.settings); $u)))]
+          | length == 1
+        ' "$WORK_DIR/migration-plan.json" >/dev/null ||
+            fail "Plan changes more than adding the default settings block and computed version fields"
+    fi
 
     jq -e '
       [.resource_changes[]?
@@ -418,7 +611,9 @@ plan_apply_and_verify() {
         fail "Final Terraform plan was not a no-op (exit code $code)"
 
     unset FASTLY_DEBUG_MODE TF_LOG TF_LOG_PATH
-    assert_no_mutating_service_calls "$trace"
+    if [[ "$VCL_MIGRATION_SCENARIO" != settings_defaults ]]; then
+        assert_no_mutating_service_calls "$trace"
+    fi
     terraform state list > "$WORK_DIR/new-state-addresses.txt"
     grep -Fxq 'fastly_service_cdn_auto.demo' "$WORK_DIR/new-state-addresses.txt" ||
         fail "Target CDN Auto service missing from Terraform state"
@@ -436,6 +631,26 @@ plan_apply_and_verify() {
            and ($legacy.reuse == null or .values.reuse == $legacy.reuse))]
       | length == 1
     ' >/dev/null || fail "CDN Auto state lost service ID or legacy lifecycle settings"
+
+    if [[ "$VCL_MIGRATION_SCENARIO" == settings ]]; then
+        # The mover carried the settings, so the first plan was already a no-op
+        # (checked above) and the references still evaluate to the same values.
+        terraform show -json | jq -e --arg http3 "$VCL_MIGRATION_HTTP3" '
+          [.values.root_module.resources[]?
+           | select(.address == "fastly_service_cdn_auto.demo")
+           | .values.settings[]?
+           | select(.default_host == "origin.example.com" and .default_ttl == 7200
+               and .stale_if_error == true and .stale_if_error_ttl == 86400
+               and (($http3 == "") or .http3 == true))]
+          | length == 1
+        ' >/dev/null || fail "CDN Auto state lost the migrated settings"
+        terraform output -json | jq -e --arg http3 "$VCL_MIGRATION_HTTP3" '
+          .default_host.value == "origin.example.com" and .default_ttl.value == 7200
+          and .stale_if_error.value == true and .stale_if_error_ttl.value == 86400
+          and (($http3 == "") or .http3.value == true)
+        ' >/dev/null || fail "Migrated outputs do not evaluate to the legacy settings"
+        info "Settings were carried over and the rewritten references keep their values"
+    fi
 
     "$MIGRATOR" analyze . > "$WORK_DIR/analyze-after.txt"
     "$MIGRATOR" migrate --dry-run . > "$WORK_DIR/dry-run-after.txt"
@@ -462,8 +677,18 @@ main() {
 
     PHASE="verify-live"
     snapshot_live_service "$WORK_DIR/service-after.json"
-    diff -u "$WORK_DIR/service-before.json" "$WORK_DIR/service-after.json" ||
-        fail "Live Fastly service identity/name/active version or traffic configuration changed during migration"
+    if [[ "$VCL_MIGRATION_SCENARIO" == settings_defaults ]]; then
+        # The one in-place update adds the settings block and activates exactly
+        # one new version; everything else, including the settings, is unchanged.
+        jq -e --slurpfile before "$WORK_DIR/service-before.json" \
+            '.active_version == $before[0].active_version + 1
+             and (del(.active_version) == ($before[0] | del(.active_version)))' \
+            "$WORK_DIR/service-after.json" >/dev/null ||
+            fail "Live service changed beyond one new active version"
+    else
+        diff -u "$WORK_DIR/service-before.json" "$WORK_DIR/service-after.json" ||
+            fail "Live Fastly service identity/name/active version or traffic configuration changed during migration"
+    fi
 
     PHASE="destroy"
     cd "$PROJECT_DIR"

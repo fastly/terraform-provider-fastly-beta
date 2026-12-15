@@ -24,7 +24,17 @@ planner can produce a complete diff:
 
 - Automatic registry rules with `HCLUnchanged` / `StateUnchanged` are no-ops.
 - `fastly_service_vcl` becomes `fastly_service_cdn_auto`, with a Terraform
-  `moved` block in the same module.
+  `moved` block in the same module. The label and meta-arguments (`count`,
+  `for_each`, `provider`, `depends_on`, `lifecycle`) are kept, and the single
+  `moved` block covers every instance. The provider's `MoveState` carries the
+  top-level `default_host`, `default_ttl`, `http3`, `stale_if_error` and
+  `stale_if_error_ttl` values into the `settings` block when any differs from
+  the API default, so a service that configured none of them gets no `settings`
+  block. Lifecycle attributes at their defaults
+  (`activate = true`, `stage = false`, an empty or `null` `version_comment`) are
+  removed. `activate = false`, `stage = true`, a non-empty `version_comment`, and
+  any of these set from a non-literal expression block the whole plan before
+  anything is written, even when other services in the project could migrate.
 - `fastly_service_compute` becomes `fastly_service_compute_auto`, with a
   Terraform `moved` block in the same module. The provider's
   `MoveState` copies the service ID, `force_destroy` and `reuse`; `activate = false`,
@@ -487,10 +497,14 @@ and versionless content before and after migration.
 The following are deliberately blocked before any write:
 
 - Removed lifecycle outputs without a verified equivalent.
-- CDN `settings` output references (including `default_ttl` and `http3`).
-  Although the registry describes a singleton-list path, the migrated settings
-  list is not yet guaranteed to be populated by the provider state mover.
-  This applies even if the legacy setting is explicitly configured.
+- CDN `settings` output references (`default_host`, `default_ttl`, `http3`,
+  `stale_if_error`, `stale_if_error_ttl`) when the legacy service does not
+  configure any of those settings, or configures them only as `null`: the
+  migrated service has no `settings` block to read from. When at least one is
+  configured, references are rewritten to `settings[0].<attribute>`; splat
+  references remain blocked. A setting written at its default value counts as
+  configured, but state cannot show that, so the first plan makes one in-place
+  update that adds the `settings` block.
 - Conflicting or indexed pre-existing moves, imports/removals targeting a
   migrated address, and possibly conflicting module-qualified state addresses.
   An exact existing module-local whole-resource move is preserved.

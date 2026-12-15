@@ -73,6 +73,12 @@ func (e NestAttribute) apply(source []byte, filename string) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
+		// A statically null attribute is the same as an omitted one, so it is
+		// dropped rather than creating a block that would reset the settings.
+		if IsStaticNull(original.Expr) {
+			edits = append(edits, replacement{start: start, end: end})
+			continue
+		}
 
 		var insertPos int
 		var newIndent string

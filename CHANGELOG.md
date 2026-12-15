@@ -6,6 +6,7 @@
 
 - feat(migration): upgrade managed CDN dictionary items at their existing Terraform address and safely forget unmanaged items while preserving remote values ([#286](https://github.com/fastly/terraform-provider-fastly-beta/pull/286))
 - feat(migration): move managed CDN ACL entries with their service and safely forget unmanaged collections while preserving remote entries ([#285](https://github.com/fastly/terraform-provider-fastly-beta/pull/285))
+- feat(migration): move the top-level `default_host`, `default_ttl`, `http3`, `stale_if_error` and `stale_if_error_ttl` of `fastly_service_vcl` into the `settings` block of `fastly_service_cdn_auto`, and rewrite references to them as `settings[0].<attribute>` ([#284](https://github.com/fastly/terraform-provider-fastly-beta/pull/284))
 - feat(migration): migrate managed Config Store entries to items and safely forget unmanaged entries while preserving existing stores and values ([#282](https://github.com/fastly/terraform-provider-fastly-beta/pull/282))
 - feat(migration): prompt before forgetting the Compute ACL entries resource when `manage_entries` is `false` or omitted, preserving all prefixes and actions in Fastly ([#277](https://github.com/fastly/terraform-provider-fastly-beta/pull/277))
 - test(migration): verify explicitly managed Image Optimizer default settings migrate unchanged from legacy VCL to CDN Auto, with state mover unit tests and a live `io-settings` E2E scenario ([#272](https://github.com/fastly/terraform-provider-fastly-beta/pull/272))

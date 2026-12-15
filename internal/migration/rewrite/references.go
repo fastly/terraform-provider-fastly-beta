@@ -13,21 +13,47 @@ import (
 )
 
 // ReferenceTarget describes an enabled resource conversion in one module.
-// Settings is reserved for a proven provider-side singleton settings migration.
+// Settings reports that the migrated service carries a settings block, which
+// is what lets a reference to a legacy top-level setting resolve to
+// settings[0].
 type ReferenceTarget struct {
 	To       string
 	Settings bool
 	Indexed  bool // count or for_each is present on the declaration
 }
 
-// ResourceReferenceTarget records the source instance shape. The current
-// CDN mover does not hydrate the optional settings list before Read, so even
-// explicitly configured legacy settings cannot yet authorize output rewrites.
-// Settings must remain false until provider-side no-op migration is proven.
+// legacySettingsAttributes are the top-level service settings that the CDN
+// resource nests in its settings block.
+var legacySettingsAttributes = []string{"default_host", "default_ttl", "http3", "stale_if_error", "stale_if_error_ttl"}
+
+// ResourceReferenceTarget records the source instance shape. The rewritten
+// configuration has a settings block exactly when one of the top-level settings
+// is configured with a value other than null, so only then can a reference to
+// them resolve.
 func ResourceReferenceTarget(to string, block *hclsyntax.Block) ReferenceTarget {
 	return ReferenceTarget{
-		To: to, Indexed: block.Body.Attributes["count"] != nil || block.Body.Attributes["for_each"] != nil,
+		To:       to,
+		Settings: configuresLegacySettings(block),
+		Indexed:  block.Body.Attributes["count"] != nil || block.Body.Attributes["for_each"] != nil,
 	}
+}
+
+// IsStaticNull reports whether an expression is null without evaluating any
+// reference, including when it is parenthesized. It is the single definition of
+// an omitted value shared by reference resolution and the attribute writers.
+func IsStaticNull(expr hclsyntax.Expression) bool {
+	value, diags := expr.Value(nil)
+	return !diags.HasErrors() && value.IsKnown() && value.IsNull()
+}
+
+func configuresLegacySettings(block *hclsyntax.Block) bool {
+	for _, name := range legacySettingsAttributes {
+		attr := block.Body.Attributes[name]
+		if attr != nil && !IsStaticNull(attr.Expr) {
+			return true
+		}
+	}
+	return false
 }
 
 // ReferenceOccurrence describes a matched reference using module-local addresses.
