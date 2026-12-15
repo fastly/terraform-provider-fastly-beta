@@ -475,7 +475,7 @@ resource "fastly_service_vcl" "demo" {
 	}
 }
 
-func TestAnalyzeRenamedVersionlessResourceParityBlocker(t *testing.T) {
+func TestAnalyzeConfigStoreEntriesMissingParent(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
@@ -487,8 +487,8 @@ func TestAnalyzeRenamedVersionlessResourceParityBlocker(t *testing.T) {
 	if !ok {
 		t.Fatalf("Findings = %#v, want resource-configstore-entries blocker", result.Findings)
 	}
-	if !strings.Contains(finding.Remediation, "renamed versionless resources") {
-		t.Fatalf("Remediation = %q, want state-migration prerequisite", finding.Remediation)
+	if !strings.Contains(finding.Message, "store_id") {
+		t.Fatalf("Message = %q, want missing store_id diagnostic", finding.Message)
 	}
 }
 

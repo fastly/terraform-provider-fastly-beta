@@ -76,7 +76,7 @@ func moveManagedEntries(ctx context.Context, req resource.MoveStateRequest, resp
 		}
 	}
 	resp.Diagnostics.Append(resp.TargetState.Set(ctx, Model{ID: old.ID, ACLID: old.ACLID, Entries: old.Entries})...)
-	legacystate.MarkACLMove(ctx, resp)
+	legacystate.ComputeACLMove.Mark(ctx, resp)
 }
 
 func (old legacyEntriesState) validIdentity() bool {
@@ -88,5 +88,5 @@ var _ resource.ResourceWithModifyPlan = (*Resource)(nil)
 
 // ModifyPlan requires a state-only transition for the initial SDKv2 move.
 func (*Resource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
-	legacystate.CheckACLPlan(ctx, req, resp)
+	legacystate.ComputeACLMove.CheckPlan(ctx, req, resp)
 }

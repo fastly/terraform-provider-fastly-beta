@@ -40,6 +40,7 @@ func (r *Resource) Metadata(_ context.Context, req resource.MetadataRequest, res
 
 func (r *Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version:     1,
 		Description: "Provides a Config Store, a versionless container for key-value data that is accessible to Compute services during request processing.",
 		Attributes:  ResourceAttributes(),
 	}

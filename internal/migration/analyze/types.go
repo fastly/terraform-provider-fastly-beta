@@ -71,8 +71,8 @@ type ProviderRequirement struct {
 
 // Result is the complete, read-only preflight result for a Terraform working directory.
 type Result struct {
-	ACLForgets []rewrite.ACLForget
-	// SourceDigests binds offline ACL decisions to the HCL consumed by the writer.
+	CollectionForgets []rewrite.CollectionForget
+	// SourceDigests binds offline collection ownership decisions to the HCL consumed by the writer.
 	SourceDigests        map[string][sha256.Size]byte
 	Root                 string
 	Modules              []string
@@ -113,6 +113,7 @@ func (r Result) WarningCount() int {
 func (r *Result) sort() {
 	sort.Strings(r.Modules)
 	sort.Strings(r.Files)
+	sort.Slice(r.CollectionForgets, func(i, j int) bool { return r.CollectionForgets[i].Address() < r.CollectionForgets[j].Address() })
 	sort.Slice(r.ProviderRequirements, func(i, j int) bool {
 		left, right := r.ProviderRequirements[i], r.ProviderRequirements[j]
 		if lessRange(left.Range, right.Range) {

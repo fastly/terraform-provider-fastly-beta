@@ -47,7 +47,7 @@ type parsedFile struct {
 }
 
 type analysisState struct {
-	aclOwners        map[string]string
+	collectionOwners map[string]string
 	root             string
 	result           Result
 	files            []parsedFile
@@ -99,10 +99,10 @@ func (a *Analyzer) Analyze(ctx context.Context, workingDir string) (Result, erro
 		}
 		a.analyzeFile(state, file)
 	}
-	if state.aclOwners == nil {
+	if state.collectionOwners == nil {
 		state.result.SourceDigests = nil
 	}
-	checkACLForgets(state)
+	checkCollectionForgets(state)
 	checkSnippetOwnership(state)
 	a.findReferences(state)
 	a.checkSourceProviderVersion(state)
@@ -292,7 +292,7 @@ func (a *Analyzer) analyzeFile(state *analysisState, parsed parsedFile) {
 
 	for _, block := range body.Blocks {
 		if block.Type == "removed" {
-			inspectACLRemoval(state, parsed, block)
+			inspectCollectionRemoval(state, parsed, block)
 		}
 		if len(block.Labels) != 2 {
 			continue
@@ -493,9 +493,10 @@ func (a *Analyzer) analyzeResource(
 		return
 	}
 
-	if resourceType == "fastly_compute_acl_entries" {
+	family, collection := collectionFamilies[resourceType]
+	if collection {
 		address := resourceType + "." + resourceName
-		forget, problem := classifyComputeACL(state, moduleDir, block)
+		forget, problem := classifyCollection(state, moduleDir, block, family)
 		if problem != "" {
 			state.result.Findings = append(state.result.Findings, Finding{
 				Severity: SeverityError, RuleID: rule.ID, Range: block.TypeRange, Message: address + ": " + problem,
@@ -503,18 +504,18 @@ func (a *Analyzer) analyzeResource(
 			return
 		}
 		if forget != nil {
-			state.result.ACLForgets = append(state.result.ACLForgets, *forget)
+			state.result.CollectionForgets = append(state.result.CollectionForgets, *forget)
 			state.result.Findings = append(state.result.Findings, Finding{
 				Severity: SeverityWarning, RuleID: rule.ID, Range: block.TypeRange,
-				Message: address + ": Terraform will forget this unmanaged collection with destroy = false when moving its ACL. " +
-					"Existing entries will remain unchanged in Fastly. If Terraform recreates this ACL, it will no longer populate it with the originally configured entries. " +
-					"Offline analysis cannot verify state. Check the parent move and forget in the Terraform plan.",
+				Message: address + ": Terraform will forget this unmanaged collection with destroy = false during migration. " +
+					"Existing entries will remain unchanged in Fastly. If Terraform recreates this " + family.noun + ", it will no longer populate it with the originally configured entries. " +
+					"Offline analysis cannot verify state. Check the parent identity and forget action in the Terraform plan.",
 			})
 			return
 		}
 		state.result.Findings = append(state.result.Findings, Finding{
 			Severity: SeverityWarning, RuleID: rule.ID, Range: block.TypeRange,
-			Message: address + ": future externally added prefixes will remain unmanaged. Offline analysis cannot verify state. Apply only a reviewed plan with no remote changes.",
+			Message: address + ": future externally added " + family.members + " will remain unmanaged. Offline analysis cannot verify state. Apply only a reviewed plan with no remote changes.",
 		})
 	}
 	a.applyRule(state, rule, block.TypeRange, resourceType, resourceName)
@@ -534,7 +535,7 @@ func (a *Analyzer) analyzeResource(
 		state.referenceTargets[moduleDir][address] = rewrite.ResourceReferenceTarget(rule.Target+"."+resourceName, block)
 	}
 
-	if (resourceType == "fastly_compute_acl_entries" ||
+	if (collection || resourceType == "fastly_configstore" ||
 		strings.HasPrefix(resourceType, "fastly_ngwaf_") ||
 		strings.HasPrefix(resourceType, "fastly_ai_runtime_control_")) &&
 		rule.Support == compatibility.SupportAutomatic {

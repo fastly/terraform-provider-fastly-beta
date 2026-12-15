@@ -59,7 +59,7 @@ func TestComputeACLTargetScope(t *testing.T) {
 				requireBlockedACLWrite(t, dir)
 				return
 			}
-			if result.Blocked() || len(result.Moves)+len(result.Analysis.ACLForgets) != 2 {
+			if result.Blocked() || len(result.Moves)+len(result.Analysis.CollectionForgets) != 2 {
 				t.Fatalf("unexpected migration: %+v, %+v", result.Analysis.Findings, result.Issues)
 			}
 			if _, changed := changedFiles(result)[path]; changed {

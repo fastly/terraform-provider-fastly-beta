@@ -80,7 +80,7 @@ func (r *Resource) Create(ctx context.Context, req resource.CreateRequest, resp 
 }
 
 func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	defer legacystate.CheckACLRefresh(ctx, req, resp)
+	defer legacystate.ComputeACLMove.CheckRefresh(ctx, req, resp)
 
 	var state Model
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)

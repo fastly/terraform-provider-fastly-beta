@@ -18,6 +18,10 @@ func main() {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
+		case "/resources/stores/config/abc123":
+			fmt.Fprint(w, `{"id":"abc123","name":"migration_store"}`)
+		case "/resources/stores/config/abc123/items":
+			fmt.Fprint(w, `[{"store_id":"abc123","item_key":"greeting","item_value":"fixture-private-value"},{"store_id":"abc123","item_key":"blank","item_value":""}]`)
 		case "/resources/acls/abc123":
 			fmt.Fprint(w, `{"id":"abc123","name":"example"}`)
 		case "/resources/acls/abc123/entries":
