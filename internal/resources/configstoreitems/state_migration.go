@@ -62,7 +62,11 @@ func moveManagedEntries(ctx context.Context, req resource.MoveStateRequest, resp
 		return
 	}
 	if !old.validIdentity() {
-		legacystate.AddMoveError(&resp.Diagnostics, source, "has an invalid store ID or a collection ID that does not match `store_id/entries`", target, importWith)
+		resp.Diagnostics.AddError("Cannot migrate "+source,
+			"The store ID is invalid or the collection ID does not match `<store_id>/entries`. "+
+				"Verify the store ID independently in Fastly and back up the Terraform state. "+
+				"For manual recovery, use `terraform state list` to find the exact legacy entries address and `terraform state rm` to forget that address. "+
+				"If Terraform should manage the collection, import `"+target+"` with "+importWith+".")
 		return
 	}
 	for key, value := range old.Entries.Elements() {

@@ -58,7 +58,6 @@ func TestConfigStoreEntriesMoveStateRejectsUnsafeState(t *testing.T) {
 		{"false", "false", "{}", "abc/entries", 0},
 		{"null ownership", "null", "{}", "abc/entries", 0},
 		{"missing map", "true", "null", "abc/entries", 0},
-		{"wrong parent", "true", "{}", "other/entries", 0},
 		{"null value", "true", `{"key":null}`, "abc/entries", 0},
 		{"empty key", "true", `{"":"value"}`, "abc/entries", 0},
 		{"unsupported version", "true", "{}", "abc/entries", 1},
@@ -73,6 +72,27 @@ func TestConfigStoreEntriesMoveStateRejectsUnsafeState(t *testing.T) {
 				t.Fatal("expected rejected move")
 			}
 		})
+	}
+}
+
+func TestConfigStoreInvalidCollectionIDRecovery(t *testing.T) {
+	server := domainTestServer(t)
+	const raw = `{"id":"other/entries","store_id":"abc","manage_entries":true,"entries":{}}`
+	resp, err := moveDomainRPC(server, "fastly_configstore_entries", "fastly_configstore_items", 0, raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rpcHasError(resp.Diagnostics) || len(resp.Diagnostics) != 1 {
+		t.Fatalf("expected an invalid identity error, got %v", resp.Diagnostics)
+	}
+	detail := resp.Diagnostics[0].Detail
+	for _, want := range []string{"back up", "terraform state rm", "<store_id>/items", "adopt every existing key"} {
+		if !strings.Contains(detail, want) {
+			t.Errorf("recovery diagnostic missing %q: %s", want, detail)
+		}
+	}
+	if strings.Contains(detail, "removed") {
+		t.Errorf("invalid legacy identity cannot use the removed block: %s", detail)
 	}
 }
 
