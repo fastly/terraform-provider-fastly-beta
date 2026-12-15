@@ -53,10 +53,11 @@ for mode in true false omitted; do
     terraform validate
     items='{"bootstrap":"fixture-private-value","blank":""}'
     cq=fastly_service_dictionary_items.members
+    # Cover both empty and null unmanaged maps in persisted SDKv2 state.
     jq --argjson items "$items" --arg mode "$mode" '
       .resources += [{type:"fastly_service_dictionary_items",name:"members",mode:"managed",provider:.resources[0].provider,
         instances:[{schema_version:0, attributes:{id:"SID123/D1",service_id:"SID123",dictionary_id:"D1",
-          manage_items:($mode=="true"),items:(if $mode=="true" then $items else {} end)}}]}]' "$data/legacy.tfstate.json" >original.json
+          manage_items:($mode=="true"),items:(if $mode=="true" then $items elif $mode=="omitted" then null else {} end)}}]}]' "$data/legacy.tfstate.json" >original.json
     if [[ "$mode" == true ]]; then
         cp original.json terraform.tfstate
         reject_plan 'migration requires refresh|Unverified dictionary items migration' -refresh=false
@@ -102,7 +103,7 @@ for mode in true false omitted; do
         jq --slurpfile sdk original.json '(.resources[]|select(.type=="fastly_service_dictionary_items"))=$sdk[0].resources[-1]' terraform.tfstate >legacy-child.json
         cp legacy-child.json terraform.tfstate
         reject_plan 'Unverified dictionary items migration' -refresh=false
-        jq '(.resources[]|select(.type=="fastly_service_dictionary_items").instances[0].attributes) |= (.manage_items=false | .items={})' legacy-child.json >terraform.tfstate
+        jq '(.resources[]|select(.type=="fastly_service_dictionary_items").instances[0].attributes) |= (.manage_items=false | .items=null)' legacy-child.json >terraform.tfstate
         reject_plan 'Unverified dictionary items migration' -refresh=false
         # A refresh-only apply must not erase unmanaged ownership evidence.
         terraform apply -input=false -auto-approve -refresh-only >refresh-only.log

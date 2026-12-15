@@ -56,13 +56,17 @@ func upgradeV0(ctx context.Context, req resource.UpgradeStateRequest, resp *reso
 	service, dict := old.ServiceID.ValueString(), old.DictionaryID.ValueString()
 	if service == "" || dict == "" || strings.TrimSpace(service) != service || strings.TrimSpace(dict) != dict ||
 		strings.Contains(service+dict, "/") || old.ID.ValueString() != resourceID(service, dict) ||
-		old.Manage.IsUnknown() || old.Items.IsNull() || old.Items.IsUnknown() {
+		old.Manage.IsUnknown() || old.Items.IsUnknown() || (old.Manage.ValueBool() && old.Items.IsNull()) {
 		resp.Diagnostics.AddError("Incompatible legacy dictionary state", "Verify the service ID, dictionary ID, collection ID, ownership and refreshed item map with the SDKv2 provider.")
 		return
 	}
 	if !old.Manage.ValueBool() && len(old.Items.Elements()) != 0 {
 		resp.Diagnostics.AddError("Unrefreshed unmanaged dictionary items", "Persist a reviewed SDKv2 refresh-only plan so the unmanaged items map is empty before forgetting the collection.")
 		return
+	}
+	// A null SDKv2 map with verified false ownership also represents no owned keys.
+	if old.Items.IsNull() {
+		model.Items = types.MapValueMust(types.StringType, nil)
 	}
 	if len(old.Items.Elements()) > fastly.MaximumDictionarySize {
 		resp.Diagnostics.AddError("Invalid legacy dictionary items", "The managed map exceeds the dictionary item limit.")

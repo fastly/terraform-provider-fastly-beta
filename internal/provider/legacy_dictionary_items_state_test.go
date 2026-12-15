@@ -20,6 +20,10 @@ func TestDictionaryItemsUpgrade(t *testing.T) {
 		{"managed", "true", `{"k":"private-value","blank":""}`, "svc/dict", true},
 		{"managed empty", "true", "{}", "svc/dict", true},
 		{"unmanaged", "false", "{}", "svc/dict", true},
+		{"unmanaged null items", "false", "null", "svc/dict", true},
+		{"unmanaged omitted items", "false", "", "svc/dict", true},
+		{"unmanaged null items invalid ID", "false", "null", "other/dict", false},
+		{"managed omitted items", "true", "", "svc/dict", false},
 		{"native v0", "", "{\"k\":\"native\"}", "svc/dict", true},
 		{"unknown ownership", "null", "{}", "svc/dict", false},
 		{"unrefreshed unmanaged", "false", `{"k":"seed"}`, "svc/dict", false},
@@ -28,7 +32,10 @@ func TestDictionaryItemsUpgrade(t *testing.T) {
 		{"null member", "true", `{"k":null}`, "svc/dict", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			raw := map[string]any{"id": tc.id, "service_id": "svc", "dictionary_id": "dict", "items": json.RawMessage(tc.items)}
+			raw := map[string]any{"id": tc.id, "service_id": "svc", "dictionary_id": "dict"}
+			if tc.items != "" {
+				raw["items"] = json.RawMessage(tc.items)
+			}
 			if tc.mode != "" {
 				raw["manage_items"] = json.RawMessage(tc.mode)
 			}
@@ -48,7 +55,10 @@ func TestDictionaryItemsUpgrade(t *testing.T) {
 				require.Equal(t, w, v)
 			}
 			var want map[string]string
-			require.NoError(t, json.Unmarshal([]byte(tc.items), &want))
+			if tc.items != "" {
+				require.NoError(t, json.Unmarshal([]byte(tc.items), &want))
+			}
+			require.False(t, attrs["items"].IsNull())
 			var got map[string]tftypes.Value
 			require.NoError(t, attrs["items"].As(&got))
 			require.Len(t, got, len(want))
