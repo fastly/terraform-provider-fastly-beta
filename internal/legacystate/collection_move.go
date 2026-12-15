@@ -3,15 +3,16 @@ package legacystate
 import (
 	"context"
 
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 )
 
 // MoveGuard protects a resource until its first state-only migration plan.
-type MoveGuard struct{ key, label string }
+type MoveGuard struct{ key, label, members string }
 
 var (
-	ComputeACLMove  = MoveGuard{"fastly_compute_acl_move", "Compute ACL"}
-	ConfigStoreMove = MoveGuard{"fastly_configstore_move", "Config Store"}
+	ComputeACLMove  = MoveGuard{key: "fastly_compute_acl_move", label: "Compute ACL", members: "managed prefixes and actions"}
+	ConfigStoreMove = MoveGuard{key: "fastly_configstore_move", label: "Config Store", members: "managed keys and values"}
 )
 
 const (
@@ -42,6 +43,12 @@ func (g MoveGuard) Pending(ctx context.Context, req resource.ReadRequest, resp *
 	return string(stage) == movePending
 }
 
+// AddDriftError names the identity and managed data to verify without printing their values.
+func (g MoveGuard) AddDriftError(diags *diag.Diagnostics) {
+	diags.AddError(g.label+" changed during migration",
+		"Refresh the original SDKv2 configuration and verify the "+g.label+" ID and its "+g.members+". Retry from a clean legacy plan.")
+}
+
 // CheckRefresh runs after Read has filtered out unowned members. The first
 // refresh must preserve the moved state. Retire the marker on the next refresh
 // so drift after the saved move can be reconciled as usual.
@@ -58,8 +65,7 @@ func (g MoveGuard) CheckRefresh(ctx context.Context, req resource.ReadRequest, r
 	switch string(stage) {
 	case movePending:
 		if !req.State.Raw.Equal(resp.State.Raw) {
-			resp.Diagnostics.AddError(g.label+" changed during migration",
-				"Refresh the original SDKv2 configuration and review the parent and its managed members. Retry from a clean legacy plan.")
+			g.AddDriftError(&resp.Diagnostics)
 			return
 		}
 		next = []byte(moveRefreshed)

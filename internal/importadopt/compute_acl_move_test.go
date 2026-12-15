@@ -40,6 +40,7 @@ func TestComputeACLMoveGuardsOnlyInitialTransition(t *testing.T) {
 	})
 	require.NoError(t, err)
 	checkError(missing.Diagnostics, "Compute ACL changed during migration")
+	require.Contains(t, missing.Diagnostics[0].Detail, "Compute ACL ID and its managed prefixes and actions")
 
 	api.members = []string{owned, external}
 	first := read(t, server, c, moved.TargetState, moved.TargetPrivate)

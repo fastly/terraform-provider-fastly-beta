@@ -145,7 +145,7 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 		// SDKv2 managed the entire map. At the handoff the full inventory
 		// must match, including keys that appeared since the SDKv2 refresh.
 		if legacystate.ConfigStoreMove.Pending(ctx, req, resp) && !maps.Equal(remote, managed) {
-			resp.Diagnostics.AddError("Config Store changed during migration", "The current store contents differ from the managed legacy state. Review drift with the SDKv2 provider and retry from a clean plan.")
+			legacystate.ConfigStoreMove.AddDriftError(&resp.Diagnostics)
 			return
 		}
 		state.Items = flattenItems(ctx, filterManagedRemoteItems(remote, managed), &resp.Diagnostics)
