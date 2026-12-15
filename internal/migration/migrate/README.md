@@ -836,7 +836,8 @@ managed ownership.
 Use a root-module `fastly_configstore_entries` collection with a direct
 `store_id = fastly_configstore.<name>.id` reference. The supported parent
 declares `name` and may explicitly set `force_destroy = false`. The CLI removes
-that legacy attribute. An enabled or unresolved deletion policy blocks the write.
+that legacy attribute. The target provider checks that the store is empty before
+deleting it. An enabled or unresolved deletion policy blocks the write.
 Use the SDKv2 source range `>= 10.3.0, < 20.0.0`,
 back up state and establish a clean refreshed legacy plan in each workspace.
 The CLI reads configuration and the lock file offline.

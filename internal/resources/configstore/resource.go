@@ -157,11 +157,34 @@ func (r *Resource) Delete(ctx context.Context, req resource.DeleteRequest, resp 
 
 	storeID := state.ID.ValueString()
 
+	// Preserve the SDKv2 default deletion policy for all stores, including
+	// stores whose remaining keys are managed outside Terraform.
+	items, err := r.client.ListConfigStoreItems(ctx, &fastly.ListConfigStoreItemsInput{StoreID: storeID})
+	if err != nil {
+		if errors.IsNotFound(err) {
+			// A missing item listing alone does not establish that the store is gone.
+			_, parentErr := r.client.GetConfigStore(ctx, &fastly.GetConfigStoreInput{StoreID: storeID})
+			if errors.IsNotFound(parentErr) {
+				return
+			}
+		}
+		resp.Diagnostics.AddError("Cannot verify that the Config Store is empty", err.Error())
+		return
+	}
+	if items == nil {
+		resp.Diagnostics.AddError("Cannot verify that the Config Store is empty", "Fastly returned no item list. Retry once the store contents can be verified.")
+		return
+	}
+	if len(items) > 0 {
+		resp.Diagnostics.AddError("Cannot delete a non-empty Config Store", "Remove the remaining keys only if you intend to delete this store, then retry.")
+		return
+	}
+
 	tflog.Debug(ctx, "Deleting Fastly Config Store", map[string]any{
 		"id": storeID,
 	})
 
-	err := r.client.DeleteConfigStore(ctx, &fastly.DeleteConfigStoreInput{
+	err = r.client.DeleteConfigStore(ctx, &fastly.DeleteConfigStoreInput{
 		StoreID: storeID,
 	})
 	if err != nil && !errors.IsNotFound(err) {
