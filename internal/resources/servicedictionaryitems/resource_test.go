@@ -32,7 +32,7 @@ func TestSchema(t *testing.T) {
 	var resp resource.SchemaResponse
 	r.Schema(context.Background(), resource.SchemaRequest{}, &resp)
 
-	require.Len(t, resp.Schema.Attributes, 4)
+	require.Len(t, resp.Schema.Attributes, 5)
 
 	id, ok := resp.Schema.Attributes["id"].(resourceschema.StringAttribute)
 	require.True(t, ok)

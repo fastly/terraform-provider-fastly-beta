@@ -20,13 +20,20 @@ import (
 func classifyCollection(state *analysisState, moduleDir string, b *hclsyntax.Block, family collectionFamily) (*rewrite.CollectionForget, string) {
 	managed := false // SDKv2 default
 	wantAttrs := 2
-	if flag := b.Body.Attributes["manage_entries"]; flag != nil {
+	flagName := "manage_entries"
+	if b.Labels[0] == dictionaryItems {
+		flagName = "manage_items"
+	}
+	if flag := b.Body.Attributes[flagName]; flag != nil {
 		wantAttrs++
 		var known bool
 		managed, known = staticBool(flag.Expr)
 		if !known || len(flag.Expr.Variables()) != 0 {
-			return nil, "manage_entries cannot be resolved offline. Verify ownership in each workspace before using a constant true or false. Do not infer ownership from a variable default."
+			return nil, flagName + " cannot be resolved offline. Verify ownership in each workspace before using a constant true or false. Do not infer ownership from a variable default."
 		}
+	}
+	if b.Labels[0] == dictionaryItems {
+		return classifyDictionaryItems(state, moduleDir, b, managed)
 	}
 	if b.Labels[0] == "fastly_service_acl_entries" {
 		return classifyCDNACLEntries(state, moduleDir, b, managed, wantAttrs)

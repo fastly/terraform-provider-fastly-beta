@@ -424,7 +424,7 @@ target plan for the service move, unchanged outputs and zero remote changes.
 
 The service move preserves the ACL and dictionary containers. For a separate
 `fastly_service_acl_entries` resource, see [CDN ACL entries](#cdn-acl-entries).
-Dependent dictionary item resources still require a separate state transition.
+For same-address dictionary item upgrades, see [CDN dictionary items](#cdn-dictionary-items).
 
 Run `make test-migration-cdn-containers-config` with Go, Terraform and jq for
 the offline fixture and local HTTPS test. With `FASTLY_API_TOKEN` for an
@@ -907,3 +907,54 @@ owners, and multi-instance collections require manual review.
 If interrupted, retain the generated blocks, inspect the state in the same
 backend and replan with refresh enabled. If identities or contents differ,
 compare the pre-move backup and current Fastly values before proceeding.
+
+### CDN dictionary items
+
+Run the standard offline analyze, dry-run and write commands with SDKv2
+`>= 10.3.0, < 20.0.0` selected in the source lock file. Back up state and
+establish a clean, refreshed SDKv2 plan in each affected workspace.
+The CLI supports root singleton collections whose service ID references a
+VCL service directly and whose dictionary ID selects a declared dictionary
+by name from that service. For example:
+
+```hcl
+service_id    = fastly_service_vcl.demo.id
+dictionary_id = { for d in fastly_service_vcl.demo.dictionary : d.name => d.dictionary_id }["a_config"]
+```
+
+- With `manage_items = true`, the CLI removes the switch and rewrites service
+  references. The resource keeps the same Terraform address and
+  `<service_id>/<dictionary_id>` identifier. On the first full Terraform plan,
+  the provider verifies the legacy key/value map against the readable
+  dictionary. Review the parent's move and a no-op for the items. Subsequent
+  refreshes track only declared keys.
+- With false or omitted, the shared confirmation lists the dictionary items.
+  The generated `removed` block uses `destroy = false`. Review the saved
+  plan for a forget at that exact address, the original IDs, and
+  `legacy_manage_items = false` in the prior values. Terraform preserves
+  remote keys and values. A recreated dictionary will no longer receive
+  the original seed items.
+- Terraform's same-type state upgrader can see the stored SDKv2 ownership
+  switch, but cannot see a resource declaration or a requested forget.
+  The computed-only `legacy_manage_items` field carries that evidence into
+  refresh and planning. A retained declaration with unmanaged source state
+  blocks. Terraform handles an explicit forget itself, so verify the prior
+  ownership and the exact addresses before applying. Earlier Framework v0
+  state without the SDKv2 attribute keeps its existing partial ownership.
+
+To inspect dictionary actions in a saved plan without printing key/value pairs:
+
+```bash
+terraform show -json migration.tfplan | jq '
+  .resource_changes[] | select(.type == "fastly_service_dictionary_items") |
+  {address, actions: .change.actions, service_id: .change.before.service_id,
+   dictionary_id: .change.before.dictionary_id,
+   legacy_manage_items: .change.before.legacy_manage_items}'
+```
+
+If interrupted, inspect the addresses and IDs in the same backend and make a
+fresh full plan with the generated HCL still present. Verify the remaining
+state-only actions before applying. If ownership or identity differs, stop
+and compare the pre-migration backup, SDKv2 configuration, and remote
+dictionary. Import adopts every existing key. It is unnecessary for either
+supported path.

@@ -493,6 +493,13 @@ func (a *Analyzer) analyzeResource(
 		return
 	}
 
+	// An already-migrated dictionary collection retains its type and has no
+	// ownership flag. Only a verified legacy service binding can mean forget.
+	if resourceType == dictionaryItems && block.Body.Attributes["manage_items"] == nil {
+		if directServiceName(block, "fastly_service_cdn_auto") != "" {
+			return
+		}
+	}
 	family, collection := collectionFamilies[resourceType]
 	if collection {
 		address := resourceType + "." + resourceName
