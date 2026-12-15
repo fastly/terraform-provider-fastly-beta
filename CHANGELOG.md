@@ -4,6 +4,8 @@
 
 ### ENHANCEMENTS:
 
+- test(migration): verify Compute ACLs attached to a Compute service through `resource_link` migrate with the service and stay linked ([#TBD](https://github.com/fastly/terraform-provider-fastly-beta/pull/TBD))
+
 ### BUG FIXES:
 
 ### Dependencies:
