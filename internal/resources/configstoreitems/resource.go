@@ -3,12 +3,14 @@ package configstoreitems
 import (
 	"context"
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 
 	fastlyclient "github.com/fastly/terraform-provider-fastly-beta/internal/client"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/errors"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/importadopt"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/legacystate"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -99,6 +101,7 @@ func (r *Resource) Create(ctx context.Context, req resource.CreateRequest, resp 
 }
 
 func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	defer legacystate.ConfigStoreMove.CheckRefresh(ctx, req, resp)
 	var state Model
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
@@ -137,6 +140,12 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 	} else {
 		managed := expandItems(ctx, state.Items, &resp.Diagnostics)
 		if resp.Diagnostics.HasError() {
+			return
+		}
+		// SDKv2 managed the entire map. At the handoff the full inventory
+		// must match, including keys that appeared since the SDKv2 refresh.
+		if legacystate.ConfigStoreMove.Pending(ctx, req, resp) && !maps.Equal(remote, managed) {
+			legacystate.ConfigStoreMove.AddDriftError(&resp.Diagnostics)
 			return
 		}
 		state.Items = flattenItems(ctx, filterManagedRemoteItems(remote, managed), &resp.Diagnostics)

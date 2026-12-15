@@ -37,6 +37,9 @@ func containsSensitiveConfiguration(files map[string][]byte) bool {
 				_, duplicate := requiredInputs[name]
 				requiredInputs[name] = !duplicate && block.Body.Attributes["default"] == nil
 			}
+			if block.Type == "resource" && len(block.Labels) == 2 && (block.Labels[0] == "fastly_configstore_entries" || block.Labels[0] == "fastly_configstore_items") {
+				return true
+			}
 			if block.Type != "resource" || len(block.Labels) != 2 ||
 				(block.Labels[0] != "fastly_compute_acl_entries" && block.Labels[0] != "fastly_acl_entries") {
 				continue

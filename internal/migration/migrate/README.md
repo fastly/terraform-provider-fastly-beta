@@ -12,7 +12,7 @@ fastly-tf-migrate migrate --write [--backup-dir PATH] [PATH]
 mutually exclusive. Without either flag, the command returns a usage error.
 Dry-run leaves configuration and Terraform state unchanged. It returns exit
 code 0 for a complete, supported preview even when it proposes changes.
-All three commands work offline, including for Compute ACL entries. They
+All three commands work offline, including for Compute ACL and Config Store entries. They
 inspect the configuration and provider lock file without invoking Terraform,
 reading state, contacting the backend or calling Fastly.
 The initial GA CLI intentionally does not include a CI-specific `--check` mode.
@@ -830,3 +830,47 @@ provider against a local HTTPS endpoint. With an isolated
 Fastly test account, run `make test-migration-compute-acl-unmanaged-live`
 for false and omitted, and `make test-migration-compute-acl-entries-live` for
 managed ownership.
+
+### Config Store entries
+
+Use a root-module `fastly_configstore_entries` collection with a direct
+`store_id = fastly_configstore.<name>.id` reference. The supported parent
+declares `name` and may explicitly set `force_destroy = false`. The CLI removes
+that legacy attribute. The target provider checks that the store is empty before
+deleting it. An enabled or unresolved deletion policy blocks the write.
+Use the SDKv2 source range `>= 10.3.0, < 20.0.0`,
+back up state and establish a clean refreshed legacy plan in each workspace.
+The CLI reads configuration and the lock file offline.
+
+- **Managed** (`manage_entries = true`). The store keeps its address and ID.
+  The collection moves to `fastly_configstore_items`, `entries` becomes
+  `items`, and the collection ID changes from `<store_id>/entries` to
+  `<store_id>/items`. Review consumers of the old collection ID separately.
+  The initial target refresh verifies the complete legacy key/value map.
+  After migration Terraform reconciles declared keys and leaves external
+  additions unmanaged.
+- **Unmanaged** (false or omitted). The CLI retains the store and generates
+  a `removed` block with `destroy = false` for the entries address. Existing
+  keys retain their current values, including edits made after initial
+  seeding. Terraform will no longer seed those keys if the store is recreated.
+  One `forget` confirmation covers every listed unmanaged collection across
+  both Compute ACLs and Config Stores. Declining leaves all files untouched.
+
+Managed maps may be literal strings or direct root input variables. A
+workspace-dependent ownership setting, multiple owners of the same parent,
+or a reference to a collection being forgotten requires manual review. The
+CLI withholds HCL diffs for projects containing Config Store collections.
+Keep local HCL, state backups and saved Terraform plans private.
+
+Review the saved target plan in the same workspace. Verify the original store
+ID, the expected move or forget, and zero creates, updates or deletes.
+The target provider rejects a managed forget, a move from unmanaged state
+and a legacy parent with enabled `force_destroy`. For unmanaged entries,
+persist a reviewed SDKv2 refresh-only plan so prior state records the false
+ownership setting and an empty map. If interrupted, inspect the current
+addresses and generate a fresh plan with the migration blocks in place.
+Reapplying the original entries declaration after a forget can reseed keys.
+
+Run `make test-migration-configstore-entries-config` for the loopback
+Terraform tests or `make test-migration-configstore-entries-live` with
+an isolated Fastly account for the three ownership cases.

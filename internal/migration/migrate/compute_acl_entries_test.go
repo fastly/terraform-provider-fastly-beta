@@ -75,8 +75,8 @@ func TestComputeACLMixedOwnership(t *testing.T) {
 			writeConfig(t, dir, "outputs.tf", rename.Replace(aclFixture(t, "before/outputs.tf")))
 			writeConfig(t, dir, ".terraform.lock.hcl", aclFixture(t, "before/.terraform.lock.hcl"))
 			result, err := New(compatibility.Default()).Plan(t.Context(), dir)
-			if err != nil || result.Blocked() || len(result.Moves) != 3 || len(result.Analysis.ACLForgets) != 1 ||
-				result.Analysis.ACLForgets[0].Name != "members" {
+			if err != nil || result.Blocked() || len(result.Moves) != 3 || len(result.Analysis.CollectionForgets) != 1 ||
+				result.Analysis.CollectionForgets[0].Name != "members" {
 				t.Fatalf("expected both parents, managed move and unmanaged forget: %v, %v, %v", err, result.Issues, result.Analysis.Findings)
 			}
 			requireStableAfterApply(t, dir, result)

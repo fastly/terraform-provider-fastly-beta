@@ -99,10 +99,10 @@ func newMigrateCommand(config Config) *urfavecli.Command {
 				return nil
 			}
 
-			if len(result.Analysis.ACLForgets) != 0 {
+			if len(result.Analysis.CollectionForgets) != 0 {
 				// Keep the confirmation visible when the preview is redirected.
 				prompt := strictOutputWriter{Writer: command.ErrWriter}
-				if err := confirmACLForgets(config.Reader, prompt, result.Analysis.ACLForgets); err != nil {
+				if err := confirmCollectionForgets(config.Reader, prompt, result.Analysis.CollectionForgets); err != nil {
 					return err
 				}
 			}
@@ -134,7 +134,7 @@ func newMigrateCommand(config Config) *urfavecli.Command {
 
 // Confirmation follows the complete preview and precedes even backup creation.
 // Only an explicit "forget" authorizes removal of the original entry configuration.
-func confirmACLForgets(in io.Reader, out io.Writer, steps []rewrite.ACLForget) error {
+func confirmCollectionForgets(in io.Reader, out io.Writer, steps []rewrite.CollectionForget) error {
 	displayError := exitError{message: "cannot display ownership confirmation", code: exitCodeFailure}
 	const heading = `The following unmanaged collections will be removed from Terraform
 management:
@@ -144,14 +144,14 @@ management:
 		return displayError
 	}
 	for _, step := range steps {
-		if _, err := fmt.Fprintf(out, "  fastly_compute_acl_entries.%s\n", step.Name); err != nil {
+		if _, err := fmt.Fprintf(out, "  %s\n", step.Address()); err != nil {
 			return displayError
 		}
 	}
 	const confirmation = `
 Existing entries will remain unchanged in Fastly.
 
-If Terraform recreates these ACLs in the future, it will no longer
+If Terraform recreates the parent resources in the future, it will no longer
 populate them with the originally configured entries.
 
 Type 'forget' to confirm:
@@ -165,7 +165,7 @@ Type 'forget' to confirm:
 			return nil
 		}
 	}
-	return exitError{message: "ACL ownership change declined. No files written.", code: exitCodeAnalysisBlocked}
+	return exitError{message: "Collection ownership change declined. No files written.", code: exitCodeAnalysisBlocked}
 }
 
 // strictOutputWriter turns a short successful write into an error so the

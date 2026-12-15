@@ -316,6 +316,7 @@ func (p *fastlyProvider) Resources(_ context.Context) []func() resource.Resource
 		condition.NewResource,
 		configstore.NewResource,
 		configstoreitems.NewResource,
+		configstoreitems.NewLegacyResource,
 		customdashboard.NewResource,
 		dictionary.NewResource,
 		director.NewResource,

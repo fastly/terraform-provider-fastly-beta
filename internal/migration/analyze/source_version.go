@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/fastly/terraform-provider-fastly-beta/internal/migration/compatibility"
+
 	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/hcl/v2"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
@@ -41,11 +43,10 @@ func (a *Analyzer) checkSourceProviderVersion(state *analysisState) {
 		})
 	case selected.LessThan(floor):
 		state.result.Findings = append(state.result.Findings, Finding{
-			Severity: SeverityError,
-			RuleID:   rule,
-			Range:    fileStartRange(lockPath),
-			Message: fmt.Sprintf("The selected legacy fastly/fastly provider %s is older than %s, which is the first release "+
-				"that persists the %s state schema this migration supports.", selected, floor, legacy),
+			Severity:    SeverityError,
+			RuleID:      rule,
+			Range:       fileStartRange(lockPath),
+			Message:     fmt.Sprintf("The selected legacy fastly/fastly provider %s is older than %s, the minimum supported source version for %s migration.", selected, floor, legacy),
 			Remediation: upgradeRemediation(state, floor, ceiling),
 		})
 	case ceiling != nil && !selected.LessThan(ceiling):
@@ -69,9 +70,17 @@ func versionRange(floor, ceiling *version.Version) string {
 }
 
 func (a *Analyzer) sourceVersionRange(state *analysisState) (floor, ceiling *version.Version, ruleID, legacy string) {
+	var rules []compatibility.Rule
 	for _, action := range state.result.Actions {
-		rule, ok := a.registry.RuleByID(action.RuleID)
-		if !ok || rule.MinSourceProviderVersion == "" {
+		if r, ok := a.registry.RuleByID(action.RuleID); ok {
+			rules = append(rules, r)
+		}
+	}
+	for _, step := range state.result.CollectionForgets {
+		rules = append(rules, filterKind(a.registry.RulesForLegacy(step.Type), compatibility.ConstructResource)...)
+	}
+	for _, rule := range rules {
+		if rule.MinSourceProviderVersion == "" {
 			continue
 		}
 		v, err := version.NewSemver(rule.MinSourceProviderVersion)

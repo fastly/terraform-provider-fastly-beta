@@ -20,6 +20,8 @@ var serviceAutoTypes = map[string]string{
 // versionlessResourceTypes maps legacy versionless resources to their target
 // type. fastly_domain keeps its name, so only its references are rewritten.
 var versionlessResourceTypes = map[string]string{
+	"fastly_configstore":            "fastly_configstore",
+	"fastly_configstore_entries":    "fastly_configstore_items",
 	"fastly_compute_acl":            "fastly_acl",
 	"fastly_compute_acl_entries":    "fastly_acl_entries",
 	"fastly_domain":                 "fastly_domain",
@@ -394,7 +396,7 @@ func compileVersionlessResource(
 	foundResource := false
 	for _, a := range actions {
 		rule := a.rule
-		if key.typ == "fastly_compute_acl_entries" && rule.Kind == compatibility.ConstructAttribute {
+		if rule.Kind == compatibility.ConstructAttribute {
 			edit, err := compileAttribute(key, rule, target)
 			if err != nil {
 				issue(a, err.Error())
@@ -448,7 +450,7 @@ func compileVersionlessResource(
 	}
 
 	if !renamed {
-		return nil, &Move{Module: module, From: fromAddress, To: toAddress, ReferenceOnly: true}, nil
+		return edits, &Move{Module: module, From: fromAddress, To: toAddress, ReferenceOnly: true}, nil
 	}
 
 	edits = append(edits, rewrite.RenameResource{File: key.file, FromType: key.typ, ToType: target, Name: key.name})

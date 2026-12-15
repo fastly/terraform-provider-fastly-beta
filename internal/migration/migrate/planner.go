@@ -201,8 +201,8 @@ func (p *Planner) Plan(ctx context.Context, path string) (Result, error) {
 
 	// Keep every authorized move and reference rewrite. The same Terraform
 	// plan can forget an unmanaged collection and move its parent.
-	for _, step := range analysis.ACLForgets {
-		edits = append(edits, step, rewrite.AddACLRemoval{File: "migration.tf", Name: step.Name})
+	for _, step := range analysis.CollectionForgets {
+		edits = append(edits, step, rewrite.AddCollectionRemoval{File: "migration.tf", Type: step.Type, Name: step.Name})
 	}
 	plan, err := rewrite.Build(ctx, analysis.Root, edits...)
 	if err != nil {
@@ -318,7 +318,7 @@ func inspectFiles(ctx context.Context, analysis analyze.Result) (moduleIndex, []
 			return moduleIndex{}, nil, fmt.Errorf("read %q: %w", file, err)
 		}
 		if analysis.SourceDigests != nil && analysis.SourceDigests[file] != sha256.Sum256(source) {
-			return moduleIndex{}, nil, fmt.Errorf("configuration changed after ACL ownership check in %s", file)
+			return moduleIndex{}, nil, fmt.Errorf("configuration changed after collection ownership check in %s", file)
 		}
 		index.snapshots[file] = source
 		parsed, diags := hclsyntax.ParseConfig(source, file, hcl.Pos{Line: 1, Column: 1})

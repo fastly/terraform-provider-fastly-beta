@@ -247,6 +247,11 @@ func TestPlanCdnTransformsFromRegistry(t *testing.T) {
 // The entries resource also requires its parent ACL.
 func planAutomaticResourceRule(t *testing.T, dir string, rule compatibility.Rule) Result {
 	t.Helper()
+	if rule.Legacy == "fastly_configstore_entries" {
+		writeConfig(t, dir, "main.tf", configStoreFixture(t, "managed.tf"))
+		writeConfig(t, dir, ".terraform.lock.hcl", aclFixture(t, "before/.terraform.lock.hcl"))
+		return newPlan(t, dir)
+	}
 	if rule.Legacy == "fastly_compute_acl_entries" {
 		for _, name := range []string{"main.tf", ".terraform.lock.hcl"} {
 			writeConfig(t, dir, name, aclFixture(t, "before/"+name))

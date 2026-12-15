@@ -10,7 +10,7 @@ import (
 
 // WriteText writes a deterministic human-readable analysis report.
 func WriteText(writer io.Writer, result Result) error {
-	actionCount := len(result.Actions) + len(result.ACLForgets)
+	actionCount := len(result.Actions) + len(result.CollectionForgets)
 	status := "READY"
 	if !result.Migratable() {
 		status = "BLOCKED"
@@ -75,8 +75,8 @@ func WriteText(writer io.Writer, result Result) error {
 		}
 	}
 
-	for _, step := range result.ACLForgets {
-		if _, err := fmt.Fprintf(writer, "  Forget fastly_compute_acl_entries.%s from state (destroy = false)\n", step.Name); err != nil {
+	for _, step := range result.CollectionForgets {
+		if _, err := fmt.Fprintf(writer, "  Forget %s from state (destroy = false)\n", step.Address()); err != nil {
 			return err
 		}
 	}

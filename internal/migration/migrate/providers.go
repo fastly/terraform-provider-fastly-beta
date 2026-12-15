@@ -46,7 +46,7 @@ func isVersionlessDomainAddress(address string) bool {
 // The original state address remains fastly/fastly: neither -legacy nor -beta
 // is a valid target for the GA source-preserving transition.
 func compileProviderMigration(analysis analyze.Result, index moduleIndex) ([]rewrite.Edit, []Issue) {
-	if len(analysis.Actions) == 0 {
+	if len(analysis.Actions) == 0 && len(analysis.CollectionForgets) == 0 {
 		return nil, nil
 	}
 	type fileBlock struct {
@@ -73,7 +73,10 @@ func compileProviderMigration(analysis analyze.Result, index moduleIndex) ([]rew
 	// The legacy provider cannot run the state movers and upgraders, so every
 	// module that declares a resource needing one must move to the target
 	// provider, not only modules with services.
-	requiresTargetProvider := false
+	requiresTargetProvider := len(analysis.CollectionForgets) > 0
+	for _, step := range analysis.CollectionForgets {
+		infoFor(filepath.ToSlash(filepath.Dir(step.File))).active = true
+	}
 	for _, action := range analysis.Actions {
 		if action.Kind != compatibility.ConstructResource {
 			continue
@@ -83,7 +86,7 @@ func compileProviderMigration(analysis analyze.Result, index moduleIndex) ([]rew
 			requiresTargetProvider = true
 			file := displayPath(analysis.Root, action.Range.Filename)
 			infoFor(filepath.ToSlash(filepath.Dir(file))).active = true
-		case isVersionlessDomainAddress(action.From):
+		case isVersionlessDomainAddress(action.From), strings.HasPrefix(action.From, "fastly_configstore."):
 			// Rewrite an existing requirement or provider block, but do not
 			// add one to a module that may already use the target provider.
 			requiresTargetProvider = true

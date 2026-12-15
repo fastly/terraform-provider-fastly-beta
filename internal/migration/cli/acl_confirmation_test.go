@@ -4,12 +4,20 @@ import (
 	"bytes"
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
-func TestComputeACLForgetPromptListsOnlyUnmanagedAddresses(t *testing.T) {
+func TestMixedCollectionForgetPromptListsOnlyUnmanagedAddresses(t *testing.T) {
+	managedStore, err := os.ReadFile(filepath.Join("..", "migrate", "testdata", "configstore_entries", "managed.tf"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	aclWorkspace(t, "true")
+	if err := writeConfigFile("managed-store.tf", managedStore); err != nil {
+		t.Fatal(err)
+	}
 	managed, err := os.ReadFile("main.tf")
 	if err != nil {
 		t.Fatal(err)
@@ -21,6 +29,38 @@ func TestComputeACLForgetPromptListsOnlyUnmanagedAddresses(t *testing.T) {
 		}
 	}
 
+	const store = `resource "fastly_configstore" "bootstrap" { name = "bootstrap" }
+resource "fastly_configstore_entries" "first" {
+  store_id = fastly_configstore.bootstrap.id
+  entries = { private_key = "private-test-value" }
+}
+`
+	if err := writeConfigFile("store.tf", []byte(store)); err != nil {
+		t.Fatal(err)
+	}
+	before := make(map[string]string)
+	for _, file := range []string{"main.tf", "first.tf", "second.tf", "store.tf", "managed-store.tf", ".terraform.lock.hcl", "terraform.tfstate"} {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before[file] = string(data)
+	}
+	for _, args := range [][]string{{"analyze", "."}, {"migrate", "--dry-run", "."}, {"migrate", "--write", "."}} {
+		_, err := runACLCommand(t, "decline\n", args...)
+		if (err != nil) != (args[1] == "--write") {
+			t.Fatalf("%v: %v", args, err)
+		}
+		for file, want := range before {
+			data, err := os.ReadFile(file)
+			if err != nil || string(data) != want {
+				t.Fatalf("modified %s", file)
+			}
+		}
+		if _, err := os.Stat("migration.tf"); !os.IsNotExist(err) {
+			t.Fatal("unexpected migration.tf")
+		}
+	}
 	// A redirected preview must not hide the addresses being confirmed.
 	var preview, prompt bytes.Buffer
 	cmd := NewCommand(Config{Reader: strings.NewReader("forget\n"), Writer: &preview, ErrWriter: &prompt})
@@ -32,16 +72,23 @@ management:
 
   fastly_compute_acl_entries.first
   fastly_compute_acl_entries.second
+  fastly_configstore_entries.first
 
 Existing entries will remain unchanged in Fastly.
 
-If Terraform recreates these ACLs in the future, it will no longer
+If Terraform recreates the parent resources in the future, it will no longer
 populate them with the originally configured entries.
 
 Type 'forget' to confirm:
 `
 	if prompt.String() != want || strings.Contains(preview.String(), "Type 'forget' to confirm:") {
 		t.Fatalf("unexpected confirmation: %q", prompt.String())
+	}
+	if strings.Contains(preview.String(), "private-test-value") {
+		t.Fatal("value leaked in write preview")
+	}
+	if out, err := runACLCommand(t, "", "migrate", "--write", "."); err != nil || !strings.Contains(out, "no changes necessary") {
+		t.Fatalf("retry: %v", err)
 	}
 }
 

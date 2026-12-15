@@ -32,7 +32,7 @@ func TestUnmanagedComputeACLHandoff(t *testing.T) {
 			writeConfig(t, dir, ".terraform.lock.hcl", aclFixture(t, "before/.terraform.lock.hcl"))
 			result, err := New(compatibility.Default()).Plan(t.Context(), dir)
 			if err != nil || result.Blocked() || len(result.Moves) != 1 || result.Moves[0].To != "fastly_acl.example" ||
-				len(result.Analysis.ACLForgets) != 1 || result.Analysis.ACLForgets[0].Name != "members" {
+				len(result.Analysis.CollectionForgets) != 1 || result.Analysis.CollectionForgets[0].Name != "members" {
 				t.Fatalf("single pass: %v, %v, %v", err, result.Issues, result.Analysis.Findings)
 			}
 			got := changedFiles(result)
