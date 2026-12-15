@@ -4,6 +4,14 @@
 
 ### ENHANCEMENTS:
 
+### BUG FIXES:
+
+### Dependencies:
+
+## 0.3.1 (December 15, 2026)
+
+### ENHANCEMENTS:
+
 - feat(migration): upgrade managed CDN dictionary items at their existing Terraform address and safely forget unmanaged items while preserving remote values ([#286](https://github.com/fastly/terraform-provider-fastly-beta/pull/286))
 - feat(migration): move managed CDN ACL entries with their service and safely forget unmanaged collections while preserving remote entries ([#285](https://github.com/fastly/terraform-provider-fastly-beta/pull/285))
 - feat(migration): move the top-level `default_host`, `default_ttl`, `http3`, `stale_if_error` and `stale_if_error_ttl` of `fastly_service_vcl` into the `settings` block of `fastly_service_cdn_auto`, and rewrite references to them as `settings[0].<attribute>` ([#284](https://github.com/fastly/terraform-provider-fastly-beta/pull/284))
@@ -11,7 +19,7 @@
 - feat(migration): prompt before forgetting the Compute ACL entries resource when `manage_entries` is `false` or omitted, preserving all prefixes and actions in Fastly ([#277](https://github.com/fastly/terraform-provider-fastly-beta/pull/277))
 - test(migration): verify explicitly managed Image Optimizer default settings migrate unchanged from legacy VCL to CDN Auto, with state mover unit tests and a live `io-settings` E2E scenario ([#272](https://github.com/fastly/terraform-provider-fastly-beta/pull/272))
 - feat(migration): move explicitly managed Compute ACL entries with their ACL and preserve declared prefix ownership ([#274](https://github.com/fastly/terraform-provider-fastly-beta/pull/274))
-- feat(ai_runtime_control): add support for the AI Runetimes Control feature resources and data sources ([#281](https://github.com/fastly/terraform-provider-fastly-beta/pull/281))
+- feat(ai_runtime_control): add support for the AI Runtime Control feature resources and data sources ([#281](https://github.com/fastly/terraform-provider-fastly-beta/pull/281))
 - feat(backend): add `ssl_enable_pq_kex` (`true`, `false`, or `default`) to `fastly_service_backend` and `fastly_service_cdn_auto` backends to offer post-quantum key exchange on TLS 1.3 origin connections, and migrate it from `fastly_service_vcl` ([#278](https://github.com/fastly/terraform-provider-fastly-beta/pull/278))
 
 ### BUG FIXES:
@@ -19,6 +27,7 @@
 - fix(migration): preserve nested ACL and dictionary IDs, `force_destroy` and dictionary `write_only` when moving VCL services to CDN Auto
 
 ### Dependencies:
+
 - build(deps): upgrade Go from 1.26.11 to 1.26.12
 - build(deps): `github.com/fastly/go-fastly/v19` from 19.4.1 to 19.5.0 ([#280](https://github.com/fastly/terraform-provider-fastly-beta/pull/280))
 - build(deps): `golang.org/x/crypto` from 0.59.0 to 0.60.0 ([#280](https://github.com/fastly/terraform-provider-fastly-beta/pull/280))
