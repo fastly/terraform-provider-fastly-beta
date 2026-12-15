@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"math/big"
 	"os"
@@ -179,35 +180,87 @@ func TestAccFastlyDataSourceTLSPlatformCertificateIDs(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: ConfigTLSPlatformCertificateWithIDsDataSource(leafCertPEM, rootCertPEM),
-				Check: resource.ComposeTestCheckFunc(
-					func(s *terraform.State) error {
-						rs, ok := s.RootModule().Resources["fastly_tls_platform_certificate.test"]
-						if !ok {
-							return fmt.Errorf("not found: fastly_tls_platform_certificate.test")
-						}
-						certID := rs.Primary.ID
+				Check:  waitForBulkCertificateListed(client, "fastly_tls_platform_certificate.test"),
+			},
+			{
+				Config: ConfigTLSPlatformCertificateWithIDsDataSource(leafCertPEM, rootCertPEM),
+				Check: func(s *terraform.State) error {
+					rs, ok := s.RootModule().Resources["fastly_tls_platform_certificate.test"]
+					if !ok {
+						return fmt.Errorf("not found: fastly_tls_platform_certificate.test")
+					}
+					certID := rs.Primary.ID
 
-						ds, ok := s.RootModule().Resources["data.fastly_tls_platform_certificate_ids.test"]
-						if !ok {
-							return fmt.Errorf("not found: data.fastly_tls_platform_certificate_ids.test")
-						}
+					ds, ok := s.RootModule().Resources["data.fastly_tls_platform_certificate_ids.test"]
+					if !ok {
+						return fmt.Errorf("not found: data.fastly_tls_platform_certificate_ids.test")
+					}
 
-						found := false
-						for k, v := range ds.Primary.Attributes {
-							if k != "id" && v == certID {
-								found = true
-								break
-							}
+					for k, v := range ds.Primary.Attributes {
+						if k != "id" && v == certID {
+							return nil
 						}
-						if !found {
-							return fmt.Errorf("expected ids set to contain %s, got attributes %v", certID, ds.Primary.Attributes)
-						}
-						return nil
-					},
-				),
+					}
+					return fmt.Errorf("expected ids set to contain %s, got attributes %v", certID, ds.Primary.Attributes)
+				},
 			},
 		},
 	})
+}
+
+// waitForBulkCertificateListed polls until the list endpoint returns the certificate, which can lag
+// behind creation. It lets the following step's data source read see a consistent listing.
+func waitForBulkCertificateListed(client *fastly.Client, resourceName string) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		rs, ok := s.RootModule().Resources[resourceName]
+		if !ok {
+			return fmt.Errorf("not found: %s", resourceName)
+		}
+		certID := rs.Primary.ID
+
+		const timeout = 2 * time.Minute
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
+		defer cancel()
+
+		for {
+			listed, err := bulkCertificateListed(ctx, client, certID)
+			if err != nil {
+				if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+					return fmt.Errorf("certificate %s not listed by the API after %s", certID, timeout)
+				}
+				return fmt.Errorf("error listing bulk certificates: %w", err)
+			}
+			if listed {
+				return nil
+			}
+
+			select {
+			case <-ctx.Done():
+				return fmt.Errorf("certificate %s not listed by the API after %s", certID, timeout)
+			case <-time.After(5 * time.Second):
+			}
+		}
+	}
+}
+
+func bulkCertificateListed(ctx context.Context, client *fastly.Client, certID string) (bool, error) {
+	for page := 1; ; page++ {
+		certs, err := client.ListBulkCertificates(ctx, &fastly.ListBulkCertificatesInput{
+			PageNumber: page,
+			PageSize:   50,
+		})
+		if err != nil {
+			return false, err
+		}
+		if len(certs) == 0 {
+			return false, nil
+		}
+		for _, c := range certs {
+			if c.ID == certID {
+				return true, nil
+			}
+		}
+	}
 }
 
 func ConfigTLSPlatformCertificate(certPEM, intermediatesPEM string) string {
