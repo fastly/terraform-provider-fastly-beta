@@ -4,6 +4,14 @@
 
 ### ENHANCEMENTS:
 
+### BUG FIXES:
+
+### Dependencies:
+
+## 0.3.1 (December 15, 2026)
+
+### ENHANCEMENTS:
+
 - feat(migration): upgrade managed CDN dictionary items at their existing Terraform address and safely forget unmanaged items while preserving remote values ([#286](https://github.com/fastly/terraform-provider-fastly-beta/pull/286))
 - feat(migration): move managed CDN ACL entries with their service and safely forget unmanaged collections while preserving remote entries ([#285](https://github.com/fastly/terraform-provider-fastly-beta/pull/285))
 - feat(migration): move the top-level `default_host`, `default_ttl`, `http3`, `stale_if_error` and `stale_if_error_ttl` of `fastly_service_vcl` into the `settings` block of `fastly_service_cdn_auto`, and rewrite references to them as `settings[0].<attribute>` ([#284](https://github.com/fastly/terraform-provider-fastly-beta/pull/284))
@@ -19,6 +27,7 @@
 - fix(migration): preserve nested ACL and dictionary IDs, `force_destroy` and dictionary `write_only` when moving VCL services to CDN Auto
 
 ### Dependencies:
+
 - build(deps): upgrade Go from 1.26.11 to 1.26.12
 - build(deps): `github.com/fastly/go-fastly/v19` from 19.4.1 to 19.5.0 ([#280](https://github.com/fastly/terraform-provider-fastly-beta/pull/280))
 - build(deps): `golang.org/x/crypto` from 0.59.0 to 0.60.0 ([#280](https://github.com/fastly/terraform-provider-fastly-beta/pull/280))
