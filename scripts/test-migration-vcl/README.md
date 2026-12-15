@@ -83,8 +83,9 @@ the HTTP/3 entitlement. Set `VCL_MIGRATION_SCENARIO=settings_defaults` (or run
 values and reference them. State cannot show that a default was written in the
 configuration, so the mover omits the settings block and the first plan makes
 one in-place update that adds it. That scenario
-requires that update to be the only change, the live settings to stay identical,
-and exactly one new active version. It needs `terraform` (1.8+), `go`, `jq`, `curl`, and
+requires the plan to differ only by the default `settings` block and values the
+plan marks as unknown, so a change to a backend or domain fails it, the live
+settings to stay identical, and exactly one new active version. It needs `terraform` (1.8+), `go`, `jq`, `curl`, and
 `cksum`, plus network access to Fastly and the legacy provider registry.
 
 Optional environment variables:

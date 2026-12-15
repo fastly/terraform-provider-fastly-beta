@@ -546,6 +546,36 @@ plan_apply_and_verify() {
     [[ -z "$unsafe" ]] ||
         fail "Migration plan contains create/update/delete/replace actions: $unsafe"
 
+    if [[ "$VCL_MIGRATION_SCENARIO" == settings_defaults ]]; then
+        # Besides the default settings block, only values the plan marks as
+        # unknown (new version numbers and computed fields) may differ. Any
+        # other change to the service, such as a backend or domain, fails.
+        jq -e '
+          def prune($v; $u):
+            if ($u | type) == "boolean" then (if $u then null else $v end)
+            elif ($u | type) == "object" and ($v | type) == "object" then
+              $v | with_entries(select(($u[.key] // false) != true)
+                                | .value = prune(.value; $u[.key] // false))
+            elif ($u | type) == "array" and ($v | type) == "array" then
+              [range(0; $v | length) as $i | prune($v[$i]; $u[$i] // false)]
+            else $v end;
+          [.resource_changes[]?
+           | select(.address == "fastly_service_cdn_auto.demo")
+           | .change as $c
+           | ($c.after_unknown // {}) as $u
+           | select(
+               (($c.before.settings // []) | length) == 0
+               and (($c.after.settings // []) | length) == 1
+               and ($c.after.settings[0]
+                 | .default_ttl == 3600 and .http3 == false
+                   and .stale_if_error == false and .stale_if_error_ttl == 43200
+                   and ((.default_host // "") == ""))
+               and (prune($c.before | del(.settings); $u) == prune($c.after | del(.settings); $u)))]
+          | length == 1
+        ' "$WORK_DIR/migration-plan.json" >/dev/null ||
+            fail "Plan changes more than adding the default settings block and computed version fields"
+    fi
+
     jq -e '
       [.resource_changes[]?
        | select(.address == "fastly_service_cdn_auto.demo"

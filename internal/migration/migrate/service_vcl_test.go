@@ -5,11 +5,13 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/hashicorp/hcl/v2"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
+	"github.com/zclconf/go-cty/cty"
 )
 
 func parseHCL(t *testing.T, name string, src []byte) *hclsyntax.Body {
@@ -470,4 +472,174 @@ output "ttl" {
 	if !strings.Contains(main, "settings {") {
 		t.Errorf("settings block missing:\n%s", main)
 	}
+}
+
+// Both spellings of a statically null setting mean the setting is omitted: the
+// attribute is dropped without creating a settings block, and a reference to it
+// has no safe target.
+func TestPlanVCLServiceTreatsStaticNullSettingsAsOmitted(t *testing.T) {
+	t.Parallel()
+	for _, spelling := range []string{"null", "(null)"} {
+		for _, referenced := range []bool{false, true} {
+			t.Run(spelling+"/referenced="+strconv.FormatBool(referenced), func(t *testing.T) {
+				t.Parallel()
+				dir := t.TempDir()
+				source := `resource "fastly_service_vcl" "demo" {
+  name        = "demo"
+  default_ttl = ` + spelling + `
+
+  domain {
+    name = "demo.example.com"
+  }
+}
+`
+				if referenced {
+					source += `
+output "ttl" {
+  value = fastly_service_vcl.demo.default_ttl
+}
+`
+				}
+				writeConfig(t, dir, "main.tf", source)
+				result := newPlan(t, dir)
+				if referenced {
+					if !result.Blocked() {
+						t.Fatalf("reference to a null setting was accepted: %#v", result.Changes)
+					}
+					return
+				}
+				if result.Blocked() {
+					t.Fatalf("plan blocked: issues=%#v findings=%#v", result.Issues, result.Analysis.Findings)
+				}
+				main := changedFile(t, result, "main.tf")
+				parseHCL(t, "main.tf", []byte(main))
+				if strings.Contains(main, "settings") || strings.Contains(main, "default_ttl") {
+					t.Errorf("null setting was kept:\n%s", main)
+				}
+			})
+		}
+	}
+}
+
+// Only the Terraform reference may change. Custom VCL held in a heredoc or in a
+// template file is customer content: it stays byte-for-byte intact, and the
+// main flag stays with the block it was set on after the blocks are sorted.
+func TestPlanVCLServiceKeepsCustomVCLWhileRewritingTemplateReference(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	const heredoc = `sub vcl_recv {
+  # $${escaped} %%{ escaped }
+  set req.http.X-Origin = "$${var}";
+  return(lookup);
+}
+`
+	const template = `sub vcl_fetch {
+  set beresp.ttl = ${ttl}s;
+  # $${literal} %%{ keep }
+}
+`
+	source := `resource "fastly_service_vcl" "other" {
+  name        = "other"
+  default_ttl = 7200
+
+  domain {
+    name = "other.example.com"
+  }
+}
+
+resource "fastly_service_vcl" "demo" {
+  name = "demo"
+
+  domain {
+    name = "demo.example.com"
+  }
+
+  vcl {
+    name    = "zeta"
+    main    = true
+    content = <<-EOT
+` + heredoc + `    EOT
+  }
+
+  vcl {
+    name    = "alpha"
+    main    = false
+    content = templatefile("${path.module}/alpha.vcl.tftpl", {
+      ttl = fastly_service_vcl.other.default_ttl
+    })
+  }
+}
+`
+	writeConfig(t, dir, "main.tf", source)
+	writeConfig(t, dir, "alpha.vcl.tftpl", template)
+
+	result := newPlan(t, dir)
+	if result.Blocked() {
+		t.Fatalf("plan blocked: issues=%#v findings=%#v", result.Issues, result.Analysis.Findings)
+	}
+	main := changedFile(t, result, "main.tf")
+	parseHCL(t, "main.tf", []byte(main))
+	if !strings.Contains(main, "ttl = fastly_service_cdn_auto.other.settings[0].default_ttl") {
+		t.Errorf("template argument was not rewritten:\n%s", main)
+	}
+	if !strings.Contains(main, heredoc) {
+		t.Errorf("heredoc VCL changed:\n%s", main)
+	}
+	if strings.Contains(main, "fastly_service_vcl") {
+		t.Errorf("reference to the old type remains:\n%s", main)
+	}
+	for _, change := range result.Changes {
+		if filepath.Base(change.Path) == "alpha.vcl.tftpl" {
+			t.Errorf("template file was rewritten: %#v", change)
+		}
+	}
+	got, err := os.ReadFile(filepath.Join(dir, "alpha.vcl.tftpl"))
+	if err != nil || string(got) != template {
+		t.Fatalf("template file changed (err=%v):\n%s", err, got)
+	}
+
+	body := parseHCL(t, "main.tf", []byte(main))
+	demo := resourceBlocks(body)["fastly_service_cdn_auto.demo"]
+	if demo == nil {
+		t.Fatalf("migrated service missing:\n%s", main)
+	}
+	var mains []string
+	for _, block := range demo.Body.Blocks {
+		if block.Type != "custom_vcl" {
+			continue
+		}
+		name := hclStringAttr(t, block, "name")
+		if hclBoolAttr(t, block, "main") {
+			mains = append(mains, name)
+		}
+	}
+	if !slices.Equal(mains, []string{"zeta"}) {
+		t.Errorf("main = true is on %v, want only zeta:\n%s", mains, main)
+	}
+}
+
+func hclStringAttr(t *testing.T, block *hclsyntax.Block, name string) string {
+	t.Helper()
+	attr := block.Body.Attributes[name]
+	if attr == nil {
+		t.Fatalf("%s block has no %s", block.Type, name)
+	}
+	value, diags := attr.Expr.Value(nil)
+	if diags.HasErrors() || value.Type() != cty.String {
+		t.Fatalf("%s is not a static string: %s", name, diags)
+	}
+	return value.AsString()
+}
+
+func hclBoolAttr(t *testing.T, block *hclsyntax.Block, name string) bool {
+	t.Helper()
+	attr := block.Body.Attributes[name]
+	if attr == nil {
+		return false
+	}
+	value, diags := attr.Expr.Value(nil)
+	if diags.HasErrors() || value.Type() != cty.Bool {
+		t.Fatalf("%s is not a static bool: %s", name, diags)
+	}
+	return value.True()
 }

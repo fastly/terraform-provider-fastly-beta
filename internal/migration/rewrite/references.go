@@ -38,16 +38,20 @@ func ResourceReferenceTarget(to string, block *hclsyntax.Block) ReferenceTarget 
 	}
 }
 
+// IsStaticNull reports whether an expression is null without evaluating any
+// reference, including when it is parenthesized. It is the single definition of
+// an omitted value shared by reference resolution and the attribute writers.
+func IsStaticNull(expr hclsyntax.Expression) bool {
+	value, diags := expr.Value(nil)
+	return !diags.HasErrors() && value.IsKnown() && value.IsNull()
+}
+
 func configuresLegacySettings(block *hclsyntax.Block) bool {
 	for _, name := range legacySettingsAttributes {
 		attr := block.Body.Attributes[name]
-		if attr == nil {
-			continue
+		if attr != nil && !IsStaticNull(attr.Expr) {
+			return true
 		}
-		if literal, ok := attr.Expr.(*hclsyntax.LiteralValueExpr); ok && literal.Val.IsNull() {
-			continue
-		}
-		return true
 	}
 	return false
 }

@@ -22,6 +22,7 @@ func TestResourceReferenceTarget(t *testing.T) {
 		{"stale_if_error_ttl", `stale_if_error_ttl = 100`, true, false},
 		{"explicit default value", `default_ttl = 3600`, true, false},
 		{"null only", `default_host = null`, false, false},
+		{"parenthesized null", `default_host = (null)`, false, false},
 		{"null and configured", "default_host = null\n  http3 = true", true, false},
 		{"count", "count = 2\n  http3 = true", true, true},
 		{"for_each", `for_each = toset(["a"])`, false, true},

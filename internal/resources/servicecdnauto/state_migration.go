@@ -3,7 +3,7 @@ package servicecdnauto
 import (
 	"context"
 	"fmt"
-	"math"
+	"math/big"
 
 	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/gzip"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/logginghttps"
@@ -325,8 +325,13 @@ func moveLegacyServiceVCLState(ctx context.Context, req resource.MoveStateReques
 	resp.Diagnostics.Append(resp.TargetState.SetAttribute(ctx, path.Root("id"), sourceID)...)
 	resp.Diagnostics.Append(resp.TargetState.SetAttribute(ctx, path.Root("force_destroy"), sourceForceDestroy)...)
 	resp.Diagnostics.Append(resp.TargetState.SetAttribute(ctx, path.Root("reuse"), sourceReuse)...)
-	if migrated, ok := legacyServiceSettings(sourceDefaultHost, sourceDefaultTTL, sourceHTTP3, sourceStaleIfError, sourceStaleIfErrorTTL); ok {
-		resp.Diagnostics.Append(resp.TargetState.SetAttribute(ctx, path.Root("settings"), []settings.NestedModel{migrated})...)
+	migratedSettings, hasSettings, settingsErr := legacyServiceSettings(sourceDefaultHost, sourceDefaultTTL, sourceHTTP3, sourceStaleIfError, sourceStaleIfErrorTTL)
+	if settingsErr != nil {
+		resp.Diagnostics.AddError("Unsupported legacy service settings state", settingsErr.Error())
+		return
+	}
+	if hasSettings {
+		resp.Diagnostics.Append(resp.TargetState.SetAttribute(ctx, path.Root("settings"), []settings.NestedModel{migratedSettings})...)
 	}
 	// Keep only the prior endpoint names and gzip hints for the first Read.
 	if len(https) != 0 {
@@ -353,7 +358,7 @@ func moveLegacyServiceVCLState(ctx context.Context, req resource.MoveStateReques
 // State cannot show whether a default was written in the configuration, so a
 // service that sets and references a default value gets its settings block from
 // one in-place update on the first plan instead.
-func legacyServiceSettings(host types.String, ttl types.Number, http3, staleIfError types.Bool, staleTTL types.Number) (settings.NestedModel, bool) {
+func legacyServiceSettings(host types.String, ttl types.Number, http3, staleIfError types.Bool, staleTTL types.Number) (settings.NestedModel, bool, error) {
 	migrated := settings.NestedModel{
 		DefaultHost:     types.StringValue(settings.DefaultDefaultHost),
 		DefaultTTL:      types.Int64Value(settings.DefaultDefaultTTL),
@@ -366,7 +371,11 @@ func legacyServiceSettings(host types.String, ttl types.Number, http3, staleIfEr
 	if !host.IsNull() && !host.IsUnknown() {
 		migrated.DefaultHost = host
 	}
-	if v, ok := wholeNumber(ttl); ok {
+	v, ok, err := nonNegativeInt64("default_ttl", ttl)
+	if err != nil {
+		return migrated, false, err
+	}
+	if ok {
 		migrated.DefaultTTL = types.Int64Value(v)
 	}
 	if !http3.IsNull() && !http3.IsUnknown() {
@@ -375,20 +384,28 @@ func legacyServiceSettings(host types.String, ttl types.Number, http3, staleIfEr
 	if !staleIfError.IsNull() && !staleIfError.IsUnknown() {
 		migrated.StaleIfError = staleIfError
 	}
-	if v, ok := wholeNumber(staleTTL); ok {
+	v, ok, err = nonNegativeInt64("stale_if_error_ttl", staleTTL)
+	if err != nil {
+		return migrated, false, err
+	}
+	if ok {
 		migrated.StaleIfErrorTTL = types.Int64Value(v)
 	}
 
-	return migrated, !migrated.ModelsEqual(defaults)
+	return migrated, !migrated.ModelsEqual(defaults), nil
 }
 
-func wholeNumber(n types.Number) (int64, bool) {
+// nonNegativeInt64 converts a known number exactly. A null or unknown number is
+// absent; a known number that is fractional, negative or too large for int64
+// has no representation in the target schema and is an error.
+func nonNegativeInt64(name string, n types.Number) (int64, bool, error) {
 	if n.IsNull() || n.IsUnknown() {
-		return 0, false
+		return 0, false, nil
 	}
-	f, _ := n.ValueBigFloat().Float64()
-	if f != math.Trunc(f) || f < 0 || f > math.MaxInt32 {
-		return 0, false
+	f := n.ValueBigFloat()
+	v, accuracy := f.Int64()
+	if !f.IsInt() || accuracy != big.Exact || v < 0 {
+		return 0, false, fmt.Errorf("%s value %s is not a non-negative whole number that fits in a 64-bit integer", name, f.Text('g', -1))
 	}
-	return int64(f), true
+	return v, true, nil
 }

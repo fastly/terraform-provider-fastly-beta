@@ -29,7 +29,7 @@ func TestMoveLegacyServiceVCLStateCarriesServiceSettings(t *testing.T) {
 		t.Fatalf("decoding legacy state: %v", err)
 	}
 	raw["default_host"] = tftypes.NewValue(tftypes.String, "origin.example.com")
-	raw["default_ttl"] = tftypes.NewValue(tftypes.Number, big.NewFloat(7200))
+	raw["default_ttl"] = tftypes.NewValue(tftypes.Number, big.NewFloat(2147483648))
 	raw["http3"] = tftypes.NewValue(tftypes.Bool, true)
 	raw["stale_if_error"] = tftypes.NewValue(tftypes.Bool, true)
 	raw["stale_if_error_ttl"] = tftypes.NewValue(tftypes.Number, big.NewFloat(43200))
@@ -55,7 +55,7 @@ func TestMoveLegacyServiceVCLStateCarriesServiceSettings(t *testing.T) {
 	}
 	want := settings.NestedModel{
 		DefaultHost:     types.StringValue("origin.example.com"),
-		DefaultTTL:      types.Int64Value(7200),
+		DefaultTTL:      types.Int64Value(2147483648),
 		HTTP3:           types.BoolValue(true),
 		StaleIfError:    types.BoolValue(true),
 		StaleIfErrorTTL: types.Int64Value(43200),
@@ -108,5 +108,34 @@ func TestMoveLegacyServiceVCLStateOmitsDefaultServiceSettings(t *testing.T) {
 	}
 	if len(got) != 0 {
 		t.Fatalf("settings = %#v, want none for a service with only default settings", got)
+	}
+}
+
+// A known TTL the target cannot represent must stop the move instead of
+// silently falling back to the default.
+func TestMoveLegacyServiceVCLStateRejectsUnrepresentableServiceSettings(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	r := NewResource().(*Resource)
+	mover := legacyServiceVCLSchemaV1Mover(ctx, t, r)
+
+	source := newLegacyMoveSourceState(t, mover)
+	var raw map[string]tftypes.Value
+	if err := source.Raw.As(&raw); err != nil {
+		t.Fatalf("decoding legacy state: %v", err)
+	}
+	raw["default_ttl"] = tftypes.NewValue(tftypes.Number, big.NewFloat(-1))
+	source.Raw = tftypes.NewValue(source.Raw.Type(), raw)
+
+	resp := resource.MoveStateResponse{TargetState: newCDNAutoTargetState(ctx, t, r)}
+	mover.StateMover(ctx, resource.MoveStateRequest{
+		SourceProviderAddress: legacyFastlyProviderAddress,
+		SourceSchemaVersion:   legacyServiceVCLSchemaV1,
+		SourceState:           source,
+		SourceTypeName:        legacyServiceVCLTypeName,
+	}, &resp)
+	if !resp.Diagnostics.HasError() {
+		t.Fatal("state mover accepted a negative default_ttl")
 	}
 }
