@@ -65,6 +65,7 @@ func TestCDNACLEntriesUnsafe(t *testing.T) {
 		{"referenced legacy entry set", source, source + "output \"old_entry_type\" { value = fastly_service_acl_entries.members.entry }"},
 		{"referenced forget", source, strings.Replace(source, "manage_entries = true", "manage_entries = false", 1) + "output \"old_id\" { value = fastly_service_acl_entries.members.id }"},
 		{"duplicate IP and subnet", source, strings.NewReplacer("2001:db8::", "192.0.2.0", "\"64\"", "\"24\"").Replace(source)},
+		{"equivalent IPv6 and subnet", source, strings.NewReplacer("192.0.2.0", "2001:DB8:0::", `"24"`, `"64"`).Replace(source)},
 		{"duplicate owner", source, source + strings.Replace(source, "\"members\"", "\"another\"", 1)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

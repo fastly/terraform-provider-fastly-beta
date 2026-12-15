@@ -56,10 +56,6 @@ func flattenEntries(ctx context.Context, remoteState []*fastly.ACLEntry, planned
 		if resource.IP != nil {
 			ip = *resource.IP
 		}
-		subnet := int64(0)
-		if resource.Subnet != nil {
-			subnet = int64(*resource.Subnet)
-		}
 		negated := false
 		if resource.Negated != nil {
 			negated = *resource.Negated
@@ -68,7 +64,7 @@ func flattenEntries(ctx context.Context, remoteState []*fastly.ACLEntry, planned
 		if resource.Comment != nil {
 			comment = *resource.Comment
 		}
-		remoteKey := fmt.Sprintf("%s|%d|%t|%s", ip, subnet, negated, comment)
+		remoteKey := fmt.Sprintf("%s|%t|%s", remoteEntryIdentityKey(resource), negated, comment)
 
 		// Find the matching planned entry.
 		// 1. Exact key match handles multiple entries sharing the same IP (e.g. /24 and /32).
@@ -128,17 +124,8 @@ func flattenEntries(ctx context.Context, remoteState []*fastly.ACLEntry, planned
 // exact match in the planned entries when multiple entries share the same IP
 // (e.g. /24 and /32).
 func plannedEntryContentKey(e EntryModel) string {
-	ip := ""
-	subnet := int64(0)
 	negated := false
 	comment := ""
-
-	if !e.IP.IsNull() && !e.IP.IsUnknown() {
-		ip = e.IP.ValueString()
-	}
-	if !e.Subnet.IsNull() && !e.Subnet.IsUnknown() {
-		subnet = e.Subnet.ValueInt64()
-	}
 	if !e.Negated.IsNull() && !e.Negated.IsUnknown() {
 		negated = e.Negated.ValueBool()
 	}
@@ -146,5 +133,5 @@ func plannedEntryContentKey(e EntryModel) string {
 		comment = e.Comment.ValueString()
 	}
 
-	return fmt.Sprintf("%s|%d|%t|%s", ip, subnet, negated, comment)
+	return fmt.Sprintf("%s|%t|%s", entryIdentityKey(e), negated, comment)
 }

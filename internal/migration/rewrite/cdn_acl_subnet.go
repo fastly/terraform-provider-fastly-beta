@@ -11,6 +11,7 @@ import (
 	"github.com/zclconf/go-cty/cty"
 	"github.com/zclconf/go-cty/cty/convert"
 
+	"github.com/fastly/terraform-provider-fastly-beta/internal/cdnacl"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/legacystate"
 )
 
@@ -51,7 +52,7 @@ func CDNACLEntryIdentity(b *hclsyntax.Block) (key, replacement string, err error
 	if present {
 		replacement = number
 	}
-	return addr.AsString() + "|" + number, replacement, nil
+	return cdnacl.EntryKey(addr.AsString(), n), replacement, nil
 }
 
 // CDNACLEntryFields converts subnet expressions and the SDKv2 empty-comment

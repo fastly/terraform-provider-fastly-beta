@@ -32,7 +32,8 @@ RC
 export TF_CLI_CONFIG_FILE="$work/target.rc" HOME="$work/home" FASTLY_API_URL="$endpoint" FASTLY_API_TOKEN=offline-only SSL_CERT_FILE="$work/cert.pem" CHECKPOINT_DISABLE=1
 # shellcheck source=../test-migration-collections/live-common.sh
 source "$root/scripts/test-migration-collections/live-common.sh"
-members='[{"id":"E1","ip":"192.0.2.0","subnet":"24","negated":true,"comment":"migration-test"},{"id":"E2","ip":"2001:db8::","subnet":"64","negated":false,"comment":""}]'
+# The mock returns compressed IPv6. Keep the legacy spelling in HCL and state.
+members='[{"id":"E1","ip":"192.0.2.0","subnet":"24","negated":true,"comment":"migration-test"},{"id":"E2","ip":"2001:DB8:0::","subnet":"64","negated":false,"comment":""}]'
 expected=$(jq -c 'map(.subnet |= tonumber | if .comment=="" then .comment=null else . end)' <<<"$members")
 reject_plan() {
     local diagnostic=$1
@@ -47,7 +48,7 @@ for mode in true false omitted; do
     mkdir "$work/$mode"; cd "$work/$mode"
     cp "$fixtures/traffic/cdn_containers/legacy.tf" service.tf
     cp "$fixtures/compute_acl_entries/before/.terraform.lock.hcl" .terraform.lock.hcl
-    sed "s/manage_entries = true/manage_entries = $mode/; /manage_entries = omitted/d" "$fixtures/cdn_acl_entries/managed.tf" >entries.tf
+    sed -e 's/2001:db8::/2001:DB8:0::/' -e "s/manage_entries = true/manage_entries = $mode/; /manage_entries = omitted/d" "$fixtures/cdn_acl_entries/managed.tf" >entries.tf
     migrate_offline analyze .
     migrate_offline migrate --dry-run .
     migrate_offline migrate --write . <<<forget

@@ -34,6 +34,17 @@ func TestUniqueEntryIdentity_RejectsDuplicateIPAndSubnet(t *testing.T) {
 	assert.True(t, resp.Diagnostics.HasError())
 }
 
+func TestUniqueEntryIdentity_RejectsEquivalentIPv6(t *testing.T) {
+	set := types.SetValueMust(types.ObjectType{AttrTypes: entryAttrTypes}, []attr.Value{
+		entryObj("2001:db8::", 64, false, "first"),
+		entryObj("2001:DB8:0::", 64, false, "second"),
+	})
+	req := validator.SetRequest{Path: path.Root("entry"), ConfigValue: set}
+	var resp validator.SetResponse
+	UniqueEntryIdentity().ValidateSet(t.Context(), req, &resp)
+	assert.True(t, resp.Diagnostics.HasError())
+}
+
 func TestUniqueEntryIdentity_AllowsDifferentSubnetSameIP(t *testing.T) {
 	ctx := context.Background()
 

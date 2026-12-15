@@ -12,6 +12,8 @@ func TestCDNACLEntriesMoveState(t *testing.T) {
 	const entry = `{"id":"E1","ip":"192.0.2.0","subnet":"24","negated":true,"comment":"office"}`
 	const format = `{"id":"SID/ACL","service_id":"SID","acl_id":"ACL","manage_entries":true,"entry":[%s]}`
 	valid := fmt.Sprintf(format, entry)
+	v6 := strings.Replace(entry, "192.0.2.0", "2001:db8::", 1)
+	v6Alias := strings.NewReplacer("E1", "E2", "2001:db8::", "2001:DB8:0::").Replace(v6)
 	for _, tc := range []struct {
 		name, raw string
 		accepted  bool
@@ -30,6 +32,8 @@ func TestCDNACLEntriesMoveState(t *testing.T) {
 		{"invalid subnet", strings.Replace(valid, "24", "33", 1), false},
 		{"ambiguous subnet", strings.Replace(valid, "24", "024", 1), false},
 		{"duplicate id", fmt.Sprintf(format, entry+","+strings.Replace(entry, "192.0.2.0", "198.51.100.0", 1)), false},
+		{"equivalent IPv6 prefixes", fmt.Sprintf(format, v6+","+v6Alias), false},
+		{"distinct IPv6 subnets", fmt.Sprintf(format, v6+","+strings.Replace(v6Alias, `"24"`, `"64"`, 1)), true},
 		{"duplicate prefix", fmt.Sprintf(format, entry+","+strings.Replace(entry, "E1", "E2", 1)), false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
