@@ -313,6 +313,7 @@ func (p *fastlyProvider) Resources(_ context.Context) []func() resource.Resource
 		cachesetting.NewResource,
 		cdnacl.NewResource,
 		cdnaclentries.NewResource,
+		cdnaclentries.NewLegacyResource,
 		condition.NewResource,
 		configstore.NewResource,
 		configstoreitems.NewResource,

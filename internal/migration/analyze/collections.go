@@ -28,6 +28,9 @@ func classifyCollection(state *analysisState, moduleDir string, b *hclsyntax.Blo
 			return nil, "manage_entries cannot be resolved offline. Verify ownership in each workspace before using a constant true or false. Do not infer ownership from a variable default."
 		}
 	}
+	if b.Labels[0] == "fastly_service_acl_entries" {
+		return classifyCDNACLEntries(state, moduleDir, b, managed, wantAttrs)
+	}
 	parentAttr, entries := b.Body.Attributes[family.parentID], b.Body.Attributes["entries"]
 	if moduleDir != state.root || len(b.Body.Blocks) != 0 || len(b.Body.Attributes) != wantAttrs || parentAttr == nil || entries == nil {
 		return nil, "expected a root-module collection with only " + family.parentID + ", entries and optional manage_entries."
@@ -44,16 +47,8 @@ func classifyCollection(state *analysisState, moduleDir string, b *hclsyntax.Blo
 	if problem := checkCollectionParent(state, family, label.Name, b.Labels[1], managed); problem != "" {
 		return nil, problem
 	}
-	if state.collectionOwners == nil {
-		state.collectionOwners = make(map[string]string)
-	}
-	parentAddress := family.parent + "." + label.Name
-	if other := state.collectionOwners[parentAddress]; other != "" {
-		return nil, "another collection " + other + " already references " + parentAddress + ". Resolve ownership before migration."
-	}
-	state.collectionOwners[parentAddress] = b.Labels[0] + "." + b.Labels[1]
-	if !managed {
-		return &rewrite.CollectionForget{File: filepath.Base(b.TypeRange.Filename), Type: b.Labels[0], Name: b.Labels[1]}, ""
+	if step, problem := claimCollection(state, b, family.parent+"."+label.Name, managed); step != nil || problem != "" {
+		return step, problem
 	}
 
 	// Preserve a declared root input unchanged. The provider compares the
@@ -181,4 +176,20 @@ func existingCollectionParent(family collectionFamily, block *hclsyntax.Block) s
 		return ""
 	}
 	return collectionTraversalName(steps[0])
+}
+
+// claimCollection ensures that each underlying container has one collection owner.
+func claimCollection(state *analysisState, b *hclsyntax.Block, parentAddress string, managed bool) (*rewrite.CollectionForget, string) {
+	if state.collectionOwners == nil {
+		state.collectionOwners = make(map[string]string)
+	}
+	if other := state.collectionOwners[parentAddress]; other != "" {
+		return nil, "another collection " + other + " already references " + parentAddress + ". Resolve ownership before migration."
+	}
+	state.collectionOwners[parentAddress] = b.Labels[0] + "." + b.Labels[1]
+	if !managed {
+		return &rewrite.CollectionForget{File: filepath.Base(b.TypeRange.Filename), Type: b.Labels[0], Name: b.Labels[1]}, ""
+	}
+
+	return nil, ""
 }

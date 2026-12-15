@@ -5,7 +5,6 @@ import (
 
 	"github.com/hashicorp/hcl/v2"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
-	"github.com/zclconf/go-cty/cty"
 
 	"github.com/fastly/terraform-provider-fastly-beta/internal/migration/rewrite"
 )
@@ -85,57 +84,12 @@ func distinctSnippetOwners(sameModule bool, service string, snippet, external *h
 	inline, isString, known := rewrite.LiteralKey(name.Expr)
 	selected, ok := rewrite.FilteredSnippetOwner(external, service)
 	if !ok {
-		selected, ok = selectedSnippetName(id.Expr, service)
+		key := serviceMemberKey(id.Expr, "fastly_service_vcl", service, "dynamicsnippet", "snippet_id")
+		var isStringKey bool
+		selected, isStringKey, ok = rewrite.LiteralKey(key)
+		ok = ok && isStringKey
 	}
 	return known && isString && ok && strings.TrimSpace(selected) != strings.TrimSpace(inline)
-}
-
-// Recognize only a literal key in the documented name => snippet_id map.
-func selectedSnippetName(expr hclsyntax.Expression, service string) (string, bool) {
-	var collection, key hclsyntax.Expression
-	switch e := expr.(type) {
-	case *hclsyntax.RelativeTraversalExpr:
-		if len(e.Traversal) != 1 {
-			return "", false
-		}
-		index, ok := e.Traversal[0].(hcl.TraverseIndex)
-		if !ok || index.Key.Type() != cty.String {
-			return "", false
-		}
-		collection, key = e.Source, &hclsyntax.LiteralValueExpr{Val: index.Key}
-	case *hclsyntax.IndexExpr:
-		collection, key = e.Collection, e.Key
-	case *hclsyntax.FunctionCallExpr:
-		if e.Name != "lookup" || e.ExpandFinal || (len(e.Args) != 2 && len(e.Args) != 3) {
-			return "", false
-		}
-		// A missing key with a null default cannot select another snippet.
-		// Any other fallback might supply the inline snippet's ID.
-		if len(e.Args) == 3 {
-			fallback, ok := e.Args[2].(*hclsyntax.LiteralValueExpr)
-			if !ok || !fallback.Val.IsNull() {
-				return "", false
-			}
-		}
-		collection, key = e.Args[0], e.Args[1]
-	default:
-		return "", false
-	}
-	loop, ok := collection.(*hclsyntax.ForExpr)
-	if !ok || loop.KeyExpr == nil || loop.Group || loop.CondExpr != nil {
-		return "", false
-	}
-	tr, ds := hcl.AbsTraversalForExpr(loop.CollExpr)
-	if ds.HasErrors() || len(tr) != 3 || tr.RootName() != "fastly_service_vcl" ||
-		!attrIs(tr[1], service) || !attrIs(tr[2], "dynamicsnippet") {
-		return "", false
-	}
-	field := func(expr hclsyntax.Expression, name string) bool {
-		t, ds := hcl.AbsTraversalForExpr(expr)
-		return !ds.HasErrors() && len(t) == 2 && t.RootName() == loop.ValVar && attrIs(t[1], name)
-	}
-	name, isString, known := rewrite.LiteralKey(key)
-	return name, known && isString && field(loop.KeyExpr, "name") && field(loop.ValExpr, "snippet_id")
 }
 
 func attrIs(step hcl.Traverser, name string) bool {
