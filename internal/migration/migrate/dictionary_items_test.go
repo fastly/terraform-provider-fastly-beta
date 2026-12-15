@@ -51,6 +51,40 @@ func TestDictionaryItemsGolden(t *testing.T) {
 	}
 }
 
+func TestDictionaryItemLiteralConversion(t *testing.T) {
+	source := dictionaryFixture(t, "managed.tf")
+	const original = `{ bootstrap = "fixture-private-value", blank = "" }`
+	for _, tc := range []struct {
+		name, literal string
+		valid         bool
+	}{
+		{"mixed primitives", `{ ttl = 300, enabled = false, note = "private-marker" }`, true},
+		{"null member", `{ k = null }`, false},
+		{"list member", `{ k = ["private-marker"] }`, false},
+		{"object member", `{ k = { inner = "private-marker" } }`, false},
+		{"overlong string", `{ k = "` + strings.Repeat("a", 8001) + `" }`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			seedCDNEntries(t, dir, strings.Replace(source, original, tc.literal, 1))
+			p := newPlan(t, dir)
+			var out bytes.Buffer
+			if err := WriteText(&out, p); err != nil || strings.Contains(out.String(), "private-marker") {
+				t.Fatal("unexpected preview error or disclosure")
+			}
+			if p.Blocked() == tc.valid {
+				t.Fatal("unexpected migration decision")
+			}
+			if tc.valid && !strings.Contains(changedFiles(p)["entries.tf"], tc.literal) {
+				t.Fatal("migration changed the configured item expression")
+			}
+			if !tc.valid && len(p.Changes) != 0 {
+				t.Fatal("blocked migration produced file changes")
+			}
+		})
+	}
+}
+
 func TestUnsafeDictionaryOwnership(t *testing.T) {
 	source := dictionaryFixture(t, "managed.tf")
 	for _, tc := range []struct{ name, old, new string }{

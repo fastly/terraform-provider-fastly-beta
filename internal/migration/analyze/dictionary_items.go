@@ -7,6 +7,7 @@ import (
 
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 	"github.com/zclconf/go-cty/cty"
+	"github.com/zclconf/go-cty/cty/convert"
 
 	"github.com/fastly/go-fastly/v19/fastly"
 
@@ -105,7 +106,8 @@ func dictionaryMapProblem(expr hclsyntax.Expression) string {
 		return "dictionary items exceed the supported item count."
 	}
 	for k, val := range v.AsValueMap() {
-		if k == "" || utf8.RuneCountInString(k) > 256 || val.IsNull() || val.Type() != cty.String || utf8.RuneCountInString(val.AsString()) > 8000 {
+		text, err := convert.Convert(val, cty.String)
+		if k == "" || utf8.RuneCountInString(k) > 256 || err != nil || text.IsNull() || utf8.RuneCountInString(text.AsString()) > 8000 {
 			return "items must contain valid dictionary keys and string values within the provider limits."
 		}
 	}
