@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/fastly/terraform-provider-fastly-beta/internal/legacystate"
+
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -132,9 +134,13 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 		"acl_id":     aclID,
 	})
 
+	pending := legacystate.CDNACLMove.Pending(ctx, req, resp)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	remote, err := r.listEntries(ctx, serviceID, aclID)
 	if err != nil {
-		if errors.IsNotFound(err) {
+		if errors.IsNotFound(err) && !pending {
 			tflog.Warn(ctx, "ACL not found, removing ACL entries from state", map[string]any{
 				"service_id": serviceID,
 				"acl_id":     aclID,
@@ -152,11 +158,14 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 		return
 	}
 
-	// Import adopts every existing entry. Ordinary refreshes read only entries
-	// this resource already owns, so undeclared entries never enter state.
-	if adoptAll {
+	// Compare the entire live collection on the initial move. Prior nulls
+	// must not mask an out-of-band edit. Ordinary reads filter by ownership.
+	switch {
+	case pending:
+		state.Entry = flattenEntries(ctx, remote, types.SetNull(types.ObjectType{AttrTypes: entryAttrTypes}), &resp.Diagnostics)
+	case adoptAll:
 		state.Entry = flattenEntries(ctx, remote, state.Entry, &resp.Diagnostics)
-	} else {
+	default:
 		managed := expandEntries(ctx, state.Entry, &resp.Diagnostics)
 		if resp.Diagnostics.HasError() {
 			return
@@ -172,6 +181,7 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 	if !resp.Diagnostics.HasError() && resp.Identity != nil {
 		resp.Diagnostics.Append(resp.Identity.Set(ctx, resourceidentity.ACLCollection(state.ServiceID, state.ACLID))...)
 	}
+	legacystate.CDNACLMove.CheckRefresh(ctx, req, resp)
 }
 
 func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {

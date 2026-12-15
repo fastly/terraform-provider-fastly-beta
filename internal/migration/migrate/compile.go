@@ -21,6 +21,7 @@ var serviceAutoTypes = map[string]string{
 // type. fastly_domain keeps its name, so only its references are rewritten.
 var versionlessResourceTypes = map[string]string{
 	"fastly_configstore":            "fastly_configstore",
+	"fastly_service_acl_entries":    "fastly_service_cdn_acl_entries",
 	"fastly_configstore_entries":    "fastly_configstore_items",
 	"fastly_compute_acl":            "fastly_acl",
 	"fastly_compute_acl_entries":    "fastly_acl_entries",
@@ -453,6 +454,9 @@ func compileVersionlessResource(
 		return edits, &Move{Module: module, From: fromAddress, To: toAddress, ReferenceOnly: true}, nil
 	}
 
+	if key.typ == "fastly_service_acl_entries" {
+		edits = append(edits, rewrite.CDNACLEntryFields{File: key.file, Name: key.name})
+	}
 	edits = append(edits, rewrite.RenameResource{File: key.file, FromType: key.typ, ToType: target, Name: key.name})
 	if _, exists := index.moves[module][fromAddress]; !exists {
 		edits = append(edits, rewrite.AddMoved{

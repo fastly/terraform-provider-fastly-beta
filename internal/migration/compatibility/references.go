@@ -10,13 +10,14 @@ import (
 // their value except when unset: SDKv2 persists "" and the target reads null.
 // The legacy-only domain_id is not listed: its registry rule renames it to id.
 var unchangedReferenceOutputs = map[string][]string{
-	"fastly_configstore>fastly_configstore":                    {"id", "name"},
-	"fastly_configstore_entries>fastly_configstore_items":      {"store_id"}, // The collection ID changes suffix during migration.
-	"fastly_compute_acl>fastly_acl":                            {"id", "name"},
-	"fastly_compute_acl_entries>fastly_acl_entries":            {"id", "entries"},
-	"fastly_domain>fastly_domain":                              {"id", "description", "fqdn", "service_id"},
-	"fastly_domain_v1>fastly_domain":                           {"id", "description", "fqdn", "service_id"},
-	"fastly_domain_v1_service_link>fastly_domain_service_link": {"id", "domain_id", "service_id"},
+	"fastly_service_acl_entries>fastly_service_cdn_acl_entries": {"id", "acl_id", "service_id"},
+	"fastly_configstore>fastly_configstore":                     {"id", "name"},
+	"fastly_configstore_entries>fastly_configstore_items":       {"store_id"}, // The collection ID changes suffix during migration.
+	"fastly_compute_acl>fastly_acl":                             {"id", "name"},
+	"fastly_compute_acl_entries>fastly_acl_entries":             {"id", "entries"},
+	"fastly_domain>fastly_domain":                               {"id", "description", "fqdn", "service_id"},
+	"fastly_domain_v1>fastly_domain":                            {"id", "description", "fqdn", "service_id"},
+	"fastly_domain_v1_service_link>fastly_domain_service_link":  {"id", "domain_id", "service_id"},
 	"fastly_ai_runtime_control_provider_connection>fastly_ai_runtime_control_provider_connection": {
 		"id", "name", "base_url", "models", "secret_id", "created_at", "updated_at",
 	},

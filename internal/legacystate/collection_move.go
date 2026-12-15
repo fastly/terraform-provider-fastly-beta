@@ -11,6 +11,7 @@ import (
 type MoveGuard struct{ key, label, members string }
 
 var (
+	CDNACLMove      = MoveGuard{key: "fastly_cdn_acl_entries_move", label: "CDN ACL", members: "managed entry IDs, IP addresses, subnets, comments and negation settings"}
 	ComputeACLMove  = MoveGuard{key: "fastly_compute_acl_move", label: "Compute ACL", members: "managed prefixes and actions"}
 	ConfigStoreMove = MoveGuard{key: "fastly_configstore_move", label: "Config Store", members: "managed keys and values"}
 )
