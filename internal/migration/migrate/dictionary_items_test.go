@@ -138,3 +138,42 @@ func TestNativeDictionaryItemsAreNeverForgotten(t *testing.T) {
 		t.Fatal("an opaque native owner on the same target service was ignored")
 	}
 }
+
+func TestExplicitCDNDictionaryItemsAreNeverForgotten(t *testing.T) {
+	const native = `resource "fastly_service_cdn" "demo" { name = "explicit" }
+
+resource "fastly_service_dictionary" "example" {
+  service_id = fastly_service_cdn.demo.id
+  version    = 1
+  name       = "a_config"
+}
+
+resource "fastly_service_dictionary_items" "existing" {
+  service_id    = fastly_service_cdn.demo.id
+  dictionary_id = fastly_service_dictionary.example.dictionary_id
+  items         = { native = "beta" }
+}
+`
+	dir := t.TempDir()
+	writeConfig(t, dir, "native.tf", native)
+	p := newPlan(t, dir)
+	if p.Blocked() || len(p.Changes) != 0 || len(p.Analysis.CollectionForgets) != 0 {
+		t.Fatalf("explicit CDN dictionary items triggered migration: %v %v %v", p.Issues, p.Analysis.Findings, p.Moves)
+	}
+
+	// The legacy and explicit services can share a Terraform label.
+	legacy := strings.Replace(dictionaryFixture(t, "managed.tf"), "  manage_items = true\n", "", 1)
+	seedCDNEntries(t, dir, legacy)
+	p = newPlan(t, dir)
+	if p.Blocked() || len(p.Analysis.CollectionForgets) != 1 || len(p.Moves) != 1 {
+		t.Fatal("expected only the legacy service move and its dictionary collection forget")
+	}
+	files := changedFiles(p)
+	if _, changed := files["native.tf"]; changed || !strings.Contains(files["migration.tf"], "from = fastly_service_dictionary_items.members") {
+		t.Fatal("unexpected changes to the native collection or legacy forget")
+	}
+
+	// A legacy ownership switch on an explicit binding still needs investigation.
+	writeConfig(t, dir, "native.tf", strings.Replace(native, "  items ", "  manage_items = false\n  items ", 1))
+	requireBlockedACLWrite(t, dir)
+}
