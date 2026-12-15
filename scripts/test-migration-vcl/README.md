@@ -71,7 +71,20 @@ backends, healthchecks, conditions, directors of each type, headers, gzip
 (including omitted lists), cache and request settings, and response objects,
 written out of name order. That scenario also requires the active version's
 traffic blocks, director backend associations and API-filled gzip lists to be
-unchanged after the migration. It needs `terraform` (1.8+), `go`, `jq`, `curl`, and
+unchanged after the migration. Set `VCL_MIGRATION_SCENARIO=settings` (or run
+`make test-migration-settings`) to migrate a service with non-default
+`default_host`, `default_ttl`, `stale_if_error` and `stale_if_error_ttl` plus
+outputs that reference them. That scenario requires the references to be
+rewritten to `settings[0]`, the first plan to be a no-op, the outputs to keep
+their values and the live service settings to be unchanged. `http3` is left out
+unless you set `VCL_MIGRATION_HTTP3=true`, which adds `http3 = true` and needs
+the HTTP/3 entitlement. Set `VCL_MIGRATION_SCENARIO=settings_defaults` (or run
+`make test-migration-settings-defaults`) to write the settings at their default
+values and reference them. State cannot show that a default was written in the
+configuration, so the mover omits the settings block and the first plan makes
+one in-place update that adds it. That scenario
+requires that update to be the only change, the live settings to stay identical,
+and exactly one new active version. It needs `terraform` (1.8+), `go`, `jq`, `curl`, and
 `cksum`, plus network access to Fastly and the legacy provider registry.
 
 Optional environment variables:

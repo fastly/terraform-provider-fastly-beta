@@ -36,6 +36,13 @@ nested blocks. This is the same behavior provided by the legacy
 provider when `activate = true` and `stage = false` were used in the
 resource configuration.
 
+`fastly-tf-migrate` removes `activate = true`, `stage = false`, and an empty
+or `null` `version_comment` from migrated services. It stops without changing
+any files if a service sets `activate = false`, `stage = true`, or a non-empty
+`version_comment`, or sets any of these from a variable or other expression
+it cannot evaluate. The `auto` resources cannot represent these settings, so
+remove them or move that service to the Explicit family before migrating.
+
 ### Service Settings
 
 Settings which were top-level attributes of the service resource

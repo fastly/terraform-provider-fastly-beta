@@ -303,7 +303,7 @@ func TestPlanReferencesRenameSnippetAndIdentityMap(t *testing.T) {
 	}
 }
 
-func TestPlanConfiguredSettingsReferenceRequiresProviderProof(t *testing.T) {
+func TestPlanConfiguredSettingsReferenceRewritesToSettingsBlock(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	writeConfig(t, dir, "main.tf", `resource "fastly_service_vcl" "demo" {
@@ -315,8 +315,28 @@ output "ttl" {
 }
 `)
 	result := newPlan(t, dir)
+	if result.Blocked() {
+		t.Fatalf("configured settings reference blocked: %#v %#v", result.Issues, result.Analysis.Findings)
+	}
+	if got := changedFile(t, result, "main.tf"); !strings.Contains(got, "fastly_service_cdn_auto.demo.settings[0].default_ttl") {
+		t.Fatalf("reference not rewritten to the settings block:\n%s", got)
+	}
+}
+
+func TestPlanNullSettingsReferenceStaysBlocked(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeConfig(t, dir, "main.tf", `resource "fastly_service_vcl" "demo" {
+  name = "demo"
+  default_ttl = null
+}
+output "ttl" {
+  value = fastly_service_vcl.demo.default_ttl
+}
+`)
+	result := newPlan(t, dir)
 	if !result.Blocked() || len(result.Changes) != 0 {
-		t.Fatal("configured singleton settings reference must remain blocked until provider compatibility is proven")
+		t.Fatal("a reference to a setting that is not configured has no settings block to resolve against")
 	}
 }
 

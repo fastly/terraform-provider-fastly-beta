@@ -3,9 +3,11 @@ package servicecdnauto
 import (
 	"context"
 	"fmt"
+	"math"
 
 	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/gzip"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/logginghttps"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/settings"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -235,6 +237,9 @@ func moveLegacyServiceVCLState(ctx context.Context, req resource.MoveStateReques
 	var sourceBackends types.Set
 	var sourceHTTPS types.Set
 	var sourceGzip types.Set
+	var sourceDefaultHost types.String
+	var sourceDefaultTTL, sourceStaleIfErrorTTL types.Number
+	var sourceHTTP3, sourceStaleIfError types.Bool
 
 	resp.Diagnostics.Append(req.SourceState.GetAttribute(ctx, path.Root("id"), &sourceID)...)
 	resp.Diagnostics.Append(req.SourceState.GetAttribute(ctx, path.Root("force_destroy"), &sourceForceDestroy)...)
@@ -244,6 +249,11 @@ func moveLegacyServiceVCLState(ctx context.Context, req resource.MoveStateReques
 	resp.Diagnostics.Append(req.SourceState.GetAttribute(ctx, path.Root("backend"), &sourceBackends)...)
 	resp.Diagnostics.Append(req.SourceState.GetAttribute(ctx, path.Root("logging_https"), &sourceHTTPS)...)
 	resp.Diagnostics.Append(req.SourceState.GetAttribute(ctx, path.Root("gzip"), &sourceGzip)...)
+	resp.Diagnostics.Append(req.SourceState.GetAttribute(ctx, path.Root("default_host"), &sourceDefaultHost)...)
+	resp.Diagnostics.Append(req.SourceState.GetAttribute(ctx, path.Root("default_ttl"), &sourceDefaultTTL)...)
+	resp.Diagnostics.Append(req.SourceState.GetAttribute(ctx, path.Root("http3"), &sourceHTTP3)...)
+	resp.Diagnostics.Append(req.SourceState.GetAttribute(ctx, path.Root("stale_if_error"), &sourceStaleIfError)...)
+	resp.Diagnostics.Append(req.SourceState.GetAttribute(ctx, path.Root("stale_if_error_ttl"), &sourceStaleIfErrorTTL)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -315,6 +325,9 @@ func moveLegacyServiceVCLState(ctx context.Context, req resource.MoveStateReques
 	resp.Diagnostics.Append(resp.TargetState.SetAttribute(ctx, path.Root("id"), sourceID)...)
 	resp.Diagnostics.Append(resp.TargetState.SetAttribute(ctx, path.Root("force_destroy"), sourceForceDestroy)...)
 	resp.Diagnostics.Append(resp.TargetState.SetAttribute(ctx, path.Root("reuse"), sourceReuse)...)
+	if migrated, ok := legacyServiceSettings(sourceDefaultHost, sourceDefaultTTL, sourceHTTP3, sourceStaleIfError, sourceStaleIfErrorTTL); ok {
+		resp.Diagnostics.Append(resp.TargetState.SetAttribute(ctx, path.Root("settings"), []settings.NestedModel{migrated})...)
+	}
 	// Keep only the prior endpoint names and gzip hints for the first Read.
 	if len(https) != 0 {
 		resp.Diagnostics.Append(resp.TargetState.SetAttribute(ctx, path.Root("logging_https"), https)...)
@@ -331,4 +344,51 @@ func moveLegacyServiceVCLState(ctx context.Context, req resource.MoveStateReques
 	if hasManagedImageOptimizerSettings && resp.TargetPrivate != nil {
 		resp.Diagnostics.Append(resp.TargetPrivate.SetKey(ctx, imageOptimizerImportedPrivateKey, []byte("true"))...)
 	}
+}
+
+// legacyServiceSettings maps the top-level service settings of
+// fastly_service_vcl to the target settings block. Read only queries settings
+// when state already holds the block, and removing the block resets them, so
+// the block is carried over only when a value differs from the API default.
+// State cannot show whether a default was written in the configuration, so a
+// service that sets and references a default value gets its settings block from
+// one in-place update on the first plan instead.
+func legacyServiceSettings(host types.String, ttl types.Number, http3, staleIfError types.Bool, staleTTL types.Number) (settings.NestedModel, bool) {
+	migrated := settings.NestedModel{
+		DefaultHost:     types.StringValue(settings.DefaultDefaultHost),
+		DefaultTTL:      types.Int64Value(settings.DefaultDefaultTTL),
+		HTTP3:           types.BoolValue(settings.DefaultHTTP3),
+		StaleIfError:    types.BoolValue(settings.DefaultStaleIfError),
+		StaleIfErrorTTL: types.Int64Value(settings.DefaultStaleIfErrorTTL),
+	}
+	defaults := migrated
+
+	if !host.IsNull() && !host.IsUnknown() {
+		migrated.DefaultHost = host
+	}
+	if v, ok := wholeNumber(ttl); ok {
+		migrated.DefaultTTL = types.Int64Value(v)
+	}
+	if !http3.IsNull() && !http3.IsUnknown() {
+		migrated.HTTP3 = http3
+	}
+	if !staleIfError.IsNull() && !staleIfError.IsUnknown() {
+		migrated.StaleIfError = staleIfError
+	}
+	if v, ok := wholeNumber(staleTTL); ok {
+		migrated.StaleIfErrorTTL = types.Int64Value(v)
+	}
+
+	return migrated, !migrated.ModelsEqual(defaults)
+}
+
+func wholeNumber(n types.Number) (int64, bool) {
+	if n.IsNull() || n.IsUnknown() {
+		return 0, false
+	}
+	f, _ := n.ValueBigFloat().Float64()
+	if f != math.Trunc(f) || f < 0 || f > math.MaxInt32 {
+		return 0, false
+	}
+	return int64(f), true
 }
