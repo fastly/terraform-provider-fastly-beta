@@ -198,6 +198,23 @@ opt-in `make test-migration-backend-tls` exercise uses freshly generated
 test certificates and keys and checks exact legacy and target TLS state,
 stable service/consumer identities, no-op plans and no mutating API calls.
 
+## AI Runtime Control resource migration
+
+`fastly_ai_runtime_control_provider_connection` and
+`fastly_ai_runtime_control_virtual_key` keep their type names, so the writer
+edits them in place and adds no `moved` block. The provider upgrades the
+legacy state on the next plan, keeping the virtual key access token, which
+can't be retrieved again.
+
+- `api_key` moves into `authentication = { api_key = ... }`.
+- `model` is removed from virtual keys.
+- References to `access_token` become `authentication.access_token`.
+
+References to `model`, `rpm_limit`, or `tpm_limit` block the plan: `model` no
+longer exists, and an unset legacy limit is `0` but reads as null. A
+`fastly_ai_runtime_control_virtual_keys` data source that sets `model` also
+blocks the plan, because dropping the filter would return more keys.
+
 ## Logging TLS and mixed authentication migration
 
 The five static logging blocks below retain their names in CDN Auto and
@@ -381,6 +398,42 @@ See [LOGGING_ENDPOINT_COVERAGE.md](LOGGING_ENDPOINT_COVERAGE.md) for the
 complete 29-type inventory, prerequisites, offline and live verification
 commands, and untested/entitlement-dependent scenarios. **Never apply**
 a migration plan proposing a remote Fastly service or endpoint change.
+
+## Nested CDN ACLs and dictionaries
+
+The `fastly_service_vcl` to `fastly_service_cdn_auto` move keeps nested
+`acl` and `dictionary` blocks on the service. Use a clean, refreshed SDKv2
+plan before migrating. The CLI works offline and sorts multiple blocks of
+each kind by name. Refer to IDs by name so the old set order cannot affect
+which container is selected.
+
+```hcl
+output "acl_ids" {
+  value = { for a in fastly_service_vcl.demo.acl : a.name => a.acl_id }
+}
+output "dictionary_ids" {
+  value = { for d in fastly_service_vcl.demo.dictionary : d.name => d.dictionary_id }
+}
+```
+
+The CLI rewrites the service references. The provider carries each container's
+ID and `force_destroy` setting through the move and checks the IDs, names and
+dictionary `write_only` settings against Fastly on the first refresh. If they
+differ, stop and investigate the legacy service and active version. Review the
+target plan for the service move, unchanged outputs and zero remote changes.
+
+External entries and items stay outside the service state. Configurations
+that also declare `fastly_service_acl_entries` or
+`fastly_service_dictionary_items` remain blocked pending support for their
+ownership modes. Keep their declarations in place until that migration is
+supported or you have reviewed a separate state transition.
+
+Run `make test-migration-cdn-containers-config` with Go, Terraform and jq for
+the offline fixture and local HTTPS test. With `FASTLY_API_TOKEN` for an
+isolated account, `make test-migration-cdn-containers-live` creates and
+destroys a test service. It populates an ACL and a readable dictionary via
+the API during setup, then checks the migration trace and compares members,
+container identities, outputs and the active service version.
 
 ## Terraform reference rewriting
 

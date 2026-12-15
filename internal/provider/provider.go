@@ -26,6 +26,9 @@ import (
 	"github.com/fastly/terraform-provider-fastly-beta/internal/actions/versionstage"
 	fastlyclient "github.com/fastly/terraform-provider-fastly-beta/internal/client"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/datasources/acls"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/datasources/airuntimecontrolproviderconnections"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/datasources/airuntimecontrolproviders"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/datasources/airuntimecontrolvirtualkeys"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/datasources/apisecuritydiscoveredoperations"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/datasources/apisecurityoperations"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/datasources/apisecurityoperationtags"
@@ -81,6 +84,9 @@ import (
 	"github.com/fastly/terraform-provider-fastly-beta/internal/datasources/vclsnippets"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/acl"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/aclentries"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/airuntimecontrolproviderconnection"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/airuntimecontrolvirtualkey"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/airuntimecontrolvirtualkeyfailoverpolicy"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/alert"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/apisecurityoperation"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/apisecurityoperationtag"
@@ -293,6 +299,9 @@ func (p *fastlyProvider) Resources(_ context.Context) []func() resource.Resource
 	return []func() resource.Resource{
 		acl.NewResource,
 		aclentries.NewResource,
+		airuntimecontrolproviderconnection.NewResource,
+		airuntimecontrolvirtualkey.NewResource,
+		airuntimecontrolvirtualkeyfailoverpolicy.NewResource,
 		aclentries.NewLegacyResource,
 		alert.NewResource,
 		apisecurityoperation.NewResource,
@@ -426,6 +435,9 @@ func (p *fastlyProvider) Resources(_ context.Context) []func() resource.Resource
 func (p *fastlyProvider) DataSources(_ context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{
 		acls.NewDataSource,
+		airuntimecontrolproviderconnections.NewDataSource,
+		airuntimecontrolproviders.NewDataSource,
+		airuntimecontrolvirtualkeys.NewDataSource,
 		apisecuritydiscoveredoperations.NewDataSource,
 		apisecurityoperations.NewDataSource,
 		apisecurityoperationtags.NewDataSource,
@@ -484,6 +496,8 @@ func (p *fastlyProvider) DataSources(_ context.Context) []func() datasource.Data
 
 func (p *fastlyProvider) ListResources(_ context.Context) []func() list.ListResource {
 	return []func() list.ListResource{
+		airuntimecontrolproviderconnection.NewListResource,
+		airuntimecontrolvirtualkey.NewListResource,
 		backend.NewListResource,
 		botmanagementbot.NewListResource,
 		botmanagementcategory.NewListResource,

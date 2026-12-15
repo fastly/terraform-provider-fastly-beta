@@ -15,6 +15,17 @@ var unchangedReferenceOutputs = map[string][]string{
 	"fastly_domain>fastly_domain":                              {"id", "description", "fqdn", "service_id"},
 	"fastly_domain_v1>fastly_domain":                           {"id", "description", "fqdn", "service_id"},
 	"fastly_domain_v1_service_link>fastly_domain_service_link": {"id", "domain_id", "service_id"},
+	"fastly_ai_runtime_control_provider_connection>fastly_ai_runtime_control_provider_connection": {
+		"id", "name", "base_url", "models", "secret_id", "created_at", "updated_at",
+	},
+	// rpm_limit and tpm_limit are deliberately absent: an unset legacy limit
+	// is 0 but reads as null on the target, which changes arithmetic and
+	// comparisons. References to them block migration.
+	"fastly_ai_runtime_control_virtual_key>fastly_ai_runtime_control_virtual_key": {
+		"id", "name", "provider_name", "expires_at", "security_enabled", "security_action",
+		"spend_limit_enabled", "spend_limit_enabled_on", "type", "created_at", "created_by",
+		"updated_at", "last_used_at", "user_id",
+	},
 }
 
 // ReferenceAttribute resolves a scalar output, not a configurable HCL attribute.
@@ -56,14 +67,39 @@ func (r *Registry) ReferenceAttribute(sourceType, targetType, name string) (stri
 		// The target schema defines settings as a singleton list, not an object.
 		return "settings[0]." + strings.TrimPrefix(path, "settings."), true
 	}
-	// The alert integration secrets are the one verified object reshape: a
-	// single-nested object, so the dotted path is a valid reference.
-	if object, field, nested := strings.Cut(path, "."); nested && object == "authentication" &&
-		strings.HasPrefix(sourceType, "fastly_ngwaf_alert_") && field != "" && !strings.Contains(field, ".") {
+	// The alert integration and AI Runtime Control credentials are the verified
+	// object reshapes: a single-nested object, so the dotted path is a valid
+	// reference.
+	if object, field, nested := strings.Cut(path, "."); nested &&
+		object == "authentication" &&
+		(strings.HasPrefix(sourceType, "fastly_ngwaf_alert_") ||
+			strings.HasPrefix(sourceType, "fastly_ai_runtime_control_")) &&
+		field != "" &&
+		!strings.Contains(field, ".") {
 		return path, true
 	}
 	// Arbitrary object or collection reshapes need separate semantic evidence.
 	return path, path != "" && !strings.Contains(path, ".")
+}
+
+// ReshapedOutput reports whether path is the target of a verified automatic
+// object reshape on a resource that keeps its type name, such as
+// authentication.access_token. References already written in that target
+// shape need no further rewriting.
+func (r *Registry) ReshapedOutput(sourceType, targetType, path string) bool {
+	if sourceType != targetType || !strings.HasPrefix(sourceType, "fastly_ai_runtime_control_") {
+		return false
+	}
+	for _, rule := range r.All() {
+		if rule.Kind == ConstructAttribute &&
+			rule.Support == SupportAutomatic &&
+			rule.HCL == HCLReshape &&
+			strings.HasPrefix(rule.Legacy, sourceType+".") &&
+			rule.Target == targetType+"."+path {
+			return true
+		}
+	}
+	return false
 }
 
 // ngwafTarget reports whether targetType is a registered resource target of

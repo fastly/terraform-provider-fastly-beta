@@ -367,6 +367,13 @@ func (s *referenceScanner) chain(c referenceChain, shadow map[string]bool, self 
 			s.problem(c.rng, fmt.Sprintf("reference to %s.%s has no verified equivalent output or collection projection", address, tail[0].name))
 			return
 		}
+	case len(tail) == 2 &&
+		tail[0].name != "" &&
+		tail[1].name != "" &&
+		!splat &&
+		s.edit.Registry.ReshapedOutput(sourceType, targetType, tail[0].name+"."+tail[1].name):
+		// Already in the target shape; the resource keeps its type name.
+		return
 	default:
 		s.problem(c.rng, fmt.Sprintf("reference to %s uses an unsupported whole-resource value or nested attribute path", address))
 		return

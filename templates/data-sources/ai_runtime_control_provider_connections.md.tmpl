@@ -1,0 +1,23 @@
+---
+page_title: "fastly_ai_runtime_control_provider_connections Data Source - fastly"
+subcategory: ""
+description: |-
+  Use this data source to retrieve the Fastly AI Runtime Control provider connections configured for your account.
+---
+
+# fastly_ai_runtime_control_provider_connections (Data Source)
+
+Use this data source to retrieve the Fastly AI Runtime Control provider
+connections configured for your account. Credentials are never returned.
+
+## Example Usage
+
+```terraform
+data "fastly_ai_runtime_control_provider_connections" "all" {}
+
+output "provider_connection_ids" {
+  value = data.fastly_ai_runtime_control_provider_connections.all.provider_connections[*].id
+}
+```
+
+{{ .SchemaMarkdown | trimspace }}

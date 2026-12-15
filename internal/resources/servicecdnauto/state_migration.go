@@ -25,11 +25,12 @@ const (
 // fastly_service_cdn_auto and add a Terraform moved block. Terraform Core then
 // invokes this mover to translate the persisted source state.
 //
-// The mover copies only state that cannot be reconstructed safely by Read.
+// The mover carries the state needed to make the first Read safe.
 // The service ID preserves identity; force_destroy and reuse are
 // Terraform lifecycle controls which are not returned by the Fastly API. Read
 // repopulates service metadata, managed/active versions, and API-readable nested
-// service configuration.
+// service configuration. Nested ACLs and dictionaries retain their own
+// force_destroy flags and identities for verification on that first Read.
 //
 // HTTPS logging retains endpoint names and gzip-level hints, since refresh
 // cannot distinguish all API defaults from explicitly configured zero values.
@@ -292,6 +293,11 @@ func moveLegacyServiceVCLState(ctx context.Context, req resource.MoveStateReques
 	resp.Diagnostics.Append(httpsDiags...)
 	gzips, gzipDiags := gzip.LegacyMoveState(sourceGzip)
 	resp.Diagnostics.Append(gzipDiags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	moveLegacyCDNContainers(ctx, req, resp)
 	if resp.Diagnostics.HasError() {
 		return
 	}
