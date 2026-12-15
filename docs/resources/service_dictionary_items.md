@@ -78,6 +78,7 @@ resource.
 ### Read-Only
 
 - `id` (String) Terraform resource identifier. Format: `<service_id>/<dictionary_id>`.
+- `legacy_manage_items` (Boolean) Ownership recorded during the initial SDKv2 state upgrade. Terraform clears this field after verifying a managed migration.
 
 ## Import
 

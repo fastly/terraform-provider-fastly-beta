@@ -3,12 +3,14 @@ package servicedictionaryitems
 import (
 	"context"
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 
 	fastlyclient "github.com/fastly/terraform-provider-fastly-beta/internal/client"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/errors"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/importadopt"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/legacystate"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -31,10 +33,11 @@ type Resource struct {
 }
 
 type Model struct {
-	ID           types.String `tfsdk:"id"`
-	ServiceID    types.String `tfsdk:"service_id"`
-	DictionaryID types.String `tfsdk:"dictionary_id"`
-	Items        types.Map    `tfsdk:"items"`
+	LegacyOwnership types.Bool   `tfsdk:"legacy_manage_items"`
+	ID              types.String `tfsdk:"id"`
+	ServiceID       types.String `tfsdk:"service_id"`
+	DictionaryID    types.String `tfsdk:"dictionary_id"`
+	Items           types.Map    `tfsdk:"items"`
 }
 
 func NewResource() resource.Resource {
@@ -47,6 +50,7 @@ func (r *Resource) Metadata(_ context.Context, req resource.MetadataRequest, res
 
 func (r *Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version: 1,
 		Description: "Manages key-value items in a Fastly Dictionary. Terraform manages only the keys declared in the items map and leaves other Dictionary items unchanged.\n\n" +
 			"`write_only` dictionaries are not supported: their items cannot be read back, so drift cannot be detected or reconciled.",
 		Attributes: ResourceAttributes(),
@@ -99,6 +103,7 @@ func (r *Resource) Create(ctx context.Context, req resource.CreateRequest, resp 
 	}
 
 	plan.ID = types.StringValue(resourceID(serviceID, dictionaryID))
+	plan.LegacyOwnership = types.BoolNull()
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -109,6 +114,12 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 		return
 	}
 
+	if !state.LegacyOwnership.IsNull() && !state.LegacyOwnership.ValueBool() {
+		// A forget can be refreshed before Terraform discards the address.
+		// Retain the marker so a retained declaration cannot acquire the keys.
+		resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+		return
+	}
 	serviceID := state.ServiceID.ValueString()
 	dictionaryID := state.DictionaryID.ValueString()
 	tflog.Debug(ctx, "Reading Fastly Dictionary items", map[string]any{
@@ -118,7 +129,7 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 
 	remote, err := r.listItems(ctx, serviceID, dictionaryID)
 	if err != nil {
-		if errors.IsNotFound(err) {
+		if errors.IsNotFound(err) && state.LegacyOwnership.IsNull() {
 			tflog.Warn(ctx, "Dictionary not found, removing Dictionary items from state", map[string]any{
 				"service_id":    serviceID,
 				"dictionary_id": dictionaryID,
@@ -131,6 +142,21 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 		return
 	}
 
+	if state.LegacyOwnership.ValueBool() {
+		owned := expandItems(ctx, state.Items, &resp.Diagnostics)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		if !maps.Equal(owned, remote) {
+			legacystate.DictionaryMove.AddDriftError(&resp.Diagnostics)
+			return
+		}
+		state.LegacyOwnership = types.BoolNull()
+		resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+		legacystate.DictionaryMove.MarkRefreshed(ctx, resp)
+		return
+	}
+	defer legacystate.DictionaryMove.CheckRefresh(ctx, req, resp)
 	adoptAll, diags := importadopt.Consume(ctx, req.Private, resp.Private)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -169,6 +195,11 @@ func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 		return
 	}
 
+	if !state.LegacyOwnership.IsNull() {
+		resp.Diagnostics.AddError("Dictionary migration pending", "Review a refreshed migration plan before changing dictionary items.")
+		return
+	}
+
 	desired := expandItems(ctx, plan.Items, &resp.Diagnostics)
 	currentManaged := expandItems(ctx, state.Items, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
@@ -203,6 +234,7 @@ func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 	}
 
 	plan.ID = types.StringValue(resourceID(serviceID, dictionaryID))
+	plan.LegacyOwnership = types.BoolNull()
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -210,6 +242,11 @@ func (r *Resource) Delete(ctx context.Context, req resource.DeleteRequest, resp 
 	var state Model
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	if !state.LegacyOwnership.IsNull() {
+		resp.Diagnostics.AddError("Dictionary migration pending", "Review a refreshed migration plan before changing dictionary items.")
 		return
 	}
 

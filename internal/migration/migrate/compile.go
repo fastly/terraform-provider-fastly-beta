@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/zclconf/go-cty/cty"
+
 	"github.com/fastly/terraform-provider-fastly-beta/internal/migration/compatibility"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/migration/rewrite"
 )
@@ -20,14 +22,15 @@ var serviceAutoTypes = map[string]string{
 // versionlessResourceTypes maps legacy versionless resources to their target
 // type. fastly_domain keeps its name, so only its references are rewritten.
 var versionlessResourceTypes = map[string]string{
-	"fastly_configstore":            "fastly_configstore",
-	"fastly_service_acl_entries":    "fastly_service_cdn_acl_entries",
-	"fastly_configstore_entries":    "fastly_configstore_items",
-	"fastly_compute_acl":            "fastly_acl",
-	"fastly_compute_acl_entries":    "fastly_acl_entries",
-	"fastly_domain":                 "fastly_domain",
-	"fastly_domain_v1":              "fastly_domain",
-	"fastly_domain_v1_service_link": "fastly_domain_service_link",
+	"fastly_configstore":              "fastly_configstore",
+	"fastly_service_acl_entries":      "fastly_service_cdn_acl_entries",
+	"fastly_service_dictionary_items": "fastly_service_dictionary_items",
+	"fastly_configstore_entries":      "fastly_configstore_items",
+	"fastly_compute_acl":              "fastly_acl",
+	"fastly_compute_acl_entries":      "fastly_acl_entries",
+	"fastly_domain":                   "fastly_domain",
+	"fastly_domain_v1":                "fastly_domain",
+	"fastly_domain_v1_service_link":   "fastly_domain_service_link",
 }
 
 func compileResource(
@@ -127,9 +130,9 @@ func compileResource(
 					rule.State == compatibility.StateMove &&
 					rule.Legacy == key.typ+"."+block &&
 					rule.Target == autoType+"."+block {
-					edits = append(edits, rewrite.AddStringDefault{
+					edits = append(edits, rewrite.AddLiteralDefault{
 						File: key.file, ResourceType: key.typ, ResourceName: key.name,
-						Parents: []string{block}, Attribute: "message_type", Value: value,
+						Parents: []string{block}, Attribute: "message_type", Value: cty.StringVal(value),
 					})
 				}
 			}
@@ -351,9 +354,9 @@ func compileServiceBlock(key resourceKey, rule compatibility.Rule, autoType stri
 		// authority for the rest of the block's compatible shape.
 		if source[1] == target[1] {
 			if key.typ == "fastly_service_vcl" && (compatibility.IsTLSLoggingBlock(source[1]) || compatibility.IsStorageLoggingBlock(source[1]) || compatibility.IsRemainingCDNLoggingBlock(source[1])) {
-				return rewrite.AddStringDefault{
+				return rewrite.AddLiteralDefault{
 					File: key.file, ResourceType: key.typ, ResourceName: key.name,
-					Parents: []string{source[1]}, Attribute: "format", Value: legacyVCLLoggingFormat(source[1]),
+					Parents: []string{source[1]}, Attribute: "format", Value: cty.StringVal(legacyVCLLoggingFormat(source[1])),
 				}, nil
 			}
 			return nil, nil
@@ -451,6 +454,10 @@ func compileVersionlessResource(
 	}
 
 	if !renamed {
+		if key.typ == "fastly_service_dictionary_items" {
+			// SDKv2 accepted an omitted items map. The target requires an explicit one.
+			edits = append(edits, rewrite.AddLiteralDefault{File: key.file, ResourceType: key.typ, ResourceName: key.name, Attribute: "items", Value: cty.EmptyObjectVal})
+		}
 		return edits, &Move{Module: module, From: fromAddress, To: toAddress, ReferenceOnly: true}, nil
 	}
 

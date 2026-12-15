@@ -493,6 +493,13 @@ func (a *Analyzer) analyzeResource(
 		return
 	}
 
+	// An already-migrated dictionary collection retains its type and has no
+	// ownership flag. Only a verified legacy service binding can mean forget.
+	if resourceType == dictionaryItems && block.Body.Attributes["manage_items"] == nil {
+		if directServiceName(block, "fastly_service_cdn_auto") != "" || directServiceName(block, "fastly_service_cdn") != "" {
+			return
+		}
+	}
 	family, collection := collectionFamilies[resourceType]
 	if collection {
 		address := resourceType + "." + resourceName
@@ -576,6 +583,10 @@ func (a *Analyzer) analyzeStandaloneBody(
 // isKnownTargetResource identifies resources that already use a target-model
 // type. These do not need legacy-to-target compatibility rules.
 func (a *Analyzer) isKnownTargetResource(resourceType string) bool {
+	// These explicit-model parents have no SDKv2 resource rule targeting them.
+	if resourceType == "fastly_service_cdn" || resourceType == "fastly_service_dictionary" {
+		return true
+	}
 	for _, rule := range a.registry.All() {
 		if (rule.Kind == compatibility.ConstructResource || rule.Kind == compatibility.ConstructProduct) &&
 			rule.Target == resourceType {

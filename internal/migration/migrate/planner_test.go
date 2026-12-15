@@ -247,6 +247,10 @@ func TestPlanCdnTransformsFromRegistry(t *testing.T) {
 // The entries resource also requires its parent ACL.
 func planAutomaticResourceRule(t *testing.T, dir string, rule compatibility.Rule) Result {
 	t.Helper()
+	if rule.Legacy == dictionaryType {
+		seedCDNEntries(t, dir, dictionaryFixture(t, "managed.tf"))
+		return newPlan(t, dir)
+	}
 	if rule.Legacy == "fastly_service_acl_entries" {
 		parent := trafficFixture(t, "cdn_containers", "legacy.tf")
 		writeConfig(t, dir, "main.tf", parent+cdnEntriesFixture(t, "managed.tf"))
@@ -296,7 +300,8 @@ func TestAllAutomaticResourceRulesAreCovered(t *testing.T) {
 				t.Fatalf("automatic resource rule %s blocked: issues=%#v findings=%#v",
 					rule.ID, result.Issues, result.Analysis.Findings)
 			}
-			if rule.Legacy != rule.Target {
+			switch {
+			case rule.Legacy != rule.Target:
 				wantMoves := []Move{{Module: ".", From: rule.Legacy + ".example", To: rule.Target + ".example"}}
 				if rule.Legacy == "fastly_compute_acl_entries" {
 					wantMoves = []Move{
@@ -310,7 +315,11 @@ func TestAllAutomaticResourceRulesAreCovered(t *testing.T) {
 				if len(result.Changes) != 2 || !slices.Equal(result.Moves, wantMoves) {
 					t.Fatalf("expected two changed files and moves %v, got %d changed files and moves %v", wantMoves, len(result.Changes), result.Moves)
 				}
-			} else if len(result.Changes) != 0 || len(result.Moves) != 0 {
+			case rule.Legacy == dictionaryType:
+				if len(result.Changes) != 3 || !slices.Equal(result.Moves, []Move{{Module: ".", From: "fastly_service_vcl.demo", To: "fastly_service_cdn_auto.demo"}}) {
+					t.Fatal("expected a same-address dictionary upgrade and one service move")
+				}
+			case len(result.Changes) != 0 || len(result.Moves) != 0:
 				t.Fatalf("unchanged resource %s was transformed: %#v", rule.Legacy, result)
 			}
 		})

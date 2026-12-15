@@ -24,6 +24,8 @@ func main() {
 			fmt.Fprint(w, `{"id":"SID123","name":"cdn-containers-migration","comment":"Managed by Terraform","type":"vcl","active_version":{"number":7,"active":true}}`)
 		case "/service/SID123/acl/A2/entries":
 			fmt.Fprint(w, `[{"id":"E1","ip":"192.0.2.0","subnet":24,"negated":true,"comment":"migration-test"},{"id":"E2","ip":"2001:db8::","subnet":64,"negated":false}]`)
+		case "/service/SID123/dictionary/D1/items":
+			fmt.Fprint(w, `[{"item_key":"bootstrap","item_value":"fixture-private-value"},{"item_key":"blank","item_value":""}]`)
 		case version + "domain":
 			fmt.Fprint(w, `[{"name":"cdn-containers-migration.example.com"}]`)
 		case version + "backend":

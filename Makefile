@@ -14,7 +14,7 @@ OVERRIDES_FILE := $(BIN_DIR)/developer_overrides.tfrc
 GOLANGCI_LINT_VERSION := v2.12.2
 GOLANGCI_LINT := $(BIN_DIR)/golangci-lint
 
-.PHONY: fmt build build-migrator dev-overrides clean test-unit test-migrator test-acc test-baseline generate-docs validate-docs docs test-lifecycle-cdn test-lifecycle-compute test-lifecycle test-migration-vcl test-migration-compute test-migration-ngwaf test-migration-products test-migration-schemas test-migration-references test-migration-domains test-migration-compute-acl test-migration-configstore-entries-config test-migration-configstore-entries-live test-migration-cdn-acl-entries-config test-migration-cdn-acl-entries-live test-migration-compute-acl-entries-config test-migration-compute-acl-entries-live test-migration-compute-acl-unmanaged-live test-migration-backend-tls test-migration-logging-tls-config test-migration-logging-storage-config test-migration-logging-storage-live test-migration-logging-remaining-config test-migration-logging-remaining-live test-migration-fos-live test-migration-snippets-config test-migration-snippets test-migration-rate-limiter-config test-migration-rate-limiter-live test-migration-cdn-containers-config test-migration-cdn-containers-live test-migration-traffic-config test-migration-traffic test-migration-settings test-migration-settings-defaults lint install-linter check-linter-version release-check help
+.PHONY: fmt build build-migrator dev-overrides clean test-unit test-migrator test-acc test-baseline generate-docs validate-docs docs test-lifecycle-cdn test-lifecycle-compute test-lifecycle test-migration-vcl test-migration-compute test-migration-ngwaf test-migration-products test-migration-schemas test-migration-references test-migration-domains test-migration-compute-acl test-migration-configstore-entries-config test-migration-configstore-entries-live test-migration-cdn-acl-entries-config test-migration-cdn-acl-entries-live test-migration-dictionary-items-config test-migration-dictionary-items-live test-migration-compute-acl-entries-config test-migration-compute-acl-entries-live test-migration-compute-acl-unmanaged-live test-migration-backend-tls test-migration-logging-tls-config test-migration-logging-storage-config test-migration-logging-storage-live test-migration-logging-remaining-config test-migration-logging-remaining-live test-migration-fos-live test-migration-snippets-config test-migration-snippets test-migration-rate-limiter-config test-migration-rate-limiter-live test-migration-cdn-containers-config test-migration-cdn-containers-live test-migration-traffic-config test-migration-traffic test-migration-settings test-migration-settings-defaults lint install-linter check-linter-version release-check help
 
 help:
 	@echo "Available targets:"
@@ -40,6 +40,8 @@ help:
 	@echo "  make test-migration-schemas  - Verify published SDKv2 state decoder compatibility (no API token)"
 	@echo "  make test-migration-references - Run live module/reference migration test (requires FASTLY_API_TOKEN)"
 	@echo "  make test-migration-domains  - Run live standalone domain migration test (requires FASTLY_API_TOKEN)"
+	@echo "  make test-migration-dictionary-items-config - Validate same-address dictionary upgrades and forgets offline"
+	@echo "  make test-migration-dictionary-items-live - Exercise all dictionary ownership modes with a test account"
 	@echo "  make test-migration-cdn-acl-entries-config - Verify CDN ACL entries migrations against a local HTTPS fixture"
 	@echo "  make test-migration-cdn-acl-entries-live - Verify CDN ACL ownership on test services (requires FASTLY_API_TOKEN)"
 	@echo "  make test-migration-configstore-entries-config - Verify Config Store transitions against a local HTTPS fixture"
@@ -197,6 +199,14 @@ test-migration-domains:
 	@echo "==> Running live standalone domain migration acceptance test..."
 	@echo "    Note: Creates/destroys real Fastly services and domains; requires FASTLY_API_TOKEN"
 	@./scripts/test-migration-domains/run.sh
+
+test-migration-dictionary-items-config:
+	@./scripts/test-migration-dictionary-items/validate.sh
+
+test-migration-dictionary-items-live:
+	@./scripts/test-migration-dictionary-items/live.sh true
+	@./scripts/test-migration-dictionary-items/live.sh false
+	@./scripts/test-migration-dictionary-items/live.sh omitted
 
 test-migration-cdn-acl-entries-config:
 	@./scripts/test-migration-cdn-acl-entries/validate.sh

@@ -3,21 +3,23 @@ package rewrite
 import (
 	"strings"
 	"testing"
+
+	"github.com/zclconf/go-cty/cty"
 )
 
-func TestAddStringDefaultMissingParentDiagnostic(t *testing.T) {
+func TestAddLiteralDefaultMissingParentDiagnostic(t *testing.T) {
 	t.Parallel()
 
 	source := []byte(`resource "fastly_service_vcl" "demo" {
   name = "demo"
 }
 `)
-	_, err := (AddStringDefault{
+	_, err := (AddLiteralDefault{
 		ResourceType: "fastly_service_vcl",
 		ResourceName: "demo",
 		Parents:      []string{"logging_splunk"},
 		Attribute:    "format",
-		Value:        "DO_NOT_REPORT_PRIVATE_FORMAT",
+		Value:        cty.StringVal("DO_NOT_REPORT_PRIVATE_FORMAT"),
 	}).apply(source, "testdata/missing-logging.tf")
 	if err == nil {
 		t.Fatal("missing parent path unexpectedly accepted")
