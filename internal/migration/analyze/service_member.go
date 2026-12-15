@@ -1,6 +1,10 @@
 package analyze
 
 import (
+	"strconv"
+
+	"github.com/fastly/terraform-provider-fastly-beta/internal/migration/rewrite"
+
 	"github.com/hashicorp/hcl/v2"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 	"github.com/zclconf/go-cty/cty"
@@ -64,4 +68,46 @@ func unwrapServiceExpr(e hclsyntax.Expression) hclsyntax.Expression {
 		}
 		e = p.Expression
 	}
+}
+
+func directServiceName(b *hclsyntax.Block, serviceType string) string {
+	attr := b.Body.Attributes["service_id"]
+	if attr == nil {
+		return ""
+	}
+	tr, d := hcl.AbsTraversalForExpr(attr.Expr)
+	if d.HasErrors() || len(tr) != 3 || tr.RootName() != serviceType || !attrIs(tr[2], "id") {
+		return ""
+	}
+	return collectionTraversalName(tr[1])
+}
+
+func serviceCollectionBinding(state *analysisState, b *hclsyntax.Block, serviceType, member, idField string) (service, name string) {
+	service = directServiceName(b, serviceType)
+	id := b.Body.Attributes[idField]
+	if service == "" || id == nil {
+		return "", ""
+	}
+	key := serviceMemberKey(id.Expr, serviceType, service, member, idField)
+	name = serviceMemberSelector(state, key)
+	if name == "" {
+		return "", ""
+	}
+	return service, name
+}
+
+// Keep literal names and root input references distinct. Equality of the
+// same input does not require reading a default, plan or Terraform state.
+func serviceMemberSelector(state *analysisState, expr hclsyntax.Expression) string {
+	if expr == nil {
+		return ""
+	}
+	if v, str, ok := rewrite.LiteralKey(expr); ok && str && v != "" {
+		return strconv.Quote(v)
+	}
+	if collectionRootInput(state, expr) {
+		tr, _ := hcl.AbsTraversalForExpr(expr)
+		return "var." + collectionTraversalName(tr[1])
+	}
+	return ""
 }

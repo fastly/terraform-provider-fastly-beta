@@ -386,11 +386,16 @@ func TestApplyChecksRegistrySupportedResourceNoOps(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if rule.Legacy != rule.Target {
+			switch {
+			case rule.Legacy != rule.Target:
 				if outcome.FilesWritten != 2 {
 					t.Fatalf("moved resource write = %#v", outcome)
 				}
-			} else if outcome.FilesWritten != 0 || outcome.BackupDir != "" {
+			case rule.Legacy == dictionaryType:
+				if outcome.FilesWritten != 3 {
+					t.Fatal("expected service, items and migration files")
+				}
+			case outcome.FilesWritten != 0 || outcome.BackupDir != "":
 				t.Fatalf("unchanged automatic resource produced writes: %#v", outcome)
 			}
 		})

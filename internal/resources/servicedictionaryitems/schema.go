@@ -11,6 +11,10 @@ import (
 
 func ResourceAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
+		"legacy_manage_items": schema.BoolAttribute{
+			Computed:    true,
+			Description: "Ownership recorded during the initial SDKv2 state upgrade. Terraform clears this field after verifying a managed migration.",
+		},
 		"id": schema.StringAttribute{
 			Computed:    true,
 			Description: "Terraform resource identifier. Format: `<service_id>/<dictionary_id>`.",

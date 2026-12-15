@@ -39,7 +39,7 @@ func containsSensitiveConfiguration(files map[string][]byte) bool {
 			}
 			if block.Type == "resource" && len(block.Labels) == 2 {
 				switch block.Labels[0] {
-				case "fastly_configstore_entries", "fastly_configstore_items", "fastly_service_acl_entries", "fastly_service_cdn_acl_entries":
+				case "fastly_service_dictionary_items", "fastly_configstore_entries", "fastly_configstore_items", "fastly_service_acl_entries", "fastly_service_cdn_acl_entries":
 					return true
 				}
 			}

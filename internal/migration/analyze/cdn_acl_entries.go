@@ -4,10 +4,8 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strconv"
 	"strings"
 
-	"github.com/hashicorp/hcl/v2"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 
 	"github.com/fastly/terraform-provider-fastly-beta/internal/migration/rewrite"
@@ -16,37 +14,7 @@ import (
 // cdnACLBinding recognizes a service and a name-keyed lookup in that same
 // service's ACLs. Indexing the old set by position cannot establish identity.
 func cdnACLBinding(state *analysisState, b *hclsyntax.Block, serviceType string) (service, acl string) {
-	svc, id := b.Body.Attributes["service_id"], b.Body.Attributes["acl_id"]
-	if svc == nil || id == nil {
-		return "", ""
-	}
-	tr, d := hcl.AbsTraversalForExpr(svc.Expr)
-	if d.HasErrors() || len(tr) != 3 || tr.RootName() != serviceType || !attrIs(tr[2], "id") {
-		return "", ""
-	}
-	service = collectionTraversalName(tr[1])
-	key := serviceMemberKey(id.Expr, serviceType, service, "acl", "acl_id")
-	acl = aclSelector(state, key)
-	if acl == "" {
-		return "", ""
-	}
-	return service, acl
-}
-
-// Keep literal names and root input references distinct. Equality of the
-// same input does not require reading a default, plan or Terraform state.
-func aclSelector(state *analysisState, expr hclsyntax.Expression) string {
-	if expr == nil {
-		return ""
-	}
-	if v, str, ok := rewrite.LiteralKey(expr); ok && str && v != "" {
-		return strconv.Quote(v)
-	}
-	if collectionRootInput(state, expr) {
-		tr, _ := hcl.AbsTraversalForExpr(expr)
-		return "var." + collectionTraversalName(tr[1])
-	}
-	return ""
+	return serviceCollectionBinding(state, b, serviceType, "acl", "acl_id")
 }
 
 func classifyCDNACLEntries(state *analysisState, module string, b *hclsyntax.Block, managed bool, wantAttrs int) (*rewrite.CollectionForget, string) {
@@ -93,7 +61,7 @@ func classifyCDNACLEntries(state *analysisState, module string, b *hclsyntax.Blo
 						continue
 					}
 					aclCount++
-					if name := nested.Body.Attributes["name"]; name != nil && aclSelector(state, name.Expr) == acl {
+					if name := nested.Body.Attributes["name"]; name != nil && serviceMemberSelector(state, name.Expr) == acl {
 						matches++
 					}
 				}

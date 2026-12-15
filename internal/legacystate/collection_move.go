@@ -11,6 +11,7 @@ import (
 type MoveGuard struct{ key, label, members string }
 
 var (
+	DictionaryMove  = MoveGuard{key: "fastly_dictionary_items_upgrade", label: "Dictionary", members: "managed keys and values"}
 	CDNACLMove      = MoveGuard{key: "fastly_cdn_acl_entries_move", label: "CDN ACL", members: "managed entry IDs, IP addresses, subnets, comments and negation settings"}
 	ComputeACLMove  = MoveGuard{key: "fastly_compute_acl_move", label: "Compute ACL", members: "managed prefixes and actions"}
 	ConfigStoreMove = MoveGuard{key: "fastly_configstore_move", label: "Config Store", members: "managed keys and values"}
@@ -81,6 +82,18 @@ func (g MoveGuard) CheckRefresh(ctx context.Context, req resource.ReadRequest, r
 		return
 	}
 	resp.Diagnostics.Append(resp.Private.SetKey(ctx, g.key, next)...)
+}
+
+// MarkRefreshed protects the first plan following a verified same-type upgrade.
+func (g MoveGuard) MarkRefreshed(ctx context.Context, resp *resource.ReadResponse) {
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if resp.Private == nil {
+		resp.Diagnostics.AddError("Missing "+g.label+" migration data", "Cannot persist the initial migration check.")
+		return
+	}
+	resp.Diagnostics.Append(resp.Private.SetKey(ctx, g.key, []byte(moveRefreshed))...)
 }
 
 // CheckPlan prevents a move from also replacing a resource or

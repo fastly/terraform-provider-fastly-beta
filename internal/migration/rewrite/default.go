@@ -10,23 +10,23 @@ import (
 	"github.com/zclconf/go-cty/cty"
 )
 
-// AddStringDefault pins a reviewed legacy string default in each matching
+// AddLiteralDefault pins a reviewed legacy literal default in each matching
 // static parent that omits the attribute or explicitly sets literal null.
 // Other expressions are untouched.
 // Use only when the old and new defaults have different representations.
-type AddStringDefault struct {
+type AddLiteralDefault struct {
 	File         string
 	ResourceType string
 	ResourceName string
 	Parents      []string
 	Attribute    string
-	Value        string
+	Value        cty.Value
 }
 
-func (e AddStringDefault) file() string    { return e.File }
-func (e AddStringDefault) canCreate() bool { return false }
+func (e AddLiteralDefault) file() string    { return e.File }
+func (e AddLiteralDefault) canCreate() bool { return false }
 
-func (e AddStringDefault) apply(source []byte, filename string) ([]byte, error) {
+func (e AddLiteralDefault) apply(source []byte, filename string) ([]byte, error) {
 	if err := validateIdentifier(e.Attribute); err != nil {
 		return nil, err
 	}
@@ -43,7 +43,7 @@ func (e AddStringDefault) apply(source []byte, filename string) ([]byte, error) 
 	}
 	// TokensForValue escapes both interpolation and template directives
 	// (notably the literal VCL log-format sequence %{).
-	value := hclwrite.TokensForValue(cty.StringVal(e.Value)).Bytes()
+	value := hclwrite.TokensForValue(e.Value).Bytes()
 	var edits []replacement
 	for _, parent := range parents {
 		if attr := parent.Body.Attributes[e.Attribute]; attr != nil {

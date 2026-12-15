@@ -17,7 +17,8 @@ var collectionFamilies = map[string]collectionFamily{
 		parent: "fastly_compute_acl", targetParent: "fastly_acl", target: "fastly_acl_entries",
 		parentID: "compute_acl_id", targetID: "acl_id", noun: "ACL", members: "prefixes",
 	},
-	"fastly_service_acl_entries": {parent: "fastly_service_vcl", targetParent: "fastly_service_cdn_auto", target: "fastly_service_cdn_acl_entries", noun: "CDN ACL", members: "entries"},
+	"fastly_service_acl_entries":      {parent: "fastly_service_vcl", targetParent: "fastly_service_cdn_auto", target: "fastly_service_cdn_acl_entries", noun: "CDN ACL", members: "entries"},
+	"fastly_service_dictionary_items": {parent: "fastly_service_vcl", targetParent: "fastly_service_cdn_auto", target: "fastly_service_dictionary_items", noun: "dictionary", members: "keys"},
 	"fastly_configstore_entries": {
 		parent: "fastly_configstore", targetParent: "fastly_configstore", target: "fastly_configstore_items",
 		parentID: "store_id", targetID: "store_id", noun: "Config Store", members: "keys",
