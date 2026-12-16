@@ -13,7 +13,7 @@ while IFS='=' read -r name _; do
         FASTLY_*) unset "$name" ;;
     esac
 done < <(env)
-mkdir -p "$WORK_DIR/provider" "$WORK_DIR/cdn"
+mkdir -p "$WORK_DIR/provider" "$WORK_DIR/cdn" "$WORK_DIR/compute"
 (
     cd "$REPO_ROOT"
     go build -o "$WORK_DIR/provider/terraform-provider-fastly" .
@@ -36,7 +36,7 @@ provider "registry.terraform.io/fastly/fastly" {
   version = "10.3.0"
 }
 HCL
-for family in cdn; do
+for family in cdn compute; do
     cd "$WORK_DIR/$family"
     cp "$FIXTURES/$family/legacy.tf" main.tf
     cp "$WORK_DIR/legacy.lock.hcl" .terraform.lock.hcl
