@@ -35,6 +35,13 @@ type Issue struct {
 	Remediation string
 }
 
+// Warning is a non-blocking notice the user should read before applying.
+type Warning struct {
+	Address string
+	File    string
+	Message string
+}
+
 // Move is a Terraform-native state address movement proposed in a module.
 type Move struct {
 	Module string
@@ -52,6 +59,7 @@ type Result struct {
 	Changes  []rewrite.Change
 	Moves    []Move
 	Issues   []Issue
+	Warnings []Warning
 
 	// Keep the validated rewrite plan private: callers may inspect Changes,
 	// but a write must use the exact immutable plan built during preflight.
@@ -179,6 +187,15 @@ func (p *Planner) Plan(ctx context.Context, path string) (Result, error) {
 		}
 		result.Issues = append(result.Issues, issues...)
 		edits = append(edits, groupEdits...)
+		for _, edit := range groupEdits {
+			if product, ok := edit.(rewrite.AddSimpleProduct); ok && len(product.Comment) != 0 {
+				result.Warnings = append(result.Warnings, Warning{
+					Address: product.TypeName + "." + product.Name,
+					File:    product.File,
+					Message: strings.Join(product.Comment, " "),
+				})
+			}
+		}
 		if move != nil {
 			moves = append(moves, *move)
 		}

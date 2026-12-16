@@ -526,6 +526,18 @@ resource "fastly_service_vcl" "demo" {
 			t.Errorf("missing %q:\n%s", expected, generated)
 		}
 	}
+	var report strings.Builder
+	if err := WriteText(&report, plan); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"bot_management", "ddos_protection", "ngwaf"} {
+		if want := "WARNING fastly_service_product_" + name + ".demo (migration.tf)"; !strings.Contains(report.String(), want) {
+			t.Errorf("report missing %q:\n%s", want, report.String())
+		}
+	}
+	if !strings.Contains(report.String(), "first plan does not show enabled changing from true to false") {
+		t.Errorf("report does not explain the check:\n%s", report.String())
+	}
 	if got := strings.Count(generated, "# Migrated from enabled = false."); got != 3 {
 		t.Errorf("disabled warning comments = %d, want 3:\n%s", got, generated)
 	}
