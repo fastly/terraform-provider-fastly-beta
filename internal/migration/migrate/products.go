@@ -129,35 +129,11 @@ func compileSimpleProducts(key resourceKey, actions []selectedAction, index modu
 	migrationFile := migrationFileForModule(module)
 	var edits []rewrite.Edit
 	emit := func(rule compatibility.Rule, enabled bool, attrs []rewrite.ProductAttribute) {
-		target := rule.Target + "." + key.name
-		if file := index.resources[module][target]; file != "" {
-			issue(fmt.Sprintf("standalone product %s already exists in %s", target, file),
-				"Resolve the generated product address collision before migration.")
-		}
-		if file := index.imports[module][target]; file != "" {
-			issue(fmt.Sprintf("standalone product %s is already targeted by an import in %s", target, file),
-				"Remove or reconcile the conflicting import block before migration.")
-		}
-		// Root import blocks can address resources in local child modules.
-		// Conservatively reject a matching product type/name anywhere in the
-		// analyzed tree when it is module-qualified; we cannot reliably
-		// resolve arbitrary module call addresses to local filesystem paths.
-		for importModule, imports := range index.imports {
-			if importModule == module {
-				continue
-			}
-			for existingTo, file := range imports {
-				if strings.HasSuffix(existingTo, "."+target) {
-					issue(fmt.Sprintf("standalone product %s may already be targeted by a module-qualified import in %s", target, file),
-						"Reconcile the existing import's module address before generating another import.")
-				}
-			}
-		}
 		edits = append(edits, rewrite.AddSimpleProduct{
 			File: migrationFile, TypeName: rule.Target, Name: key.name,
 			ServiceAddress: serviceAutoTypes[key.typ] + "." + key.name, ProviderRef: providerRef, Enabled: enabled, Attributes: attrs, Comment: disabledWarning(enabled, attrs),
 		}, rewrite.AddImport{
-			File: migrationFile, To: target,
+			File: migrationFile, To: rule.Target + "." + key.name,
 			IDExpression: serviceAutoTypes[key.typ] + "." + key.name + ".id",
 		})
 	}

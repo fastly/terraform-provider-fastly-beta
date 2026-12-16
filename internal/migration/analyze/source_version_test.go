@@ -53,6 +53,7 @@ func TestSourceProviderVersionBoundary(t *testing.T) {
 		{"10.2.0", false},
 		{"10.3.0", false},
 		{"19.9.9", false},
+		{"20.0.0-rc.1", true},
 		{"20.0.0", true},
 		{"20.1.0", true},
 	} {
@@ -79,6 +80,7 @@ func TestSourceProviderVersionLockfileProblems(t *testing.T) {
 	for name, lock := range map[string]*string{
 		"missing":       nil,
 		"malformed":     ptr(`provider "registry.terraform.io/fastly/fastly" {`),
+		"duplicate":     ptr(lockfileFor("9.1.0") + lockfileFor("20.0.0")),
 		"other-only":    ptr(`provider "registry.terraform.io/hashicorp/null" { version = "3.2.0" }`),
 		"no-version":    ptr(`provider "registry.terraform.io/fastly/fastly" {}`),
 		"bad-version":   ptr(lockfileFor("not-a-version")),
@@ -193,3 +195,34 @@ resource "fastly_unknown_thing" "x" {}
 }
 
 func ptr(s string) *string { return &s }
+
+// Both domain renames can be the only migration in a project.
+func TestStandaloneDomainSourceVersion(t *testing.T) {
+	for _, typ := range []string{"fastly_domain_v1", "fastly_domain_v1_service_link"} {
+		for _, tc := range []struct {
+			version string
+			blocked bool
+		}{
+			{"", true},
+			{"9.0.0", true},
+			{"9.1.0", false},
+			{"19.9.9", false},
+			{"20.0.0-beta.1", true},
+			{"20.0.0", true},
+		} {
+			t.Run(typ+"/"+tc.version, func(t *testing.T) {
+				dir := t.TempDir()
+				writeFile(t, dir, "main.tf", `resource "`+typ+`" "example" {}`)
+				if tc.version == "" {
+					removeLockfile(t, dir)
+				} else {
+					writeFile(t, dir, lockfileName, lockfileFor(tc.version))
+				}
+				got := analyzeDir(t, dir)
+				if got.Migratable() == tc.blocked {
+					t.Fatalf("unexpected findings: %v", got.Findings)
+				}
+			})
+		}
+	}
+}

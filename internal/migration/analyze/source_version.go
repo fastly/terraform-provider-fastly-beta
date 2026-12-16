@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"os"
@@ -28,7 +29,17 @@ func (a *Analyzer) checkSourceProviderVersion(state *analysisState) {
 	}
 
 	lockPath := filepath.Join(state.root, lockfileName)
-	selected, problem := selectedLegacyVersion(lockPath)
+	source, err := os.ReadFile(lockPath)
+	var selected *version.Version
+	var problem string
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		problem = lockfileName + " is missing"
+	case err != nil:
+		problem = fmt.Sprintf("%s cannot be read (%v)", lockfileName, err)
+	default:
+		selected, problem = selectedLegacyVersion(lockPath, source)
+	}
 	switch {
 	case problem != "":
 		state.result.Findings = append(state.result.Findings, Finding{
@@ -49,16 +60,18 @@ func (a *Analyzer) checkSourceProviderVersion(state *analysisState) {
 			Message:     fmt.Sprintf("The selected legacy fastly/fastly provider %s is older than %s, the minimum supported source version for %s migration.", selected, floor, legacy),
 			Remediation: upgradeRemediation(state, floor, ceiling),
 		})
-	case ceiling != nil && !selected.LessThan(ceiling):
+	case ceiling != nil && !selected.Core().LessThan(ceiling):
 		state.result.Findings = append(state.result.Findings, Finding{
 			Severity: SeverityError,
 			RuleID:   rule,
 			Range:    fileStartRange(lockPath),
-			Message: fmt.Sprintf("The selected fastly/fastly provider %s is not a legacy SDKv2 release: %s and newer is the "+
+			Message: fmt.Sprintf("The selected fastly/fastly provider %s is not a legacy SDKv2 release: %s (including its prereleases) and newer belong to the "+
 				"dual-model provider, which is the migration target rather than a source.", selected, ceiling),
 			Remediation: fmt.Sprintf("Constrain the legacy provider to %s, run terraform init -upgrade intentionally to select it, "+
 				"run terraform apply -refresh-only, and keep the updated %s before migrating.", versionRange(floor, ceiling), lockfileName),
 		})
+	default:
+		state.result.SourceDigests[lockfileName] = sha256.Sum256(source)
 	}
 }
 
@@ -117,14 +130,7 @@ func upgradeRemediation(state *analysisState, floor, ceiling *version.Version) s
 	return text
 }
 
-func selectedLegacyVersion(path string) (*version.Version, string) {
-	source, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, lockfileName + " is missing"
-	}
-	if err != nil {
-		return nil, fmt.Sprintf("%s cannot be read (%v)", lockfileName, err)
-	}
+func selectedLegacyVersion(path string, source []byte) (*version.Version, string) {
 	file, diags := hclsyntax.ParseConfig(source, path, hcl.Pos{Line: 1, Column: 1})
 	if diags.HasErrors() || file == nil {
 		return nil, lockfileName + " is malformed"
@@ -133,9 +139,13 @@ func selectedLegacyVersion(path string) (*version.Version, string) {
 	if !ok {
 		return nil, lockfileName + " is malformed"
 	}
+	var selected *version.Version
 	for _, block := range body.Blocks {
 		if block.Type != "provider" || len(block.Labels) != 1 || block.Labels[0] != legacyProviderAddress {
 			continue
+		}
+		if selected != nil {
+			return nil, lockfileName + " contains duplicate selections for " + legacyProviderAddress
 		}
 		attr := block.Body.Attributes["version"]
 		if attr == nil {
@@ -145,10 +155,13 @@ func selectedLegacyVersion(path string) (*version.Version, string) {
 		if diags.HasErrors() || !value.IsKnown() || value.IsNull() || value.Type() != cty.String {
 			return nil, lockfileName + " has an unreadable version for the legacy provider"
 		}
-		selected, err := version.NewSemver(value.AsString())
+		parsed, err := version.NewSemver(value.AsString())
 		if err != nil {
 			return nil, fmt.Sprintf("%s records an invalid version %q", lockfileName, value.AsString())
 		}
+		selected = parsed
+	}
+	if selected != nil {
 		return selected, ""
 	}
 	return nil, lockfileName + " has no entry for " + legacyProviderAddress

@@ -575,3 +575,21 @@ func TestApplyRefusesBackupManifestForDifferentRoot(t *testing.T) {
 		t.Fatalf("foreign recovery manifest was trusted: %v", err)
 	}
 }
+
+func TestApplyRechecksValidatedSourceLock(t *testing.T) {
+	dir := t.TempDir()
+	const source = `resource "fastly_domain_v1" "shop" { fqdn = "shop.example.com" }`
+	writeConfig(t, dir, "main.tf", source)
+	result := newPlan(t, dir)
+	if result.Blocked() {
+		t.Fatal(result.Analysis.Findings)
+	}
+	writeConfig(t, dir, ".terraform.lock.hcl", `provider "registry.terraform.io/fastly/fastly" { version = "20.0.0" }`)
+	got, err := result.Apply(t.Context(), privateBackupDir(t))
+	if err == nil || !strings.Contains(err.Error(), ".terraform.lock.hcl") || got.FilesWritten != 0 || got.BackupDir != "" {
+		t.Fatalf("apply: %#v, %v", got, err)
+	}
+	if files := readConfigFiles(t, dir); len(files) != 1 || files["main.tf"] != source {
+		t.Fatalf("stale plan changed project: %v", files)
+	}
+}

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"io"
 	"strings"
+
+	"github.com/fastly/terraform-provider-fastly-beta/internal/migration/analyze"
 )
 
 // WriteText reports blockers, a source-free sensitive preview, or the proposed HCL diff.
@@ -34,20 +36,9 @@ func writeText(writer io.Writer, result Result, applying bool) error {
 		return err
 	}
 	if result.Blocked() {
-		if len(result.Analysis.Findings) != 0 {
-			for _, finding := range result.Analysis.Findings {
-				if _, err := fmt.Fprintf(writer, "  %s [%s] %s: %s\n",
-					strings.ToUpper(string(finding.Severity)),
-					finding.RuleID,
-					displayPath(result.Analysis.Root, finding.Range.Filename),
-					finding.Message); err != nil {
-					return err
-				}
-				if finding.Remediation != "" {
-					if _, err := fmt.Fprintf(writer, "    %s\n", finding.Remediation); err != nil {
-						return err
-					}
-				}
+		for _, finding := range result.Analysis.Findings {
+			if err := analyze.WriteFinding(writer, result.Analysis.Root, finding); err != nil {
+				return err
 			}
 		}
 		for _, issue := range result.Issues {
@@ -55,8 +46,15 @@ func writeText(writer io.Writer, result Result, applying bool) error {
 			if issue.RuleID != "" {
 				rule = " [" + issue.RuleID + "]"
 			}
+			location := issue.File
+			if issue.Pos.Line != 0 {
+				location = fmt.Sprintf("%s:%d:%d", location, issue.Pos.Line, issue.Pos.Column)
+			}
+			if issue.Address != "" {
+				location += " (" + issue.Address + ")"
+			}
 			if _, err := fmt.Fprintf(writer, "  BLOCKED%s %s: %s\n    %s\n",
-				rule, issue.File, issue.Message, issue.Remediation); err != nil {
+				rule, location, issue.Message, issue.Remediation); err != nil {
 				return err
 			}
 		}

@@ -62,7 +62,7 @@ func compileReferences(registry *compatibility.Registry, index moduleIndex, move
 		inspection := edit.Inspect(parsed.Body.(*hclsyntax.Body))
 		for _, problem := range inspection.Problems {
 			issues = append(issues, Issue{
-				File: file, Message: problem.Message, Remediation: "Resolve the reference or state address before requesting a migration.",
+				File: file, Pos: problem.Range.Start, Message: problem.Message, Remediation: "Resolve the reference or state address before requesting a migration.",
 			})
 		}
 		// Scan all files, including those without local migrations, to

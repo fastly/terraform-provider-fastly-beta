@@ -9,7 +9,8 @@
 
 ### BUG FIXES:
 
-- fix(product_enablement): skip the disable API call when updating `fastly_service_product_bot_management`, `fastly_service_product_ddos_protection` or `fastly_service_product_ngwaf` that is already disabled ([#288](https://github.com/fastly/terraform-provider-fastly-beta/pull/288))
+- fix(product_enablement): skip the disable API call when updating `fastly_service_product_bot_management`, `fastly_service_product_ddos_protection` or `fastly_service_product_ngwaf` that the API confirms is already disabled ([#288](https://github.com/fastly/terraform-provider-fastly-beta/pull/288))
+- fix(migration): verify the source provider for standalone domain moves, reject conflicting generated addresses, and identify services that require explicit activation or staging ([#292](https://github.com/fastly/terraform-provider-fastly-beta/pull/292))
 
 ### Dependencies:
 

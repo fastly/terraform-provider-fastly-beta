@@ -74,7 +74,7 @@ func TestComputeACLPreviewRetainsSourceCheck(t *testing.T) {
 	result := newPlan(t, dir)
 	writeConfig(t, dir, "main.tf", strings.Replace(source, "manage_entries = true", "manage_entries = false", 1))
 	if _, _, err := inspectFiles(t.Context(), result.Analysis); err == nil ||
-		!strings.Contains(err.Error(), "configuration changed after collection ownership check") {
+		!strings.Contains(err.Error(), "configuration changed after migration analysis") {
 		t.Fatalf("expected changed ownership to invalidate the analysis, got %v", err)
 	}
 }

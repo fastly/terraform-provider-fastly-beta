@@ -35,6 +35,7 @@ const (
 
 // Finding is an actionable diagnostic produced while analyzing Terraform configuration.
 type Finding struct {
+	Address     string
 	Severity    Severity
 	Code        FindingCode
 	RuleID      string
@@ -72,7 +73,7 @@ type ProviderRequirement struct {
 // Result is the complete, read-only preflight result for a Terraform working directory.
 type Result struct {
 	CollectionForgets []rewrite.CollectionForget
-	// SourceDigests binds offline collection ownership decisions to the HCL consumed by the writer.
+	// SourceDigests binds migration decisions to the HCL and provider lock selection read by preflight.
 	SourceDigests        map[string][sha256.Size]byte
 	Root                 string
 	Modules              []string

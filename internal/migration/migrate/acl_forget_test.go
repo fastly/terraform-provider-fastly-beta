@@ -91,7 +91,7 @@ func TestUnmanagedComputeACLRestoredDeclaration(t *testing.T) {
 			if err := WriteText(&report, result); err != nil {
 				t.Fatal(err)
 			}
-			const want = "migration.tf: A removed block already targets fastly_compute_acl_entries.members."
+			const want = "migration.tf:16:10 A removed block already targets fastly_compute_acl_entries.members."
 			if result.Analysis.Migratable() || !strings.Contains(report.String(), want) {
 				t.Fatalf("expected a conflicting removal for the restored resource:\n%s", &report)
 			}

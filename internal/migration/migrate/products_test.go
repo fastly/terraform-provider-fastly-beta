@@ -243,7 +243,7 @@ product_enablement { websockets = false }`, "", "multiple product_enablement blo
 			`import {
   to = fastly_service_product_domain_inspector.demo
   id = "another-service"
-}`, "already targeted by an import",
+}`, "conflicts with the generated standalone product",
 		},
 		{"configurable product non-literal enabled", `product_enablement {
  bot_management {
@@ -349,11 +349,11 @@ import {
 		t.Fatalf("root import collision produced a partial migration: %#v", result)
 	}
 	var messages []string
-	for _, issue := range result.Issues {
+	for _, issue := range result.Analysis.Findings {
 		messages = append(messages, issue.Message)
 	}
-	if !strings.Contains(strings.Join(messages, " "), "module-qualified import") {
-		t.Fatalf("missing nested import collision diagnostic: %#v", result.Issues)
+	if !strings.Contains(strings.Join(messages, " "), "generated standalone product fastly_service_product_domain_inspector.demo") {
+		t.Fatalf("missing nested import collision diagnostic: %#v", result.Analysis.Findings)
 	}
 }
 
