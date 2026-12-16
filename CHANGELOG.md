@@ -4,7 +4,7 @@
 
 ### ENHANCEMENTS:
 
-- feat(migration): support `logging_newrelicotlp` when migrating `fastly_service_compute` to `fastly_service_compute_auto`, moving `token` into `authentication` and removing the fields that have no effect on Compute
+- feat(migration): support `logging_newrelicotlp` when migrating `fastly_service_compute` to `fastly_service_compute_auto`, moving `token` into `authentication` and removing the fields that have no effect on Compute ([#294](https://github.com/fastly/terraform-provider-fastly-beta/pull/294))
 
 ### BUG FIXES:
 
