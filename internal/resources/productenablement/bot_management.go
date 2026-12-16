@@ -151,6 +151,12 @@ func (r *BotManagementResource) Update(ctx context.Context, req resource.UpdateR
 		return
 	}
 
+	var prior BotManagementModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &prior)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	serviceID := plan.ServiceID.ValueString()
 	tflog.Debug(ctx, "Updating Fastly Product Enablement (bot_management)", map[string]any{"service_id": serviceID})
 
@@ -170,7 +176,7 @@ func (r *BotManagementResource) Update(ctx context.Context, req resource.UpdateR
 			resp.Diagnostics.AddError("Error configuring bot_management", err.Error())
 			return
 		}
-	} else {
+	} else if prior.Enabled.IsNull() || prior.Enabled.ValueBool() {
 		if err := botmanagement.Disable(ctx, r.client, serviceID); err != nil && !isEntitlementError(err) && !errors.IsNotFound(err) {
 			resp.Diagnostics.AddError("Error disabling bot_management", err.Error())
 			return

@@ -52,7 +52,10 @@ planner can produce a complete diff:
   provider references, or unrelated providers.
 - Literal simple CDN product enablements are split into standalone
   `fastly_service_product_*` resources and Terraform import blocks, using
-  the moved CDN Auto service ID. Explicit `false` remains managed as disabled;
+  the moved CDN Auto service ID. Explicit `false` remains managed as disabled, including `enabled = false` on
+  `bot_management`, `ddos_protection` and `ngwaf` (the first plan shows one in-place
+  update that fills in the settings; it makes no product API call when the product is
+  already disabled in Fastly);
   `null`, empty, and omitted settings do not create product resources.
 
 Any **unsupported** transformation blocks the *entire* plan without writing.
@@ -622,11 +625,13 @@ Terraform module, and an explicit service provider alias is copied to the
 product resource. This requires Terraform with configuration-driven
 `import` block support (Terraform **1.5+**).
 
-`false` on a simple product generates a managed standalone product with
-`enabled = false`. `enabled = false` on Bot Management, DDoS Protection or NGWAF
-blocks the migration: importing a disabled configurable product plans an
-in-place update (its settings are not read back) that calls the disable API.
-Remove the block to leave the product unmanaged, or migrate it manually.
+`false` on a simple product, or `enabled = false` on Bot Management, DDoS
+Protection or NGWAF, generates a managed standalone product with
+`enabled = false`. A disabled configurable product's settings are not read back
+on import, so the first plan shows one in-place update that fills in
+`contentguard`, `mode` or `workspace_id`. When the product is already disabled in
+Fastly that update is state-only: the resource skips the disable call. If the
+live product is enabled, the update still disables it, so check the plan first.
 `null`, empty aggregate blocks, and omitted product fields generate no
 product resource. Unknown boolean expressions, indexed services (`count` or
 `for_each`), existing resource/import collisions, comments that would be

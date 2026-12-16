@@ -147,6 +147,12 @@ func (r *DDoSProtectionResource) Update(ctx context.Context, req resource.Update
 		return
 	}
 
+	var prior DDoSProtectionModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &prior)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	serviceID := plan.ServiceID.ValueString()
 	tflog.Debug(ctx, "Updating Fastly Product Enablement (ddos_protection)", map[string]any{"service_id": serviceID})
 
@@ -162,7 +168,7 @@ func (r *DDoSProtectionResource) Update(ctx context.Context, req resource.Update
 			resp.Diagnostics.AddError("Error enabling ddos_protection", err.Error())
 			return
 		}
-	} else {
+	} else if prior.Enabled.IsNull() || prior.Enabled.ValueBool() {
 		if err := ddosprotection.Disable(ctx, r.client, serviceID); err != nil && !isEntitlementError(err) && !errors.IsNotFound(err) {
 			resp.Diagnostics.AddError("Error disabling ddos_protection", err.Error())
 			return

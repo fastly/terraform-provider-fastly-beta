@@ -246,6 +246,12 @@ func (r *NGWAFResource) Update(ctx context.Context, req resource.UpdateRequest, 
 		return
 	}
 
+	var prior NGWAFModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &prior)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	serviceID := plan.ServiceID.ValueString()
 	tflog.Debug(ctx, "Updating Fastly Product Enablement (ngwaf)", map[string]any{"service_id": serviceID})
 
@@ -285,7 +291,7 @@ func (r *NGWAFResource) Update(ctx context.Context, req resource.UpdateRequest, 
 			resp.Diagnostics.AddError("Error configuring ngwaf", err.Error())
 			return
 		}
-	} else {
+	} else if prior.Enabled.IsNull() || prior.Enabled.ValueBool() {
 		if err := ngwafproduct.Disable(ctx, r.client, serviceID); err != nil && !isEntitlementError(err) && !errors.IsNotFound(err) {
 			resp.Diagnostics.AddError("Error disabling ngwaf", err.Error())
 			return
