@@ -5,8 +5,8 @@ set -euo pipefail
 umask 077
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 fixture_set="${1-traffic}"
-if (( $# > 1 )) || [[ "$fixture_set" != traffic && "$fixture_set" != rate_limiter && "$fixture_set" != cdn_containers ]]; then
-    printf 'Usage: %s [traffic|rate_limiter|cdn_containers]\n' "${0##*/}" >&2
+if (( $# > 1 )) || [[ "$fixture_set" != traffic && "$fixture_set" != rate_limiter && "$fixture_set" != cdn_containers && "$fixture_set" != backend_iam ]]; then
+    printf 'Usage: %s [traffic|rate_limiter|cdn_containers|backend_iam]\n' "${0##*/}" >&2
     exit 2
 fi
 FIXTURES="$REPO_ROOT/internal/migration/migrate/testdata/$fixture_set"

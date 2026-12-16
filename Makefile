@@ -14,7 +14,7 @@ OVERRIDES_FILE := $(BIN_DIR)/developer_overrides.tfrc
 GOLANGCI_LINT_VERSION := v2.12.2
 GOLANGCI_LINT := $(BIN_DIR)/golangci-lint
 
-.PHONY: fmt build build-migrator dev-overrides clean test-unit test-migrator test-acc test-baseline generate-docs validate-docs docs test-lifecycle-cdn test-lifecycle-compute test-lifecycle test-migration-vcl test-migration-compute test-migration-ngwaf test-migration-products test-migration-schemas test-migration-references test-migration-domains test-migration-compute-acl test-migration-configstore-entries-config test-migration-configstore-entries-live test-migration-cdn-acl-entries-config test-migration-cdn-acl-entries-live test-migration-dictionary-items-config test-migration-dictionary-items-live test-migration-compute-acl-entries-config test-migration-compute-acl-entries-live test-migration-compute-acl-unmanaged-live test-migration-backend-tls test-migration-logging-tls-config test-migration-logging-storage-config test-migration-logging-storage-live test-migration-logging-remaining-config test-migration-logging-remaining-live test-migration-fos-live test-migration-snippets-config test-migration-snippets test-migration-rate-limiter-config test-migration-rate-limiter-live test-migration-cdn-containers-config test-migration-cdn-containers-live test-migration-traffic-config test-migration-traffic test-migration-settings test-migration-settings-defaults lint install-linter check-linter-version release-check help
+.PHONY: fmt build build-migrator dev-overrides clean test-unit test-migrator test-acc test-baseline generate-docs validate-docs docs test-lifecycle-cdn test-lifecycle-compute test-lifecycle test-migration-vcl test-migration-compute test-migration-ngwaf test-migration-products test-migration-schemas test-migration-references test-migration-domains test-migration-compute-acl test-migration-configstore-entries-config test-migration-configstore-entries-live test-migration-cdn-acl-entries-config test-migration-cdn-acl-entries-live test-migration-dictionary-items-config test-migration-dictionary-items-live test-migration-compute-acl-entries-config test-migration-compute-acl-entries-live test-migration-compute-acl-unmanaged-live test-migration-backend-tls test-migration-logging-tls-config test-migration-logging-storage-config test-migration-logging-storage-live test-migration-logging-remaining-config test-migration-logging-remaining-live test-migration-fos-live test-migration-snippets-config test-migration-snippets test-migration-rate-limiter-config test-migration-rate-limiter-live test-migration-cdn-containers-config test-migration-cdn-containers-live test-migration-traffic-config test-migration-traffic test-migration-settings test-migration-settings-defaults test-migration-backend-iam-config test-migration-backend-iam-live lint install-linter check-linter-version release-check help
 
 help:
 	@echo "Available targets:"
@@ -64,6 +64,8 @@ help:
 	@echo "  make test-migration-rate-limiter-live - Run the entitled Edge Rate Limiting migration scenario"
 	@echo "  make test-migration-cdn-containers-config - Validate CDN ACL and dictionary state moves offline"
 	@echo "  make test-migration-cdn-containers-live - Migrate test service ACLs and dictionaries (requires FASTLY_API_TOKEN)"
+	@echo "  make test-migration-backend-iam-config - Validate migrated backend IAM fixtures offline"
+	@echo "  make test-migration-backend-iam-live - Run the live VCL backend IAM migration scenario (requires FASTLY_API_TOKEN)"
 	@echo "  make test-migration-traffic-config - Validate migrated CDN traffic-block test configurations (no API token)"
 	@echo "  make test-migration-traffic  - Run VCL -> CDN Auto live traffic-block migration test (requires FASTLY_API_TOKEN)"
 	@echo "  make test-migration-settings-defaults - Run VCL -> CDN Auto live test with service settings written at their default values (requires FASTLY_API_TOKEN)"
@@ -286,6 +288,12 @@ test-migration-cdn-containers-live:
 
 test-migration-traffic-config:
 	@./scripts/test-migration-traffic/validate.sh
+
+test-migration-backend-iam-config:
+	@./scripts/test-migration-traffic/validate.sh backend_iam
+
+test-migration-backend-iam-live:
+	@VCL_MIGRATION_SCENARIO=iam ./scripts/test-migration-vcl/run.sh
 
 # Opt-in live migration tests: not part of routine CI or release-check.
 test-migration-vcl:

@@ -27,6 +27,15 @@ func FlattenToNestedModel(b *fastly.Backend) NestedModel {
 	m.ConnectTimeout = service.Int64PointerOrDefault(b.ConnectTimeout, DefaultConnectTimeout)
 	m.FirstByteTimeout = service.Int64PointerOrDefault(b.FirstByteTimeout, DefaultFirstByteTimeout)
 	m.HealthCheck = service.StringPointerOrDefault(b.HealthCheck, DefaultHealthCheck)
+	m.IAMProduct = nonEmptyStringOrNull(b.IAMProduct)
+	m.IAMRegion = nonEmptyStringOrNull(b.IAMRegion)
+	m.IAMVendor = nonEmptyStringOrNull(b.IAMVendor)
+	role, externalID := nonEmptyStringOrNull(b.IAMRole), nonEmptyStringOrNull(b.IAMExternalID)
+	if role.IsNull() && externalID.IsNull() {
+		m.Authentication = types.ObjectNull(authenticationAttributeTypes)
+	} else {
+		m.Authentication = NewAuthenticationObject(role, externalID)
+	}
 	m.KeepaliveTime = service.Int64PointerOrNull(b.KeepAliveTime)
 	m.MaxConn = service.Int64PointerOrDefault(b.MaxConn, DefaultMaxConn)
 	m.MaxLifetime = service.Int64PointerOrDefault(b.MaxLifetime, DefaultMaxLifetime)
@@ -70,6 +79,13 @@ func FlattenToNestedModel(b *fastly.Backend) NestedModel {
 	}
 
 	return m
+}
+
+func nonEmptyStringOrNull(v *string) types.String {
+	if v == nil || *v == "" {
+		return types.StringNull()
+	}
+	return types.StringValue(*v)
 }
 
 func flatten(ctx context.Context, b *fastly.Backend, m *Model) {

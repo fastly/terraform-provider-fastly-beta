@@ -466,6 +466,20 @@ func TestLegacyServiceMoveStateAbsentAndNullValues(t *testing.T) {
 				state["reuse"] = true
 				assertLegacyMoveState(t, tc, fixture, state, false)
 			})
+			if tc.source == "fastly_service_vcl" {
+				// Read rebuilds backend IAM settings, so configured values move.
+				t.Run("configured backend IAM", func(t *testing.T) {
+					state := legacyMoveStateValue(fixture, false)
+					backend := state["backend"].([]any)[0].(map[string]any)
+					for name, value := range map[string]string{
+						"iam_vendor": "aws", "iam_product": "s3", "iam_region": "us-east-1",
+						"iam_role": "arn:aws:iam::123456789012:role/test-role", "iam_external_id": "SID123",
+					} {
+						backend[name] = value
+					}
+					assertLegacyMoveState(t, tc, fixture, state, false)
+				})
+			}
 			for _, absent := range []bool{false, true} {
 				t.Run(fmt.Sprintf("absent=%t", absent), func(t *testing.T) {
 					state := legacyMoveStateValue(fixture, false)
@@ -535,19 +549,6 @@ func TestLegacyServiceMoveStateRejectsUnsafeJSON(t *testing.T) {
 				{"invalid FOS shape", func(s map[string]any) { s["logging_fos"] = true }},
 				{"invalid GCS element", func(s map[string]any) { s["logging_gcs"] = []any{42} }},
 			}
-			if tc.source == "fastly_service_vcl" {
-				for _, name := range []string{"iam_vendor", "iam_product", "iam_region", "iam_role", "iam_external_id"} {
-					cases = append(cases, struct {
-						name string
-						edit func(map[string]any)
-					}{
-						name: "configured " + name,
-						edit: func(s map[string]any) {
-							s["backend"].([]any)[0].(map[string]any)[name] = "synthetic-IAM-setting"
-						},
-					})
-				}
-			}
 			if tc.source == "fastly_service_compute" {
 				cases = append(cases, struct {
 					name string
@@ -573,21 +574,6 @@ func TestLegacyServiceMoveStateRejectsUnsafeJSON(t *testing.T) {
 					resp, _ := invokeLegacyMoveRPC(t, tc, fixture.Version, raw)
 					if !legacyMoveError(resp) {
 						t.Fatal("unsafe state was accepted")
-					}
-					if strings.HasPrefix(c.name, "configured iam_") {
-						found := false
-						for _, diagnostic := range resp.Diagnostics {
-							if diagnostic.Summary == "Unsupported legacy backend IAM authentication state" {
-								found = true
-							}
-							if strings.Contains(diagnostic.Summary, "synthetic-IAM-setting") ||
-								strings.Contains(diagnostic.Detail, "synthetic-IAM-setting") {
-								t.Fatal("IAM setting leaked into diagnostics")
-							}
-						}
-						if !found {
-							t.Fatal("expected the explicit unsupported-IAM diagnostic")
-						}
 					}
 				})
 			}

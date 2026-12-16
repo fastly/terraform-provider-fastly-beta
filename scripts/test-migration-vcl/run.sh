@@ -8,6 +8,7 @@
 # sets non-default top-level service settings and outputs that reference them;
 # VCL_MIGRATION_SCENARIO=settings_defaults writes those settings at their default
 # values and references them.
+# VCL_MIGRATION_SCENARIO=iam adds a backend with IAM authentication.
 #
 # This is deliberately opt-in: it creates and destroys LIVE Fastly services.
 set -euo pipefail
@@ -90,8 +91,8 @@ check_prerequisites() {
     [[ "$LEGACY_PROVIDER_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
         fail "LEGACY_PROVIDER_VERSION must be an exact published release (for example 10.3.0)"
     case "$VCL_MIGRATION_SCENARIO" in
-        basic|traffic|snippets|rate_limiter|cdn_containers|settings|settings_defaults) ;;
-        *) fail "VCL_MIGRATION_SCENARIO must be basic, traffic, snippets, rate_limiter, cdn_containers, settings or settings_defaults" ;;
+        basic|traffic|snippets|rate_limiter|cdn_containers|settings|settings_defaults|iam) ;;
+        *) fail "VCL_MIGRATION_SCENARIO must be basic, traffic, snippets, rate_limiter, cdn_containers, settings, settings_defaults or iam" ;;
     esac
     local cmd
     for cmd in terraform go jq curl cksum; do
@@ -156,6 +157,38 @@ EOF
     if [[ "$VCL_MIGRATION_SCENARIO" == rate_limiter ]]; then
         sed "s/rate-limit-migration/$SERVICE_NAME/g" \
             "$REPO_ROOT/internal/migration/migrate/testdata/rate_limiter/response/legacy.tf" >> "$PROJECT_DIR/main.tf"
+        return
+    fi
+    if [[ "$VCL_MIGRATION_SCENARIO" == iam ]]; then
+        # Version validation accepts only Fastly ID forms for the external ID.
+        local customer_id
+        customer_id="$(curl --fail --silent --show-error -H "Fastly-Key: $FASTLY_API_TOKEN" \
+            "$API_BASE/current_user" | jq -er '.customer_id | strings | select(length > 0)')" ||
+            fail "Could not read the customer ID for the IAM external ID"
+        cat >> "$PROJECT_DIR/main.tf" <<EOF
+resource "fastly_service_vcl" "demo" {
+  name          = "$SERVICE_NAME"
+  force_destroy = true
+
+  domain {
+    name = "$SERVICE_NAME.example.com"
+  }
+
+  backend {
+    name              = "bucket"
+    address           = "example.s3.us-east-1.amazonaws.com"
+    port              = 443
+    use_ssl           = true
+    ssl_cert_hostname = "example.s3.us-east-1.amazonaws.com"
+    ssl_sni_hostname  = "example.s3.us-east-1.amazonaws.com"
+    iam_vendor        = "aws"
+    iam_product       = "s3"
+    iam_region        = "us-east-1"
+    iam_role          = "arn:aws:iam::123456789012:role/tf-test-migration"
+    iam_external_id   = "$customer_id"
+  }
+}
+EOF
         return
     fi
     if [[ "$VCL_MIGRATION_SCENARIO" == traffic ]]; then
@@ -406,13 +439,19 @@ snapshot_live_service() {
         mv -- "$destination.tmp" "$destination"
         return
     fi
-    [[ "$VCL_MIGRATION_SCENARIO" == traffic ]] || return 0
+    local kinds
+    case "$VCL_MIGRATION_SCENARIO" in
+        traffic) kinds="backend healthcheck condition director header gzip cache_settings request_settings response_object" ;;
+        # Backend IAM signing settings must be unchanged.
+        iam) kinds="backend" ;;
+        *) return 0 ;;
+    esac
 
     # Traffic blocks on the active version, including director backend
     # associations and API-filled gzip lists, must be unchanged.
     local version kind
     version="$(jq -r '.active_version' "$destination")"
-    for kind in backend healthcheck condition director header gzip cache_settings request_settings response_object; do
+    for kind in $kinds; do
         curl --fail --silent --show-error -H "Fastly-Key: $FASTLY_API_TOKEN" \
             "$API_BASE/service/$SERVICE_ID/version/$version/$kind" |
             jq -S --arg kind "$kind" '{($kind): [.[]
