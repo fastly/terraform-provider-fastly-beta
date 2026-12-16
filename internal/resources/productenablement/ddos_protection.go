@@ -168,10 +168,27 @@ func (r *DDoSProtectionResource) Update(ctx context.Context, req resource.Update
 			resp.Diagnostics.AddError("Error enabling ddos_protection", err.Error())
 			return
 		}
-	} else if prior.Enabled.IsNull() || prior.Enabled.ValueBool() {
-		if err := ddosprotection.Disable(ctx, r.client, serviceID); err != nil && !isEntitlementError(err) && !errors.IsNotFound(err) {
-			resp.Diagnostics.AddError("Error disabling ddos_protection", err.Error())
-			return
+	} else {
+		// State can be stale (for example after -refresh=false or a change made
+		// outside Terraform), so only skip the disable call once the API confirms
+		// the product is already disabled.
+		alreadyDisabled := false
+		if !prior.Enabled.IsNull() && !prior.Enabled.ValueBool() {
+			_, err := ddosprotection.Get(ctx, r.client, serviceID)
+			switch {
+			case err == nil:
+			case errors.IsNotFound(err) || isProductDisabledError(err):
+				alreadyDisabled = true
+			default:
+				resp.Diagnostics.AddError("Error reading ddos_protection", err.Error())
+				return
+			}
+		}
+		if !alreadyDisabled {
+			if err := ddosprotection.Disable(ctx, r.client, serviceID); err != nil && !isEntitlementError(err) && !errors.IsNotFound(err) {
+				resp.Diagnostics.AddError("Error disabling ddos_protection", err.Error())
+				return
+			}
 		}
 	}
 

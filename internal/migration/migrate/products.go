@@ -155,7 +155,7 @@ func compileSimpleProducts(key resourceKey, actions []selectedAction, index modu
 		}
 		edits = append(edits, rewrite.AddSimpleProduct{
 			File: migrationFile, TypeName: rule.Target, Name: key.name,
-			ServiceAddress: serviceAutoTypes[key.typ] + "." + key.name, ProviderRef: providerRef, Enabled: enabled, Attributes: attrs,
+			ServiceAddress: serviceAutoTypes[key.typ] + "." + key.name, ProviderRef: providerRef, Enabled: enabled, Attributes: attrs, Comment: disabledWarning(enabled, attrs),
 		}, rewrite.AddImport{
 			File: migrationFile, To: target,
 			IDExpression: serviceAutoTypes[key.typ] + "." + key.name + ".id",
@@ -309,4 +309,18 @@ func (c configurableProduct) literals(block *hclsyntax.Block, name string, issue
 		})
 	}
 	return enabled, attrs, ok
+}
+
+// disabledWarning explains the one way a migrated disabled configurable product
+// can change Fastly: the import reads the live product, so if it was enabled
+// outside Terraform the first apply disables it.
+func disabledWarning(enabled bool, attrs []rewrite.ProductAttribute) []string {
+	if enabled || len(attrs) == 0 {
+		return nil
+	}
+	return []string{
+		"Migrated from enabled = false. Before applying, check that the first plan does not",
+		"show enabled changing from true to false: if this product is enabled in Fastly,",
+		"applying will disable it.",
+	}
 }

@@ -631,7 +631,9 @@ Protection or NGWAF, generates a managed standalone product with
 on import, so the first plan shows one in-place update that fills in
 `contentguard`, `mode` or `workspace_id`. When the product is already disabled in
 Fastly that update is state-only: the resource skips the disable call. If the
-live product is enabled, the update still disables it, so check the plan first.
+live product is enabled, the update still disables it, so each generated disabled
+product carries a comment asking you to check that the first plan does not show
+`enabled` changing from `true` to `false`.
 `null`, empty aggregate blocks, and omitted product fields generate no
 product resource. Unknown boolean expressions, indexed services (`count` or
 `for_each`), existing resource/import collisions, comments that would be

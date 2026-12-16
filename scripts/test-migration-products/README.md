@@ -12,7 +12,8 @@ suite and the Compute state-move suite.
 | `./scripts/test-migration-products/run.sh simple` | Each simple CDN product independently (`enabled = true`) | Seven successful one-product imports |
 | `./scripts/test-migration-products/run.sh simple:domain_inspector` | One named simple product | One import and final no-op plan |
 | `./scripts/test-migration-products/run.sh io-settings` | Image Optimizer enabled with explicit non-default `image_optimizer_default_settings` (JPEG/WebP quality, `progressive`, `nearest`, upscale, video) | Settings kept without synthetic `name`; one product import; settings, product and active version identical before/after; no mutating service, version or product calls; final no-op plan |
-| `./scripts/test-migration-products/run.sh enabled` | Bot Management (`contentguard=on`), DDoS Protection (`mode=block`), NGWAF (`workspace_id`, `traffic_ramp=25`), plus WebSockets X
+| `./scripts/test-migration-products/run.sh enabled` | Bot Management (`contentguard=on`), DDoS Protection (`mode=block`), NGWAF (`workspace_id`, `traffic_ramp=25`), plus WebSockets | Four imports and final no-op plan |
+| `./scripts/test-migration-products/run.sh disabled` | All three configurable products with `enabled=false`, plus WebSockets | Four imports (three products as `enabled = false`, plus WebSockets); the plan may only update each disabled product in place, with no mutating product API call; final no-op plan |
 | `./scripts/test-migration-products/run.sh configurable` | Both configurable scenarios | Enabled adoption and disabled adoption |
 | `./scripts/test-migration-products/run.sh all` | All simple products and both configurable scenarios | Full currently automatic CDN coverage |
 | `./scripts/test-migration-products/run.sh list` | Print available products/selectors | No credentials or API access needed |

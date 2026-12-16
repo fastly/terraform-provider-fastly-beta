@@ -524,6 +524,9 @@ resource "fastly_service_vcl" "demo" {
 			t.Errorf("missing %q:\n%s", expected, generated)
 		}
 	}
+	if got := strings.Count(generated, "# Migrated from enabled = false."); got != 3 {
+		t.Errorf("disabled warning comments = %d, want 3:\n%s", got, generated)
+	}
 	parsed, diags := hclsyntax.ParseConfig([]byte(generated), "migration.tf", hcl.Pos{Line: 1, Column: 1})
 	if diags.HasErrors() {
 		t.Fatalf("generated HCL does not parse: %v\n%s", diags, generated)
