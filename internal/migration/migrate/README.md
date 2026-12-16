@@ -637,11 +637,34 @@ import {
 }
 ```
 
-The import adopts the existing product by **Fastly service ID**, rather than
-creating or enabling it. The moved service and import remain in the same
-Terraform module, and an explicit service provider alias is copied to the
-product resource. This requires Terraform with configuration-driven
-`import` block support (Terraform **1.5+**).
+The import ID is the existing Fastly service ID. The CLI writes HCL offline.
+Terraform resolves the ID when planning against the selected backend and
+workspace. This works with local and remote state. Backend access, Fastly
+credentials, and a refreshed existing service are required for the Terraform
+plan. No state export, service-name lookup, or additional migrator flag is
+required. Remote module source code is outside the CLI's inspection scope.
+
+Products stay beside their service and inherit its provider selection. Imports
+always go in the root module. Local child modules expose only the necessary
+service IDs through generated outputs. Intermediate modules forward those
+outputs where needed. Run the CLI from the consuming root and review all
+workspaces that share these files.
+
+Singleton imports require Terraform 1.5+. Services using `count` or
+`for_each` require Terraform 1.7+ for indexed imports. Products follow the
+same instance indices or keys as the service. Keys and existing IDs must be
+known during the Terraform plan. Repeated **module calls** require statically
+enumerable indices (a constant count, literal map keys, or a set of constant
+strings). The CLI emits a concrete module address to avoid a dependency cycle
+with the products being imported. It blocks an unresolved module path or more
+than 4,096 generated import routes per product before writing.
+
+Check that every planned import has the intended service ID, resource address
+and provider alias. If a service is missing from the selected backend or an ID
+is unknown, stop and verify the workspace and source state before applying.
+Keep the import blocks until every affected workspace has completed adoption.
+Afterwards the migration-only imports and helper outputs can be removed together
+before changing the service or module instance keys.
 
 `false` on a simple product generates a managed standalone product with
 `enabled = false`. `enabled = false` on Bot Management, DDoS Protection or NGWAF
@@ -649,8 +672,7 @@ blocks the migration: importing a disabled configurable product plans an
 in-place update (its settings are not read back) that calls the disable API.
 Remove the block to leave the product unmanaged, or migrate it manually.
 `null`, empty aggregate blocks, and omitted product fields generate no
-product resource. Unknown boolean expressions, indexed services (`count` or
-`for_each`), existing resource/import collisions, comments that would be
+product resource. Unknown boolean expressions, existing resource/import collisions, comments that would be
 discarded from the legacy aggregate, and unsupported products or non-literal
 product settings block migration without a partial diff or write.
 

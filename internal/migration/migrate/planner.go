@@ -87,6 +87,7 @@ type selectedAction struct {
 }
 
 type moduleIndex struct {
+	productGraph
 	declarations map[resourceKey]hcl.Pos
 	resources    map[string]map[string]string // module -> resource address -> file
 	moves        map[string]map[string]string // module -> moved.from -> moved.to
@@ -326,7 +327,7 @@ func actionKey(root string, action analyze.Action, rule compatibility.Rule) (res
 // individual analyzer actions (notably explicit-null product blocks), and
 // detects cross-file resource and moved-block collisions.
 func inspectFiles(ctx context.Context, analysis analyze.Result) (moduleIndex, []Issue, error) {
-	index := moduleIndex{declarations: make(map[resourceKey]hcl.Pos), resources: make(map[string]map[string]string), moves: make(map[string]map[string]string), imports: make(map[string]map[string]string), snapshots: make(map[string][]byte)}
+	index := moduleIndex{productGraph: newProductGraph(), declarations: make(map[resourceKey]hcl.Pos), resources: make(map[string]map[string]string), moves: make(map[string]map[string]string), imports: make(map[string]map[string]string), snapshots: make(map[string][]byte)}
 	var issues []Issue
 	for _, file := range analysis.Files {
 		if err := ctx.Err(); err != nil {
@@ -358,6 +359,7 @@ func inspectFiles(ctx context.Context, analysis analyze.Result) (moduleIndex, []
 			index.imports[module] = make(map[string]string)
 		}
 		for _, block := range body.Blocks {
+			index.recordBlock(module, file, block)
 			switch {
 			case block.Type == "resource" && len(block.Labels) == 2:
 				addr := block.Labels[0] + "." + block.Labels[1]

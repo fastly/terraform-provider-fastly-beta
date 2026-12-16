@@ -582,6 +582,12 @@ plan_and_apply_ga() {
         log_error "Expected $EXPECTED_IMPORTS product imports in the plan, found $importing"
         exit 1
     fi
+    if ! jq -e --arg id "$SERVICE_ID" 'all(.resource_changes[]? | select(.change.importing != null);
+        (.type | startswith("fastly_service_product_")) and
+        .change.importing.id == $id and .change.after.service_id == $id)' "$SCENARIO_DIR/migrate.plan.json" >/dev/null; then
+        log_error "A product import targets a different identity from the legacy service"
+        exit 1
+    fi
     local previous
     previous="$(jq -r '.resource_changes[]? | select(.address == "fastly_service_cdn_auto.demo") | .previous_address // empty' "$SCENARIO_DIR/migrate.plan.json")"
     if [ "$previous" != "fastly_service_vcl.demo" ]; then

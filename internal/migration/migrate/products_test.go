@@ -1,9 +1,10 @@
 package migrate
 
 import (
-	"bytes"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -183,19 +184,15 @@ func TestSimpleProductLocalChildModule(t *testing.T) {
 		t.Fatalf("blocked: %#v findings=%#v", plan.Issues, plan.Analysis.Findings)
 	}
 	child := changedFile(t, plan, "modules/edge/migration.tf")
-	for _, expected := range []string{
-		`service_id = fastly_service_cdn_auto.edge.id`,
-		`to = fastly_service_product_domain_inspector.edge`,
-		`id = fastly_service_cdn_auto.edge.id`,
-		`from = fastly_service_vcl.edge`,
-	} {
-		if !strings.Contains(child, expected) {
-			t.Errorf("missing %q:\n%s", expected, child)
-		}
+	root := changedFile(t, plan, "migration.tf")
+	if !strings.Contains(root, "to = module.edge.fastly_service_product_domain_inspector.edge") ||
+		!strings.Contains(root, "id = module.edge.fastly_migrate_fastly_service_cdn_auto_edge_id") ||
+		!strings.Contains(child, "value = fastly_service_cdn_auto.edge.id") ||
+		!strings.Contains(child, "service_id = fastly_service_cdn_auto.edge.id") ||
+		!strings.Contains(child, "from = fastly_service_vcl.edge") || strings.Contains(child, "import {") {
+		t.Fatalf("unexpected root/child product handoff:\n%s\n%s", root, child)
 	}
-	if bytes.Contains([]byte(child), []byte("module.edge.")) {
-		t.Fatal("module-local import must not use root module addresses")
-	}
+	requireStableAfterApply(t, dir, plan)
 }
 
 func TestSimpleProductFailClosedWithoutPartialDiff(t *testing.T) {
@@ -216,10 +213,6 @@ dynamic "product_enablement" {
   }
 }`, "", "Dynamic legacy service block"},
 		{"invalid literal", `product_enablement { domain_inspector = "yes" }`, "", "must be a boolean or null"},
-		{"count on service", `count = 1
-product_enablement { domain_inspector = true }`, "", "indexed service"},
-		{"for_each on service", `for_each = toset(["edge"])
-product_enablement { domain_inspector = true }`, "", "indexed service"},
 		{"comments would be discarded", `product_enablement {
  # Preserve this comment
  domain_inspector = true
@@ -291,20 +284,6 @@ product_enablement { websockets = false }`, "", "multiple product_enablement blo
   traffic_ramp = 25
  }
 }`, "", "product_enablement.ngwaf.enabled = false cannot be migrated safely"},
-		{"count on service with configurable-only product", `count = 1
-product_enablement {
- bot_management {
-  enabled      = true
-  contentguard = "on"
- }
-}`, "", "indexed service"},
-		{"for_each on service with configurable-only product", `for_each = toset(["edge"])
-product_enablement {
- ngwaf {
-  enabled      = true
-  workspace_id = "ws-123"
- }
-}`, "", "indexed service"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -493,5 +472,100 @@ func TestComputeProductSplitReferencesComputeAutoService(t *testing.T) {
 	}
 	if strings.Contains(generated, "fastly_service_cdn_auto") {
 		t.Fatalf("Compute product references a CDN service:\n%s", generated)
+	}
+}
+
+func TestProductImportInstanceKeys(t *testing.T) {
+	for _, tc := range []struct{ meta, want string }{
+		{"count = 2", "[count.index].id"}, {"for_each = toset([\"west\", \"east\"])", "[each.key].id"},
+	} {
+		dir := t.TempDir()
+		writeConfig(t, dir, "main.tf", `module "one" { source="./shared" }
+module "two" {
+ source="./shared"
+ count = 2
+}`)
+		writeConfig(t, dir, "shared/main.tf", `module "edge" {
+ source="../service"
+ for_each = { blue = 1 }
+}`)
+		writeConfig(t, dir, "service/main.tf", `resource "fastly_service_vcl" "shop" {
+ `+tc.meta+`
+ provider = fastly.edge
+ product_enablement {
+   domain_inspector = true
+   bot_management {
+     enabled = true
+     contentguard = "on"
+   }
+ }
+}`)
+		p := newPlan(t, dir)
+		if p.Blocked() {
+			t.Fatalf("%v %v", p.Issues, p.Analysis.Findings)
+		}
+		root := changedFile(t, p, "migration.tf")
+		for _, address := range []string{
+			`module.one.module.edge["blue"].fastly_service_product_domain_inspector.shop[`,
+			`module.two[1].module.edge["blue"].fastly_service_product_bot_management.shop[`,
+		} {
+			if !strings.Contains(root, address) {
+				t.Fatalf("missing %s:\n%s", address, root)
+			}
+		}
+		leaf := changedFile(t, p, "service/migration.tf")
+		if !strings.Contains(leaf, "fastly_service_cdn_auto.shop"+tc.want) || !strings.Contains(leaf, "fastly.edge") ||
+			strings.Count(root, "import {") != 6 || strings.Count(leaf, "output ") != 1 {
+			t.Fatal(leaf, root)
+		}
+		requireStableAfterApply(t, dir, p)
+	}
+}
+
+func TestProductImportRejectsReservedOutputAndIndexedHistory(t *testing.T) {
+	for _, tc := range []struct{ root, child string }{
+		{"", `output "fastly_migrate_fastly_service_cdn_auto_shop_id" { value="unrelated" }`},
+		{`import {
+ for_each = var.keys
+ to = module.edge[each.key].fastly_service_product_domain_inspector.shop
+ id = each.value
+}`, ""},
+	} {
+		dir := t.TempDir()
+		writeConfig(t, dir, "main.tf", `module "edge" {
+ source="./service"
+ for_each = {a=1}
+}
+`+tc.root)
+		writeConfig(t, dir, "service/main.tf", `resource "fastly_service_vcl" "shop" {
+ product_enablement { domain_inspector=true }
+}
+`+tc.child)
+		before := readConfigFiles(t, dir)
+		p := newPlan(t, dir)
+		if !p.Blocked() || len(p.Changes) != 0 {
+			t.Fatalf("expected collision: %v", p)
+		}
+		if _, err := p.Apply(t.Context(), privateBackupDir(t)); err == nil || !maps.Equal(before, readConfigFiles(t, dir)) {
+			t.Fatal("collision changed source")
+		}
+	}
+}
+
+func TestProductImportUnresolvedModuleKeysBlockWrite(t *testing.T) {
+	for _, meta := range []string{"count = var.replicas", "for_each = var.regions", `for_each = toset([var.region])`, `for_each = toset([1, 2])`} {
+		dir := t.TempDir()
+		writeConfig(t, dir, "main.tf", "module \"edge\" {\n source = \"./edge\"\n "+meta+"\n}")
+		writeConfig(t, dir, "edge/main.tf", `resource "fastly_service_compute" "demo" {
+ product_enablement { websockets = true }
+}`)
+		before := readConfigFiles(t, dir)
+		result := newPlan(t, dir)
+		if !result.Blocked() || len(result.Changes) != 0 || !slices.ContainsFunc(result.Issues, func(i Issue) bool { return strings.Contains(i.Message, "module.edge offline") }) {
+			t.Fatalf("expected module identity diagnostic: %v", result.Issues)
+		}
+		if _, err := result.Apply(t.Context(), privateBackupDir(t)); err == nil || !maps.Equal(before, readConfigFiles(t, dir)) {
+			t.Fatal("unresolved keys changed project")
+		}
 	}
 }
