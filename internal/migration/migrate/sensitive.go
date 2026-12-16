@@ -95,7 +95,7 @@ func sensitiveBody(body hcl.Body) bool {
 
 func sensitiveFieldName(name string) bool {
 	switch name {
-	case "ssl_client_key", "ssl_client_secrets",
+	case "ssl_client_key", "ssl_client_secrets", "iam_external_id",
 		"ssl_ca_cert", "private_key", "authentication", "tls",
 		"api_key", "api_token", "header_value", "password", "token", "secret", "sensitive", "share_key":
 		return true

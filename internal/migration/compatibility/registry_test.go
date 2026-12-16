@@ -373,3 +373,12 @@ func TestReferenceAttributeForVersionlessResources(t *testing.T) {
 		}
 	}
 }
+
+func TestAutomaticResourceMovesSpecifySourceBounds(t *testing.T) {
+	for _, rule := range Default().All() {
+		if rule.Kind == ConstructResource && rule.Support == SupportAutomatic && rule.State == StateMove &&
+			(rule.MinSourceProviderVersion == "" || rule.MaxSourceProviderVersion == "") {
+			t.Errorf("resource move %s has no complete source provider range", rule.ID)
+		}
+	}
+}

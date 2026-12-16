@@ -174,28 +174,34 @@ func compileResource(
 	return edits, move, nil
 }
 
-// backendTLSField authorizes only the exact automatic backend routes already
+// backendObjectField authorizes only the exact automatic backend routes already
 // reviewed in the registry. Other object destinations need their own schema
 // and state validation before using the generic writer.
-func backendTLSField(rule compatibility.Rule, legacyType, targetType string) (rewrite.ObjectField, bool) {
+func backendObjectField(rule compatibility.Rule, legacyType, targetType string) (object string, field rewrite.ObjectField, ok bool) {
 	if rule.Kind != compatibility.ConstructAttribute ||
 		rule.Support != compatibility.SupportAutomatic || rule.HCL != compatibility.HCLReshape ||
 		rule.State != compatibility.StateMove {
-		return rewrite.ObjectField{}, false
+		return "", rewrite.ObjectField{}, false
 	}
-	const name = "ssl_client_key"
-	if rule.Legacy == legacyType+".backend."+name &&
-		rule.Target == targetType+".backend.ssl_client_secrets."+name {
-		return rewrite.ObjectField{From: name, To: name}, true
+	routes := map[string]string{
+		"ssl_client_key":  "ssl_client_secrets",
+		"iam_role":        "authentication",
+		"iam_external_id": "authentication",
 	}
-	return rewrite.ObjectField{}, false
+	for name, object := range routes {
+		if rule.Legacy == legacyType+".backend."+name &&
+			rule.Target == targetType+".backend."+object+"."+name {
+			return object, rewrite.ObjectField{From: name, To: name}, true
+		}
+	}
+	return "", rewrite.ObjectField{}, false
 }
 
 // serviceObjectField allows only reviewed object routes, not arbitrary
 // HCLReshape rules that happen to have the correct number of path components.
 func serviceObjectField(rule compatibility.Rule, legacyType, targetType string) (parent, object string, field rewrite.ObjectField, ok bool) {
-	if backend, found := backendTLSField(rule, legacyType, targetType); found {
-		return "backend", "ssl_client_secrets", backend, true
+	if object, backend, found := backendObjectField(rule, legacyType, targetType); found {
+		return "backend", object, backend, true
 	}
 	if rule.Kind != compatibility.ConstructAttribute ||
 		rule.Support != compatibility.SupportAutomatic || rule.HCL != compatibility.HCLReshape ||

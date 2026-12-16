@@ -27,6 +27,28 @@ resource "fastly_service_backend" "origin" {
 }
 ```
 
+### IAM authentication
+
+```terraform
+resource "fastly_service_backend" "bucket" {
+  service_id = fastly_service_cdn.example.id
+  version    = 1
+  name       = "bucket"
+
+  address = "example-bucket.s3.us-east-1.amazonaws.com"
+  port    = 443
+  use_ssl = true
+
+  iam_vendor  = "aws"
+  iam_product = "s3"
+  iam_region  = "us-east-1"
+
+  authentication = {
+    iam_role = "arn:aws:iam::123456789012:role/fastly-origin-access"
+  }
+}
+```
+
 {{ .SchemaMarkdown | trimspace }}
 
 ## Import

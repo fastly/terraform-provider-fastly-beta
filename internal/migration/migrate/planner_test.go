@@ -546,8 +546,8 @@ func TestPlanRejectsResourceCollisionAcrossFiles(t *testing.T) {
 	if !result.Blocked() || len(result.Changes) != 0 {
 		t.Fatalf("cross-file collision accepted: %#v", result)
 	}
-	if len(result.Issues) == 0 || !strings.Contains(result.Issues[0].Message, "already exists") {
-		t.Fatalf("missing collision diagnostic: %#v", result.Issues)
+	if len(result.Analysis.Findings) == 0 || !strings.Contains(result.Analysis.Findings[0].Message, "already exists") {
+		t.Fatalf("missing collision diagnostic: %#v", result.Analysis.Findings)
 	}
 }
 

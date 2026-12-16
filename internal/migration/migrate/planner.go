@@ -27,6 +27,8 @@ import (
 
 // Issue explains why a complete migration preview cannot be generated.
 type Issue struct {
+	Address     string
+	Pos         hcl.Pos
 	RuleID      string
 	File        string
 	Message     string
@@ -85,10 +87,11 @@ type selectedAction struct {
 }
 
 type moduleIndex struct {
-	resources map[string]map[string]string // module -> resource address -> file
-	moves     map[string]map[string]string // module -> moved.from -> moved.to
-	imports   map[string]map[string]string // module -> import.to -> file
-	snapshots map[string][]byte            // filename -> bytes read during preflight planning
+	declarations map[resourceKey]hcl.Pos
+	resources    map[string]map[string]string // module -> resource address -> file
+	moves        map[string]map[string]string // module -> moved.from -> moved.to
+	imports      map[string]map[string]string // module -> import.to -> file
+	snapshots    map[string][]byte            // filename -> bytes read during preflight planning
 }
 
 // Plan runs static preflight and builds a complete in-memory preview, or blockers.
@@ -170,6 +173,10 @@ func (p *Planner) Plan(ctx context.Context, path string) (Result, error) {
 			return Result{}, err
 		}
 		groupEdits, move, issues := compileResource(key, groups[key], index)
+		for i := range issues {
+			issues[i].Address = key.typ + "." + key.name
+			issues[i].Pos = index.declarations[key]
+		}
 		result.Issues = append(result.Issues, issues...)
 		edits = append(edits, groupEdits...)
 		if move != nil {
@@ -222,6 +229,22 @@ func (p *Planner) Plan(ctx context.Context, path string) (Result, error) {
 		result.Issues = []Issue{{File: ".", Message: err.Error(), Remediation: "Rerun migration after configuration changes have stopped."}}
 		return result, nil //nolint:nilerr // Configuration drift is a blocking preview diagnostic, not an execution error.
 	}
+	// The source lock is an input to preflight, never an HCL rewrite target.
+	// Include it in write-time validation after all HCL consumers have finished.
+	result.withholdDiff = containsSensitiveConfiguration(index.snapshots)
+	const lock = ".terraform.lock.hcl"
+	if digest, checked := analysis.SourceDigests[lock]; checked {
+		data, err := os.ReadFile(filepath.Join(analysis.Root, lock))
+		if err != nil {
+			result.Issues = []Issue{{File: lock, Message: fmt.Sprintf("Cannot verify provider selection: %v", err), Remediation: "Restore the source lock file and rerun migration."}}
+			return result, nil
+		}
+		if sha256.Sum256(data) != digest {
+			result.Issues = []Issue{{File: lock, Message: "Provider selection changed during migration planning.", Remediation: "Review the current provider selection and rerun migration."}}
+			return result, nil
+		}
+		index.snapshots[lock] = data
+	}
 	if err := checkSnapshots(analysis.Root, index.snapshots, changes); err != nil {
 		result.Issues = []Issue{{
 			File:        ".",
@@ -231,7 +254,6 @@ func (p *Planner) Plan(ctx context.Context, path string) (Result, error) {
 		return result, nil
 	}
 	result.Changes = changes
-	result.withholdDiff = containsSensitiveConfiguration(index.snapshots)
 	for _, move := range moves {
 		if !move.ReferenceOnly {
 			result.Moves = append(result.Moves, move)
@@ -304,7 +326,7 @@ func actionKey(root string, action analyze.Action, rule compatibility.Rule) (res
 // individual analyzer actions (notably explicit-null product blocks), and
 // detects cross-file resource and moved-block collisions.
 func inspectFiles(ctx context.Context, analysis analyze.Result) (moduleIndex, []Issue, error) {
-	index := moduleIndex{resources: make(map[string]map[string]string), moves: make(map[string]map[string]string), imports: make(map[string]map[string]string), snapshots: make(map[string][]byte)}
+	index := moduleIndex{declarations: make(map[resourceKey]hcl.Pos), resources: make(map[string]map[string]string), moves: make(map[string]map[string]string), imports: make(map[string]map[string]string), snapshots: make(map[string][]byte)}
 	var issues []Issue
 	for _, file := range analysis.Files {
 		if err := ctx.Err(); err != nil {
@@ -318,7 +340,7 @@ func inspectFiles(ctx context.Context, analysis analyze.Result) (moduleIndex, []
 			return moduleIndex{}, nil, fmt.Errorf("read %q: %w", file, err)
 		}
 		if analysis.SourceDigests != nil && analysis.SourceDigests[file] != sha256.Sum256(source) {
-			return moduleIndex{}, nil, fmt.Errorf("configuration changed after collection ownership check in %s", file)
+			return moduleIndex{}, nil, fmt.Errorf("configuration changed after migration analysis in %s", file)
 		}
 		index.snapshots[file] = source
 		parsed, diags := hclsyntax.ParseConfig(source, file, hcl.Pos{Line: 1, Column: 1})
@@ -339,6 +361,7 @@ func inspectFiles(ctx context.Context, analysis analyze.Result) (moduleIndex, []
 			switch {
 			case block.Type == "resource" && len(block.Labels) == 2:
 				addr := block.Labels[0] + "." + block.Labels[1]
+				index.declarations[resourceKey{file: file, typ: block.Labels[0], name: block.Labels[1]}] = block.TypeRange.Start
 				if previous, found := index.resources[module][addr]; found {
 					issues = append(issues, Issue{
 						File: file, Message: fmt.Sprintf("resource %s is also declared in %s", addr, previous),

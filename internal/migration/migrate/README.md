@@ -64,6 +64,27 @@ and computed-only rate-limiter ID. These remain for
 the corresponding dedicated migration tickets. The write command does
 **not** claim all legacy Fastly configurations are supported.
 
+### Resolving a blocked migration
+
+To keep manual activation (`activate = false`) or staging (`stage = true`),
+migrate the service manually using the explicit/default resource family:
+`fastly_service_cdn` for VCL or `fastly_service_compute` for Compute.
+An expression that leaves the lifecycle unknown blocks automatic conversion.
+A resource or import address claimed by multiple migrations must be reconciled
+before rewriting, including conflicts with existing state-management blocks.
+
+A source-version blocker can be resolved independently of the lifecycle model.
+Use the SDKv2 range reported for the resources in the project. Service moves
+and the two standalone domain renames require at least 9.1.0. Compute ACLs
+require at least 10.3.0. The dual-model release line starting at 20.0.0,
+including its prereleases, cannot serve as a legacy source. Keep the root
+lock file from legacy initialization and persist a reviewed refresh-only plan
+with SDKv2. If the lock file changes after preview, rerun the CLI.
+
+The offline CLI verifies configuration and the provider selection. Terraform
+checks the actual persisted schema and lifecycle during the provider state
+move. Review its plan for the expected moves before applying.
+
 ## Standalone domain migration
 
 Versionless domain resources migrate together with the services that reference them:
@@ -140,6 +161,15 @@ backend {
   }
 }
 ```
+
+Legacy CDN backend `iam_role` and `iam_external_id` attributes move the same
+way into `authentication = { ... }`; `iam_vendor`, `iam_product` and
+`iam_region` stay top-level. The legacy provider validated none of these, so
+statically known values that the target rejects are blocked before writing:
+a vendor other than `aws`, an empty string, IAM fields without `iam_vendor`,
+`iam_external_id` without `iam_role`, and an existing `authentication`
+attribute. Unknown expressions are preserved for target-provider validation.
+Legacy Compute backends have no IAM fields.
 
 The reusable `rewrite.NestObject` edit groups flat attributes by destination
 and supports renamed object keys. Additional logging mappings must be
