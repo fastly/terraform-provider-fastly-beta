@@ -177,7 +177,7 @@ func beforeDictionaryAndRateLimiterSteps(plan, previous *Model) []mutateStep {
 				if err != nil {
 					return err
 				}
-				plan.ACL = acls
+				plan.ACL = cdnacl.MatchOrder(acls, plan.ACL)
 				return nil
 			},
 		},

@@ -85,6 +85,9 @@ func NestedBlockSchema() schema.ListNestedBlock {
 		NestedObject: schema.NestedBlockObject{
 			Attributes: CommonAttributes(),
 		},
+		PlanModifiers: []planmodifier.List{
+			service.PreserveNestedIDByName("acl_id", nil),
+		},
 	}
 }
 
@@ -196,8 +199,16 @@ func ReconcileWithPrevious(ctx context.Context, client *fastly.Client, serviceID
 	)
 }
 
+// Equal reports whether two ACL lists are equivalent from the Terraform resource's
+// point of view. Unlike NestedModel.ModelsEqual (used for the live API comparison in
+// ops.Equal), this also considers force_destroy so that a force_destroy-only config
+// change is detected as a change - otherwise the caller's no-op path would reorder
+// items from stale prior state and never apply the new force_destroy value.
 func Equal(a, b []NestedModel) bool {
-	return reconcile.ModelsEqual(a, b, func(m NestedModel) string { return service.StringValue(m.Name) }, NestedModel.ModelsEqual, true)
+	equalIncludingForceDestroy := func(a, b NestedModel) bool {
+		return a.ModelsEqual(b) && service.BoolValue(a.ForceDestroy) == service.BoolValue(b.ForceDestroy)
+	}
+	return reconcile.ModelsEqual(a, b, func(m NestedModel) string { return service.StringValue(m.Name) }, equalIncludingForceDestroy, true)
 }
 
 func MatchOrder(items, order []NestedModel) []NestedModel {

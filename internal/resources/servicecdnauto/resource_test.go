@@ -2,6 +2,9 @@ package servicecdnauto
 
 import (
 	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -9,6 +12,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+
+	"github.com/fastly/go-fastly/v19/fastly"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/cdnacl"
 )
 
 func TestPartialCreateState(t *testing.T) {
@@ -102,5 +108,88 @@ func TestPartialCreateStateMarshalsToSchema(t *testing.T) {
 	}
 	if !gotActiveVersion.IsNull() {
 		t.Errorf("active_version = %v, want null", gotActiveVersion)
+	}
+}
+
+func TestACLReadBackPreservesPlanOrder(t *testing.T) {
+	t.Parallel()
+
+	var gotRequests []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		gotRequests = append(gotRequests, req.Method+" "+req.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		// Return ACLs in reverse order relative to plan.ACL to prove readBack
+		// reorders them to match the configured plan indices.
+		_, _ = io.WriteString(w, `[{"id":"acl-b","name":"beta"},{"id":"acl-a","name":"alpha"}]`)
+	}))
+	defer server.Close()
+
+	client, err := fastly.NewClientForEndpoint("test-token", server.URL)
+	if err != nil {
+		t.Fatalf("fastly.NewClientForEndpoint() error = %v", err)
+	}
+
+	plan := &Model{
+		ACL: []cdnacl.NestedModel{
+			{Name: types.StringValue("alpha"), ACLID: types.StringValue("acl-a"), ForceDestroy: types.BoolValue(true)},
+			{Name: types.StringValue("beta"), ACLID: types.StringValue("acl-b"), ForceDestroy: types.BoolValue(false)},
+		},
+	}
+	previous := &Model{}
+
+	var aclStep *mutateStep
+	for _, s := range beforeDictionaryAndRateLimiterSteps(plan, previous) {
+		if s.label == "ACLs" {
+			step := s
+			aclStep = &step
+			break
+		}
+	}
+	if aclStep == nil {
+		t.Fatal("ACLs mutate step not found")
+	}
+
+	if err := aclStep.readBack(t.Context(), client, "svc-1", 2); err != nil {
+		t.Fatalf("readBack() error = %v", err)
+	}
+
+	if len(gotRequests) != 1 || gotRequests[0] != "GET /service/svc-1/version/2/acl" {
+		t.Fatalf("requests = %v, want [GET /service/svc-1/version/2/acl]", gotRequests)
+	}
+	if len(plan.ACL) != 2 {
+		t.Fatalf("len(plan.ACL) = %d, want 2", len(plan.ACL))
+	}
+	if plan.ACL[0].Name.ValueString() != "alpha" || plan.ACL[0].ACLID.ValueString() != "acl-a" || !plan.ACL[0].ForceDestroy.ValueBool() {
+		t.Errorf("plan.ACL[0] = %+v, want alpha/acl-a/force_destroy=true", plan.ACL[0])
+	}
+	if plan.ACL[1].Name.ValueString() != "beta" || plan.ACL[1].ACLID.ValueString() != "acl-b" || plan.ACL[1].ForceDestroy.ValueBool() {
+		t.Errorf("plan.ACL[1] = %+v, want beta/acl-b/force_destroy=false", plan.ACL[1])
+	}
+}
+
+func TestPlanStepsDetectsACLForceDestroyChangeWithPreservedID(t *testing.T) {
+	t.Parallel()
+
+	state := &Model{
+		ACL: []cdnacl.NestedModel{
+			{Name: types.StringValue("alpha"), ACLID: types.StringValue("acl-a"), ForceDestroy: types.BoolValue(false)},
+		},
+	}
+	plan := &Model{
+		ACL: []cdnacl.NestedModel{
+			{Name: types.StringValue("alpha"), ACLID: types.StringValue("acl-a"), ForceDestroy: types.BoolValue(true)},
+		},
+	}
+
+	changed := false
+	for _, s := range planSteps(plan, state) {
+		if !s.equal() {
+			changed = true
+			break
+		}
+	}
+	if !changed {
+		t.Fatal("expected planSteps to detect ACL force_destroy change even when acl_id is preserved")
 	}
 }

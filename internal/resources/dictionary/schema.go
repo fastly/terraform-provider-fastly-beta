@@ -105,6 +105,16 @@ func NestedBlockSchema() schema.ListNestedBlock {
 		NestedObject: schema.NestedBlockObject{
 			Attributes: CommonAttributes(),
 		},
+		PlanModifiers: []planmodifier.List{
+			service.PreserveNestedIDByName("dictionary_id", func(stateObj, planObj types.Object) bool {
+				stateWO, stateOK := stateObj.Attributes()["write_only"].(types.Bool)
+				planWO, planOK := planObj.Attributes()["write_only"].(types.Bool)
+				if !stateOK || !planOK || stateWO.IsNull() || stateWO.IsUnknown() || planWO.IsNull() || planWO.IsUnknown() {
+					return false
+				}
+				return stateWO.ValueBool() == planWO.ValueBool()
+			}),
+		},
 	}
 }
 

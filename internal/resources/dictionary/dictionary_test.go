@@ -3,8 +3,11 @@ package dictionary
 import (
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	fastly "github.com/fastly/go-fastly/v19/fastly"
 )
@@ -308,6 +311,103 @@ func TestMatchOrder(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			result := MatchOrder(tt.items, tt.order)
 			assert.Equal(t, tt.expected, result)
+		})
+	}
+}
+
+func TestNestedBlockSchemaPreservesDictionaryID(t *testing.T) {
+	t.Parallel()
+
+	block := NestedBlockSchema()
+	require.NotEmpty(t, block.PlanModifiers)
+
+	attrTypes := map[string]attr.Type{
+		"name":          types.StringType,
+		"dictionary_id": types.StringType,
+		"write_only":    types.BoolType,
+		"force_destroy": types.BoolType,
+	}
+	objType := types.ObjectType{AttrTypes: attrTypes}
+	makeObj := func(name, id types.String, writeOnly, forceDestroy types.Bool) types.Object {
+		obj, diags := types.ObjectValue(attrTypes, map[string]attr.Value{
+			"name":          name,
+			"dictionary_id": id,
+			"write_only":    writeOnly,
+			"force_destroy": forceDestroy,
+		})
+		require.False(t, diags.HasError())
+		return obj
+	}
+	makeList := func(objs ...attr.Value) types.List {
+		list, diags := types.ListValue(objType, objs)
+		require.False(t, diags.HasError())
+		return list
+	}
+
+	state := makeList(
+		makeObj(types.StringValue("dict_ro"), types.StringValue("id_ro"), types.BoolValue(false), types.BoolValue(false)),
+		makeObj(types.StringValue("dict_wo"), types.StringValue("id_wo"), types.BoolValue(true), types.BoolValue(false)),
+	)
+
+	tests := []struct {
+		name    string
+		plan    types.List
+		wantIDs []types.String
+	}{
+		{
+			name: "unchanged write_only preserves IDs even when force_destroy changes",
+			plan: makeList(
+				makeObj(types.StringValue("dict_ro"), types.StringUnknown(), types.BoolValue(false), types.BoolValue(true)),
+				makeObj(types.StringValue("dict_wo"), types.StringUnknown(), types.BoolValue(true), types.BoolValue(true)),
+			),
+			wantIDs: []types.String{types.StringValue("id_ro"), types.StringValue("id_wo")},
+		},
+		{
+			name: "toggling write_only in either direction leaves dictionary_id unknown",
+			plan: makeList(
+				makeObj(types.StringValue("dict_ro"), types.StringUnknown(), types.BoolValue(true), types.BoolValue(true)),
+				makeObj(types.StringValue("dict_wo"), types.StringUnknown(), types.BoolValue(false), types.BoolValue(true)),
+			),
+			wantIDs: []types.String{types.StringUnknown(), types.StringUnknown()},
+		},
+		{
+			name: "unknown or null write_only leaves dictionary_id unknown",
+			plan: makeList(
+				makeObj(types.StringValue("dict_ro"), types.StringUnknown(), types.BoolUnknown(), types.BoolValue(false)),
+				makeObj(types.StringValue("dict_wo"), types.StringUnknown(), types.BoolNull(), types.BoolValue(false)),
+			),
+			wantIDs: []types.String{types.StringUnknown(), types.StringUnknown()},
+		},
+		{
+			name: "reorder prepend and rename match by name",
+			plan: makeList(
+				makeObj(types.StringValue("dict_new"), types.StringUnknown(), types.BoolValue(false), types.BoolValue(false)),
+				makeObj(types.StringValue("dict_wo"), types.StringUnknown(), types.BoolValue(true), types.BoolValue(false)),
+				makeObj(types.StringValue("dict_renamed"), types.StringUnknown(), types.BoolValue(false), types.BoolValue(false)),
+			),
+			wantIDs: []types.String{types.StringUnknown(), types.StringValue("id_wo"), types.StringUnknown()},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			resp := &planmodifier.ListResponse{PlanValue: tt.plan}
+			for _, m := range block.PlanModifiers {
+				m.PlanModifyList(t.Context(), planmodifier.ListRequest{
+					StateValue: state,
+					PlanValue:  resp.PlanValue,
+				}, resp)
+			}
+			require.False(t, resp.Diagnostics.HasError())
+
+			elems := resp.PlanValue.Elements()
+			require.Len(t, elems, len(tt.wantIDs))
+			for i, want := range tt.wantIDs {
+				got := elems[i].(types.Object).Attributes()["dictionary_id"].(types.String)
+				assert.True(t, got.Equal(want), "elem[%d].dictionary_id = %s, want %s", i, got, want)
+			}
 		})
 	}
 }
