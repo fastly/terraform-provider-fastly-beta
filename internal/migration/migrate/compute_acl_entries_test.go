@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -41,6 +42,44 @@ func TestComputeACLEntriesMigration(t *testing.T) {
 	}
 	if len(got) != 3 || len(result.Moves) != 2 || !strings.Contains(preview.String(), "externally added prefixes will remain unmanaged") || strings.Contains(preview.String(), "192.0.2.0") {
 		t.Fatalf("unexpected preview: %s", preview.String())
+	}
+	requireStableAfterApply(t, dir, result)
+}
+
+// The ACL and the Compute service that links it are renamed in the same run,
+// so the resource_link reference must follow the ACL to its new type.
+func TestComputeACLLinkedToComputeServiceMigration(t *testing.T) {
+	fixture := func(name string) string {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Join("testdata", "compute_acl_resource_link", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	dir := t.TempDir()
+	for _, name := range []string{"main.tf", "outputs.tf", ".terraform.lock.hcl"} {
+		writeConfig(t, dir, name, fixture("before/"+name))
+	}
+	result, err := New(compatibility.Default()).Plan(t.Context(), dir)
+	if err != nil || result.Blocked() {
+		t.Fatalf("plan: %v, issues: %v, findings: %v", err, result.Issues, result.Analysis.Findings)
+	}
+	got := changedFiles(result)
+	if len(got) != 3 {
+		t.Fatalf("expected 3 changed files, got %d: %v", len(got), slices.Collect(maps.Keys(got)))
+	}
+	for _, name := range []string{"main.tf", "outputs.tf", "migration.tf"} {
+		if want := fixture("after/" + name); got[name] != want {
+			t.Errorf("unexpected %s:\n%s\nwant:\n%s", name, got[name], want)
+		}
+	}
+	wantMoves := []Move{
+		{Module: ".", From: "fastly_compute_acl.example", To: "fastly_acl.example"},
+		{Module: ".", From: "fastly_service_compute.demo", To: "fastly_service_compute_auto.demo"},
+	}
+	if !slices.Equal(result.Moves, wantMoves) {
+		t.Fatalf("unexpected moves: %v", result.Moves)
 	}
 	requireStableAfterApply(t, dir, result)
 }

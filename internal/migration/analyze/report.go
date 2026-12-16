@@ -103,19 +103,7 @@ func WriteText(writer io.Writer, result Result) error {
 			return err
 		}
 		for _, finding := range result.Findings {
-			rule := ""
-			if finding.RuleID != "" {
-				rule = " [" + finding.RuleID + "]"
-			}
-			if _, err := fmt.Fprintf(
-				writer,
-				"  %s %s%s %s\n    %s\n",
-				strings.ToUpper(string(finding.Severity)),
-				formatLocation(result.Root, finding.Range.Filename, finding.Range.Start.Line, finding.Range.Start.Column),
-				rule,
-				finding.Message,
-				finding.Remediation,
-			); err != nil {
+			if err := WriteFinding(writer, result.Root, finding); err != nil {
 				return err
 			}
 		}
@@ -139,4 +127,24 @@ func formatLocation(root, filename string, line, column int) string {
 		display = filepath.Base(filename)
 	}
 	return fmt.Sprintf("%s:%d:%d", display, line, column)
+}
+
+// WriteFinding renders the same diagnostic for analyze, dry-run and write.
+func WriteFinding(writer io.Writer, root string, finding Finding) error {
+	rule := ""
+	if finding.RuleID != "" {
+		rule = " [" + finding.RuleID + "]"
+	}
+	location := formatLocation(root, finding.Range.Filename, finding.Range.Start.Line, finding.Range.Start.Column)
+	if finding.Address != "" {
+		location += " (" + finding.Address + ")"
+	}
+	if _, err := fmt.Fprintf(writer, "  %s %s%s %s\n", strings.ToUpper(string(finding.Severity)), location, rule, finding.Message); err != nil {
+		return err
+	}
+	if finding.Remediation != "" {
+		_, err := fmt.Fprintf(writer, "    %s\n", finding.Remediation)
+		return err
+	}
+	return nil
 }

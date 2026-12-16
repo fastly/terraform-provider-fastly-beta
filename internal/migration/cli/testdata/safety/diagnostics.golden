@@ -1,0 +1,14 @@
+  ERROR blocked.tf:3:3 (fastly_service_vcl.manual) [cdn-attr-activate-false] fastly_service_vcl.activate is unsupported for automatic migration when false.
+    The _auto family always activates managed changes. To retain manual activation, migrate this service manually to the explicit fastly_service_cdn resource family.
+  ERROR blocked.tf:8:3 (fastly_service_compute.staged) [compute-attr-stage-true] fastly_service_compute.stage is unsupported for automatic migration when true.
+    The _auto family does not support staging. To retain staging, migrate this service manually to the explicit fastly_service_compute resource family.
+  ERROR blocked.tf:13:3 (fastly_service_vcl.conditional) Value of "fastly_service_vcl.activate" cannot be classified statically.
+    Resolve the value to one of the compatibility selectors: false, true or omitted.
+  ERROR blocked.tf:18:3 (fastly_service_vcl.unsupported) [cdn-block-logging-logentries] fastly_service_vcl.logging_logentries is unsupported for automatic migration.
+    No logging_logentries block exists on the corresponding _auto service.
+  ERROR blocked.tf:22:3 (fastly_ngwaf_account_list.ambiguous) Legacy resource selector "type" cannot be determined statically.
+    Resolve the value to one of the compatibility selectors: type = "country", type = "ip", type = "signal", type = "string", type = "wildcard".
+  ERROR blocked.tf:25:1 (fastly_user.legacy) [resource-user] fastly_user is unsupported for automatic migration.
+    No corresponding resource exists in the current dual-model provider.
+  ERROR blocked.tf:32:8 existing state address conflicts with the generated standalone product fastly_service_product_domain_inspector.products
+    Resolve the reference or state address manually before automatic migration.

@@ -4,18 +4,21 @@
 # migration (fastly-tf-migrate plus the provider's MoveState).
 #
 #   1. The migrator must refuse activate = false before writing anything
-#   2. Create a legacy fastly_service_compute (package, domain, backend) with the
-#      legacy fastly/fastly provider, then refresh state (schema v0)
+#   2. Create a legacy fastly_service_compute (package, domain, backend, and a
+#      resource_link to a fastly_compute_acl) with the legacy fastly/fastly
+#      provider, then refresh state (schema v0)
 #   3. fastly-tf-migrate analyze -> migrate --dry-run -> migrate --write
 #   4. Switch to the locally built dual-model provider
-#   5. terraform plan: the service must be moved, never created or deleted
-#      (so never replaced), and the plan must record the previous address
+#   5. terraform plan: the service and ACL must be moved, never created or
+#      deleted (so never replaced), the plan must record both previous
+#      addresses, and neither the ACL nor the resource_link may change
 #   6. terraform apply, then a final plan that must be a no-op (exit code 0)
-#   7. The Fastly service ID must be unchanged
+#   7. The service and ACL IDs must be unchanged, and the active version must
+#      still link the original ACL under the original link ID
 #   8. terraform destroy
 #
-# Requires FASTLY_API_TOKEN. Creates a real service; it is destroyed at the end,
-# or swept by name prefix if the run fails.
+# Requires FASTLY_API_TOKEN. Creates a real service and Compute ACL; both are
+# destroyed at the end, or deleted through the API if the run fails.
 
 set -euo pipefail
 umask 077
@@ -35,17 +38,28 @@ PACKAGE="$REPO_ROOT/internal/acceptance_tests/fixtures/packages/valid.tar.gz"
 
 NAME_PREFIX="tf-test-migcompute-$$"
 SERVICE_NAME="$NAME_PREFIX-svc"
+# Compute ACL names do not allow hyphens.
+ACL_NAME="tf_test_migcompute_$$"
+API_BASE="${FASTLY_API_URL:-https://api.fastly.com}"
 LEGACY_PROVIDER_VERSION="${LEGACY_PROVIDER_VERSION:-9.5.0}"
 PROJECT_DIR="$WORK_DIR/project"
 KEEP_WORK_DIR="${KEEP_WORK_DIR:-}"
 PHASE="setup"
 LEGACY_ID=""
 LEGACY_LIFECYCLE_JSON=""
+ACL_ID=""
+LINK_ID=""
 
 log_info()    { echo -e "${BLUE}[INFO]${NC} $*"; }
 log_success() { echo -e "${GREEN}[SUCCESS]${NC} $*"; }
 log_error()   { echo -e "${RED}[ERROR]${NC} $*"; }
 log_step()    { echo -e "\n${BLUE}===${NC} $* ${BLUE}===${NC}\n"; }
+
+api() {
+    local method=$1 path=$2
+    shift 2
+    curl --fail --silent --show-error -X "$method" -H "Fastly-Key: $FASTLY_API_TOKEN" "$@" "$API_BASE$path"
+}
 
 use_legacy_provider() {
     unset TF_CLI_CONFIG_FILE
@@ -69,6 +83,10 @@ cleanup() {
         fi
         (cd "$REPO_ROOT" && go run ./scripts/cleanup-test-services -prefix "$NAME_PREFIX") \
             || log_error "API sweep failed; check for leftover services named $NAME_PREFIX*"
+        if [ -n "$ACL_ID" ]; then
+            api DELETE "/resources/acls/$ACL_ID" > /dev/null 2>&1 \
+                || log_error "ACL cleanup failed; check for a leftover Compute ACL named $ACL_NAME"
+        fi
     fi
     if [ -n "$KEEP_WORK_DIR" ] || [ $exit_code -ne 0 ]; then
         log_info "Work directory kept at: $WORK_DIR"
@@ -86,7 +104,7 @@ check_prerequisites() {
         exit 1
     fi
     local cmd
-    for cmd in terraform go jq; do
+    for cmd in terraform go jq curl; do
         if ! command -v "$cmd" > /dev/null 2>&1; then
             log_error "Required command '$cmd' not found"
             exit 1
@@ -138,6 +156,10 @@ data "fastly_package_hash" "pkg" {
   filename = "package.tar.gz"
 }
 
+resource "fastly_compute_acl" "example" {
+  name = "$ACL_NAME"
+}
+
 resource "fastly_service_compute" "demo" {
   name          = "$SERVICE_NAME"
   force_destroy = true
@@ -156,8 +178,25 @@ resource "fastly_service_compute" "demo" {
     filename         = "package.tar.gz"
     source_code_hash = data.fastly_package_hash.pkg.hash
   }
+
+  resource_link {
+    name        = "example"
+    resource_id = fastly_compute_acl.example.id
+  }
+}
+
+output "acl_id" {
+  value = fastly_compute_acl.example.id
 }
 HCL
+}
+
+# Prints the link ID of every resource link on the active version that points to $2.
+active_link_ids() {
+    local version
+    version="$(api GET "/service/$1/version" | jq -er '[.[] | select(.active)] | .[0].number')"
+    api GET "/service/$1/version/$version/resource" \
+        | jq -r --arg acl "$2" '.[] | select(.resource_id == $acl) | .id'
 }
 
 service_id() {
@@ -189,7 +228,24 @@ apply_legacy() {
          | .instances[]? | select(.schema_version == 0 and .attributes.id == $id)]
         | length == 1' > /dev/null \
         || { log_error "Legacy persisted Compute state must have schema version 0"; exit 1; }
-    log_success "Legacy service created: $LEGACY_ID (persisted schema 0)"
+    ACL_ID="$(service_id fastly_compute_acl.example)"
+    if [ -z "$ACL_ID" ] || [ "$ACL_ID" = "null" ]; then
+        log_error "Could not read the legacy Compute ACL ID from state"
+        exit 1
+    fi
+    LINK_ID="$(terraform show -json | jq -r '
+        .values.root_module.resources[]
+        | select(.address == "fastly_service_compute.demo")
+        | .values.resource_link[] | select(.name == "example") | .link_id')"
+    if [ -z "$LINK_ID" ] || [ "$LINK_ID" = "null" ]; then
+        log_error "Could not read the resource_link ID from state"
+        exit 1
+    fi
+    if [ "$(active_link_ids "$LEGACY_ID" "$ACL_ID")" != "$LINK_ID" ]; then
+        log_error "Active version does not link ACL $ACL_ID as $LINK_ID"
+        exit 1
+    fi
+    log_success "Legacy service created: $LEGACY_ID (persisted schema 0), ACL $ACL_ID linked as $LINK_ID"
 }
 
 run_migrator() {
@@ -202,8 +258,8 @@ run_migrator() {
     "$MIGRATOR" migrate --dry-run . | tee "$WORK_DIR/dry-run.diff"
     grep -Fxq 'Migration dry-run: READY' "$WORK_DIR/dry-run.diff" \
         || { log_error "Migration dry-run was not READY"; exit 1; }
-    grep -Fxq 'Resources to move: 1' "$WORK_DIR/dry-run.diff" \
-        || { log_error "Expected one Compute service move"; exit 1; }
+    grep -Fxq 'Resources to move: 2' "$WORK_DIR/dry-run.diff" \
+        || { log_error "Expected Compute service and Compute ACL moves"; exit 1; }
     if [ "$before" != "$(cksum main.tf)" ] || [ -e migration.tf ]; then
         log_error "Dry-run modified Terraform configuration"
         exit 1
@@ -223,6 +279,16 @@ run_migrator() {
     fi
     if ! grep -q "fastly_service_compute.demo" migration.tf; then
         log_error "migration.tf has no moved block"
+        exit 1
+    fi
+    if ! grep -q 'resource "fastly_acl" "example"' main.tf \
+        || ! grep -q "fastly_compute_acl.example" migration.tf; then
+        log_error "fastly_compute_acl.example was not renamed to fastly_acl.example with a moved block"
+        exit 1
+    fi
+    if grep -q 'fastly_compute_acl\.example\.' main.tf \
+        || [ "$(grep -c 'fastly_acl\.example\.id' main.tf)" -ne 2 ]; then
+        log_error "References to the ACL were not rewritten to fastly_acl.example"
         exit 1
     fi
     if [ -z "$(find "$BACKUP_DIR" -type f -name manifest.json -print -quit)" ]; then
@@ -265,7 +331,17 @@ plan_and_apply_ga() {
         log_error "Plan did not move fastly_service_compute.demo (previous_address='$previous')"
         exit 1
     fi
-    log_success "Plan moves the service without create, delete or replace"
+    jq -e '[.resource_changes[]? | select(.address == "fastly_acl.example"
+            and .previous_address == "fastly_compute_acl.example"
+            and .change.actions == ["no-op"])] | length == 1' "$WORK_DIR/migrate.plan.json" > /dev/null \
+        || { log_error "Plan must move fastly_compute_acl.example to fastly_acl.example without changes"; exit 1; }
+    # The link is a nested block, so recreating it would show as an update to the service rather than
+    # a create or delete.
+    jq -e '[.resource_changes[]? | select(.address == "fastly_service_compute_auto.demo")
+            | .change | select(.before.resource_link == .after.resource_link)] | length == 1' \
+        "$WORK_DIR/migrate.plan.json" > /dev/null \
+        || { log_error "Plan changes the service's resource_link"; exit 1; }
+    log_success "Plan moves the service and ACL without create, delete or replace, and keeps the link"
 
     PHASE="ga-apply"
     terraform apply -input=false "$WORK_DIR/migrate.plan"
@@ -288,10 +364,29 @@ plan_and_apply_ga() {
     fi
     log_success "Service ID preserved: $new_id"
 
+    local new_acl_id
+    new_acl_id="$(service_id fastly_acl.example)"
+    if [ "$new_acl_id" != "$ACL_ID" ]; then
+        log_error "Compute ACL ID changed: $ACL_ID -> $new_acl_id"
+        exit 1
+    fi
+    if [ "$(terraform output -raw acl_id)" != "$ACL_ID" ]; then
+        log_error "acl_id output no longer reports the original ACL"
+        exit 1
+    fi
+    local active_links
+    active_links="$(active_link_ids "$LEGACY_ID" "$ACL_ID")"
+    if [ "$active_links" != "$LINK_ID" ]; then
+        log_error "Active version must link ACL $ACL_ID only as $LINK_ID, found: ${active_links:-none}"
+        exit 1
+    fi
+    log_success "ACL $ACL_ID preserved and still linked as $LINK_ID on the active version"
+
     terraform state list > "$WORK_DIR/new-state-addresses.txt"
     if ! grep -Fxq 'fastly_service_compute_auto.demo' "$WORK_DIR/new-state-addresses.txt" \
-        || grep -Fxq 'fastly_service_compute.demo' "$WORK_DIR/new-state-addresses.txt"; then
-        log_error "State must contain only the new Compute Auto address"
+        || ! grep -Fxq 'fastly_acl.example' "$WORK_DIR/new-state-addresses.txt" \
+        || grep -Eq '^fastly_(service_compute\.demo|compute_acl\.example)$' "$WORK_DIR/new-state-addresses.txt"; then
+        log_error "State must contain only the new Compute Auto and ACL addresses"
         exit 1
     fi
     terraform show -json | jq -e --arg id "$LEGACY_ID" --argjson legacy "$LEGACY_LIFECYCLE_JSON" '

@@ -71,7 +71,7 @@ var attributeRules = []Rule{
 		HCL:            HCLReject,
 		State:          StateNone,
 		ImportIdentity: ImportNone,
-		Notes:          "The _auto family always activates managed changes; activate=false cannot be preserved.",
+		Notes:          "The _auto family always activates managed changes. To retain manual activation, migrate this service manually to the explicit fastly_service_cdn resource family.",
 	},
 	{
 		ID:             "cdn-attr-stage-default",
@@ -95,7 +95,7 @@ var attributeRules = []Rule{
 		HCL:            HCLReject,
 		State:          StateNone,
 		ImportIdentity: ImportNone,
-		Notes:          "A staged-only lifecycle cannot be represented by the _auto family.",
+		Notes:          "The _auto family does not support staging. To retain staging, migrate this service manually to the explicit fastly_service_cdn resource family.",
 	},
 	{
 		ID:             "cdn-attr-version-comment-empty",
@@ -191,7 +191,7 @@ var attributeRules = []Rule{
 		HCL:            HCLReject,
 		State:          StateNone,
 		ImportIdentity: ImportNone,
-		Notes:          "The _auto family always activates managed changes; activate=false cannot be preserved.",
+		Notes:          "The _auto family always activates managed changes. To retain manual activation, migrate this service manually to the explicit fastly_service_compute resource family.",
 	},
 	{
 		ID:             "compute-attr-stage-default",
@@ -215,7 +215,7 @@ var attributeRules = []Rule{
 		HCL:            HCLReject,
 		State:          StateNone,
 		ImportIdentity: ImportNone,
-		Notes:          "A staged-only lifecycle cannot be represented by the _auto family.",
+		Notes:          "The _auto family does not support staging. To retain staging, migrate this service manually to the explicit fastly_service_compute resource family.",
 	},
 	{
 		ID:             "compute-attr-version-comment-empty",

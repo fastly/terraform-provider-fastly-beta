@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"math/big"
 
+	"github.com/fastly/terraform-provider-fastly-beta/internal/legacystate"
+
 	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/gzip"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/logginghttps"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/settings"
@@ -199,6 +201,11 @@ func moveLegacyServiceVCLState(ctx context.Context, req resource.MoveStateReques
 			"Unable to decode legacy Fastly service state",
 			"Terraform Plugin Framework did not provide decoded source state for fastly_service_vcl schema version 1. The legacy source schema declared by the state mover does not match the persisted SDKv2 state.",
 		)
+		return
+	}
+
+	resp.Diagnostics.Append(legacystate.CheckAutoLifecycle(ctx, req.SourceState, "fastly_service_cdn")...)
+	if resp.Diagnostics.HasError() {
 		return
 	}
 
