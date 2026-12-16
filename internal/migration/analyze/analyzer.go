@@ -797,8 +797,9 @@ func (a *Analyzer) analyzeNestedBlock(
 	if compatibility.IsStorageLoggingBlock(block.Type) {
 		analyzeStorageLoggingBlock(state, block, resourceType == "fastly_service_vcl")
 	}
-	if resourceType == "fastly_service_vcl" && compatibility.IsRemainingCDNLoggingBlock(block.Type) {
-		analyzeRemainingCDNLoggingBlock(state, block)
+	if compatibility.IsRemainingCDNLoggingBlock(block.Type) &&
+		(resourceType == "fastly_service_vcl" || compatibility.IsRemainingComputeLoggingBlock(block.Type)) {
+		analyzeRemainingLoggingBlock(state, block, resourceType == "fastly_service_vcl")
 	}
 	for name, attr := range block.Body.Attributes {
 		legacy := resourceType + "." + block.Type + "." + name

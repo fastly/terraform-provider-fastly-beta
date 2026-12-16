@@ -4,6 +4,8 @@
 
 ### ENHANCEMENTS:
 
+- feat(migration): support `logging_newrelicotlp` when migrating `fastly_service_compute` to `fastly_service_compute_auto`, moving `token` into `authentication` and removing the fields that have no effect on Compute
+
 ### BUG FIXES:
 
 ### Dependencies:

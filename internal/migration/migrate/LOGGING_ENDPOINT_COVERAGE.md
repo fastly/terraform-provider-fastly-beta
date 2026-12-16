@@ -27,7 +27,7 @@ The 28 target-supported types are divided among VCL-05, VCL-06 and VCL-07; Logen
 | VCL-07 | `logging_grafanacloudlogs` | Automatic (VCL-07) | Blocked for nested authentication; CDTOOL-1867 |
 | VCL-07 | `logging_scalyr` | Automatic (VCL-07) | Blocked for nested authentication; CDTOOL-1867 |
 | VCL-07 | `logging_newrelic` | Automatic (VCL-07) | Blocked for nested authentication; CDTOOL-1867 |
-| VCL-07 | `logging_newrelicotlp` | Automatic (VCL-07) | Blocked for nested authentication; CDTOOL-1867 |
+| VCL-07 | `logging_newrelicotlp` | Automatic (VCL-07) | Automatic; removes the four VCL-only fields |
 | VCL-07 | `logging_heroku` | Automatic (VCL-07) | Blocked for nested authentication; CDTOOL-1867 |
 | VCL-07 | `logging_honeycomb` | Automatic (VCL-07) | Blocked for nested authentication; CDTOOL-1867 |
 | VCL-07 | `logging_logshuttle` | Automatic (VCL-07) | Blocked for nested authentication; CDTOOL-1867 |
@@ -49,8 +49,8 @@ The 28 target-supported types are divided among VCL-05, VCL-06 and VCL-07; Logen
 
 Offline suite: `go test ./internal/migration/...` and `make test-migration-logging-remaining-config`. These cover all fourteen endpoints, published historical schemas, negative paths, the 29-type inventory, golden HCL and Terraform target validation.
 
-Opt-in API-backed scenarios: `make test-migration-logging-remaining-live` (Papertrail) and `make test-migration-fos-live` (FOS with test-owned bucket and entitlement). Both create and destroy a disposable Fastly CDN service and require `FASTLY_API_TOKEN`.
+Opt-in API-backed scenarios: `make test-migration-logging-remaining-live` (Papertrail) and `make test-migration-fos-live` (FOS with test-owned bucket and entitlement). Both create and destroy a disposable Fastly CDN service and require `FASTLY_API_TOKEN`. `make test-migration-compute-newrelicotlp-live` does the same for a Compute service with New Relic OTLP; it passed live with SDKv2 10.3.0 on 2026-12-16.
 
 **No live tests were executed when preparing this patch.** Live endpoint creation/activation, FOS entitlement requirements, API-returned format defaults and any redacted credentials must be verified in an isolated Fastly test account. Do not claim every one of the fourteen endpoints has been live-tested. Logging delivery to the external receiver is not tested. A migration plan proposing remote service mutations is a blocker, not an acceptable fallback.
 
-Shared Compute authentication and Compute FOS migration remain outside this work package; coordinate with **CDTOOL-1867**. Also confirm the VCL state-migration prerequisites in **VCL-01** before release-version claims.
+Compute New Relic OTLP migration is enabled. Other shared Compute authentication and Compute FOS migration remain outside this work package; coordinate with **CDTOOL-1867**. Also confirm the VCL state-migration prerequisites in **VCL-01** before release-version claims.

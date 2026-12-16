@@ -36,9 +36,15 @@ func RemainingCDNLoggingLegacyField(block, field string) bool {
 	return false
 }
 
+// IsRemainingComputeLoggingBlock identifies the remaining endpoints enabled
+// for Compute. Their published SDKv2 Compute fields match the VCL fields.
+func IsRemainingComputeLoggingBlock(block string) bool {
+	return block == "logging_newrelicotlp"
+}
+
 // RemainingCDNLoggingObjectRoute returns the reviewed flat->nested
-// authentication routes. Only VCL uses these rules in CDTOOL-1925;
-// shared Compute changes are coordinated separately under CDTOOL-1867.
+// authentication routes. Compute uses them only for the endpoints that
+// IsRemainingComputeLoggingBlock enables.
 func RemainingCDNLoggingObjectRoute(block, field string) (object, member string, ok bool) {
 	switch block {
 	case "logging_ftp":
