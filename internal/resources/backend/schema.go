@@ -9,8 +9,10 @@ import (
 	"github.com/fastly/terraform-provider-fastly-beta/internal/service"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/validation"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/objectvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
@@ -54,6 +56,8 @@ const (
 	DefaultWeight              = 100
 )
 
+var IAMVendors = []string{"aws"}
+
 type NestedModel struct {
 	Name                types.String `tfsdk:"name"`
 	Address             types.String `tfsdk:"address"`
@@ -64,6 +68,10 @@ type NestedModel struct {
 	ConnectTimeout      types.Int64  `tfsdk:"connect_timeout"`
 	FirstByteTimeout    types.Int64  `tfsdk:"first_byte_timeout"`
 	HealthCheck         types.String `tfsdk:"healthcheck"`
+	IAMProduct          types.String `tfsdk:"iam_product"`
+	IAMRegion           types.String `tfsdk:"iam_region"`
+	IAMVendor           types.String `tfsdk:"iam_vendor"`
+	Authentication      types.Object `tfsdk:"authentication"`
 	KeepaliveTime       types.Int64  `tfsdk:"keepalive_time"`
 	MaxConn             types.Int64  `tfsdk:"max_conn"`
 	MaxLifetime         types.Int64  `tfsdk:"max_lifetime"`
@@ -100,6 +108,10 @@ type ComputeNestedModel struct {
 	ConnectTimeout      types.Int64  `tfsdk:"connect_timeout"`
 	FirstByteTimeout    types.Int64  `tfsdk:"first_byte_timeout"`
 	HealthCheck         types.String `tfsdk:"healthcheck"`
+	IAMProduct          types.String `tfsdk:"iam_product"`
+	IAMRegion           types.String `tfsdk:"iam_region"`
+	IAMVendor           types.String `tfsdk:"iam_vendor"`
+	Authentication      types.Object `tfsdk:"authentication"`
 	KeepaliveTime       types.Int64  `tfsdk:"keepalive_time"`
 	MaxConn             types.Int64  `tfsdk:"max_conn"`
 	MaxLifetime         types.Int64  `tfsdk:"max_lifetime"`
@@ -130,7 +142,9 @@ func (c ComputeNestedModel) ToNested() NestedModel {
 		AutoLoadbalance: c.AutoLoadbalance, BetweenBytesTimeout: c.BetweenBytesTimeout,
 		ConnectTimeout: c.ConnectTimeout, FirstByteTimeout: c.FirstByteTimeout,
 		HealthCheck: c.HealthCheck, KeepaliveTime: c.KeepaliveTime, MaxConn: c.MaxConn,
-		MaxLifetime: c.MaxLifetime, MaxTLSVersion: c.MaxTLSVersion, MaxUse: c.MaxUse,
+		IAMProduct: c.IAMProduct, IAMRegion: c.IAMRegion, IAMVendor: c.IAMVendor,
+		Authentication: c.Authentication,
+		MaxLifetime:    c.MaxLifetime, MaxTLSVersion: c.MaxTLSVersion, MaxUse: c.MaxUse,
 		MinTLSVersion: c.MinTLSVersion, OverrideHost: c.OverrideHost, PreferIPv6: c.PreferIPv6,
 		RequestCondition: c.RequestCondition, ShareKey: c.ShareKey, Shield: c.Shield,
 		SSLCACert: c.SSLCACert, SSLCertHostname: c.SSLCertHostname, SSLCheckCert: c.SSLCheckCert,
@@ -148,7 +162,9 @@ func (n NestedModel) ToCompute() ComputeNestedModel {
 		AutoLoadbalance: n.AutoLoadbalance, BetweenBytesTimeout: n.BetweenBytesTimeout,
 		ConnectTimeout: n.ConnectTimeout, FirstByteTimeout: n.FirstByteTimeout,
 		HealthCheck: n.HealthCheck, KeepaliveTime: n.KeepaliveTime, MaxConn: n.MaxConn,
-		MaxLifetime: n.MaxLifetime, MaxTLSVersion: n.MaxTLSVersion, MaxUse: n.MaxUse,
+		IAMProduct: n.IAMProduct, IAMRegion: n.IAMRegion, IAMVendor: n.IAMVendor,
+		Authentication: n.Authentication,
+		MaxLifetime:    n.MaxLifetime, MaxTLSVersion: n.MaxTLSVersion, MaxUse: n.MaxUse,
 		MinTLSVersion: n.MinTLSVersion, OverrideHost: n.OverrideHost, PreferIPv6: n.PreferIPv6,
 		RequestCondition: n.RequestCondition, ShareKey: n.ShareKey, Shield: n.Shield,
 		SSLCACert: n.SSLCACert, SSLCertHostname: n.SSLCertHostname, SSLCheckCert: n.SSLCheckCert,
@@ -160,6 +176,21 @@ func (n NestedModel) ToCompute() ComputeNestedModel {
 
 var sslClientSecretsAttributeTypes = map[string]attr.Type{
 	"ssl_client_key": types.StringType,
+}
+
+var authenticationAttributeTypes = map[string]attr.Type{
+	"iam_role":        types.StringType,
+	"iam_external_id": types.StringType,
+}
+
+func NewAuthenticationObject(role, externalID types.String) types.Object {
+	return types.ObjectValueMust(
+		authenticationAttributeTypes,
+		map[string]attr.Value{
+			"iam_role":        role,
+			"iam_external_id": externalID,
+		},
+	)
 }
 
 func NewSSLClientKeyObject(key types.String) types.Object {
@@ -175,7 +206,7 @@ func defaultSSLClientSecretsObject() types.Object {
 	return NewSSLClientKeyObject(types.StringValue(DefaultSSLClientKey))
 }
 
-func sslClientSecretValue(secrets types.Object, name string, fallback string) types.String {
+func objectStringValue(secrets types.Object, name string, fallback string) types.String {
 	if secrets.IsNull() || secrets.IsUnknown() {
 		return types.StringValue(fallback)
 	}
@@ -194,7 +225,15 @@ func sslClientSecretValue(secrets types.Object, name string, fallback string) ty
 }
 
 func (n NestedModel) SSLClientKey() types.String {
-	return sslClientSecretValue(n.SSLClientSecrets, "ssl_client_key", DefaultSSLClientKey)
+	return objectStringValue(n.SSLClientSecrets, "ssl_client_key", DefaultSSLClientKey)
+}
+
+func (n NestedModel) IAMRole() types.String {
+	return objectStringValue(n.Authentication, "iam_role", "")
+}
+
+func (n NestedModel) IAMExternalID() types.String {
+	return objectStringValue(n.Authentication, "iam_external_id", "")
 }
 
 func (n NestedModel) ModelsEqual(other NestedModel) bool {
@@ -207,6 +246,11 @@ func (n NestedModel) ModelsEqual(other NestedModel) bool {
 		service.Int64Value(n.ConnectTimeout) == service.Int64Value(other.ConnectTimeout) &&
 		service.Int64Value(n.FirstByteTimeout) == service.Int64Value(other.FirstByteTimeout) &&
 		service.StringValue(n.HealthCheck) == service.StringValue(other.HealthCheck) &&
+		service.StringValue(n.IAMProduct) == service.StringValue(other.IAMProduct) &&
+		service.StringValue(n.IAMRegion) == service.StringValue(other.IAMRegion) &&
+		service.StringValue(n.IAMVendor) == service.StringValue(other.IAMVendor) &&
+		service.StringValue(n.IAMRole()) == service.StringValue(other.IAMRole()) &&
+		service.StringValue(n.IAMExternalID()) == service.StringValue(other.IAMExternalID()) &&
 		service.Int64Value(n.KeepaliveTime) == service.Int64Value(other.KeepaliveTime) &&
 		service.Int64Value(n.MaxConn) == service.Int64Value(other.MaxConn) &&
 		service.Int64Value(n.MaxLifetime) == service.Int64Value(other.MaxLifetime) &&
@@ -287,6 +331,53 @@ func CommonAttributes() map[string]schema.Attribute {
 			Computed:    true,
 			Default:     stringdefault.StaticString(DefaultHealthCheck),
 			Description: "Name of a defined healthcheck to assign to this backend.",
+		},
+		"iam_vendor": schema.StringAttribute{
+			Optional: true,
+			Validators: []validator.String{
+				stringvalidator.OneOf(IAMVendors...),
+			},
+			Description: "Storage vendor used for IAM authentication to this backend. Setting it enables IAM authentication, and the other IAM attributes require it. Valid values are `aws`.",
+		},
+		"iam_product": schema.StringAttribute{
+			Optional: true,
+			Validators: []validator.String{
+				stringvalidator.LengthAtLeast(1),
+				stringvalidator.AlsoRequires(path.MatchRelative().AtParent().AtName("iam_vendor")),
+			},
+			Description: "Product element used in the IAM signature, for example `s3`.",
+		},
+		"iam_region": schema.StringAttribute{
+			Optional: true,
+			Validators: []validator.String{
+				stringvalidator.LengthAtLeast(1),
+				stringvalidator.AlsoRequires(path.MatchRelative().AtParent().AtName("iam_vendor")),
+			},
+			Description: "Region used for IAM signing and access, for example `us-east-1`.",
+		},
+		"authentication": schema.SingleNestedAttribute{
+			Optional: true,
+			Validators: []validator.Object{
+				objectvalidator.AlsoRequires(path.MatchRelative().AtParent().AtName("iam_vendor")),
+			},
+			Description: "IAM credentials used to authenticate to this backend.",
+			Attributes: map[string]schema.Attribute{
+				"iam_role": schema.StringAttribute{
+					Required: true,
+					Validators: []validator.String{
+						stringvalidator.LengthAtLeast(1),
+					},
+					Description: "Fully qualified role supplied by the storage vendor, for example an AWS role ARN.",
+				},
+				"iam_external_id": schema.StringAttribute{
+					Optional:  true,
+					Sensitive: true,
+					Validators: []validator.String{
+						stringvalidator.LengthAtLeast(1),
+					},
+					Description: "External ID to match when the role's trust policy requires one. Valid values are your customer ID, the service ID, or `<customer_id>-<service_id>`. Your customer ID is used when this is not set.",
+				},
+			},
 		},
 		"keepalive_time": schema.Int64Attribute{
 			Optional: true,

@@ -883,3 +883,56 @@ func TestInspectLegacyImageOptimizerDefaultSettingsNonDefaultValues(t *testing.T
 		t.Errorf("unknown attribute = (%t, %t), want (false, false)", supported, managed)
 	}
 }
+
+// Backends, including IAM settings, are rebuilt by Read rather than copied.
+func TestMoveLegacyServiceVCLStateAllowsBackendIAM(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	r := NewResource().(*Resource)
+	mover := legacyServiceVCLSchemaV1Mover(ctx, t, r)
+
+	sourceState := newLegacyMoveSourceState(t, mover)
+	objectType := sourceState.Raw.Type().(tftypes.Object)
+	setType, ok := objectType.AttributeTypes["backend"].(tftypes.Set)
+	if !ok {
+		t.Fatalf("legacy backend type = %T, want tftypes.Set", objectType.AttributeTypes["backend"])
+	}
+	elementType := setType.ElementType.(tftypes.Object)
+	backendValues := make(map[string]tftypes.Value, len(elementType.AttributeTypes))
+	for name, attrType := range elementType.AttributeTypes {
+		backendValues[name] = tftypes.NewValue(attrType, nil)
+	}
+	for name, value := range map[string]string{
+		"name": "origin", "address": "example.s3.us-east-1.amazonaws.com",
+		"iam_vendor": "aws", "iam_product": "s3", "iam_region": "us-east-1",
+		"iam_role": "arn:aws:iam::123456789012:role/test-role", "iam_external_id": "SYNTHETIC_EXTERNAL_ID",
+	} {
+		backendValues[name] = tftypes.NewValue(tftypes.String, value)
+	}
+	var values map[string]tftypes.Value
+	if err := sourceState.Raw.As(&values); err != nil {
+		t.Fatal(err)
+	}
+	values["backend"] = tftypes.NewValue(setType, []tftypes.Value{tftypes.NewValue(elementType, backendValues)})
+	sourceState.Raw = tftypes.NewValue(objectType, values)
+
+	resp := resource.MoveStateResponse{TargetState: newCDNAutoTargetState(ctx, t, r)}
+	mover.StateMover(ctx, resource.MoveStateRequest{
+		SourceProviderAddress: legacyFastlyProviderAddress,
+		SourceSchemaVersion:   legacyServiceVCLSchemaV1,
+		SourceState:           sourceState,
+		SourceTypeName:        legacyServiceVCLTypeName,
+	}, &resp)
+	if len(resp.Diagnostics) != 0 {
+		t.Fatalf("state mover returned diagnostics for an IAM backend: %v", resp.Diagnostics)
+	}
+
+	var gotBackends types.List
+	if diags := resp.TargetState.GetAttribute(ctx, path.Root("backend"), &gotBackends); diags.HasError() {
+		t.Fatalf("GetAttribute(backend) returned diagnostics: %v", diags)
+	}
+	if len(gotBackends.Elements()) != 0 {
+		t.Fatalf("backend copied into target state (%d elements); Read must rebuild it", len(gotBackends.Elements()))
+	}
+}
