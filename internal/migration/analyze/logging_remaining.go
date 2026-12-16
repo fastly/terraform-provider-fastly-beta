@@ -12,10 +12,11 @@ import (
 	"github.com/fastly/terraform-provider-fastly-beta/internal/migration/compatibility"
 )
 
-// analyzeRemainingCDNLoggingBlock rejects unreviewed source attributes and
+// analyzeRemainingLoggingBlock rejects unreviewed source attributes and
 // statically provable invalid configurations before generating HCL. Values
 // of credentials (even literal values) must never appear in findings.
-func analyzeRemainingCDNLoggingBlock(state *analysisState, block *hclsyntax.Block) {
+// Compute removes the VCL-only fields, so their values are not checked there.
+func analyzeRemainingLoggingBlock(state *analysisState, block *hclsyntax.Block, vcl bool) {
 	attrs := block.Body.Attributes
 	reject := func(rng hcl.Range, name, instruction string) {
 		state.result.Findings = append(state.result.Findings, Finding{
@@ -86,6 +87,9 @@ func analyzeRemainingCDNLoggingBlock(state *analysisState, block *hclsyntax.Bloc
 	for _, name := range []string{"format", "format_version", "placement", "processing_region", "region", "message_type", "compression_codec", "gzip_level", "project_id", "timestamp_format", "port"} {
 		value, ok := known(name)
 		if !ok || value.IsNull() {
+			continue
+		}
+		if !vcl && (name == "format" || name == "format_version" || name == "placement") {
 			continue
 		}
 		switch name {
