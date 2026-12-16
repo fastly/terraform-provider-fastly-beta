@@ -80,9 +80,15 @@ func projectIDs(addr, property, mode string) string {
 // Terraform tracks a reference to an entire repeated module as depending on
 // every resource in it, including the very product being imported. Use
 // concrete module instance selectors so the ID depends only on its output.
-func moduleIndices(b *hclsyntax.Block) ([]string, error) {
+func moduleIndices(b *hclsyntax.Block, remaining int) ([]string, error) {
+	limitError := func() error {
+		return fmt.Errorf("module.%s exceeds the per-product limit of %d module instance expansions", b.Labels[0], maxProductImports)
+	}
 	mode := repetition(b.Body)
 	if mode == "" {
+		if remaining == 0 {
+			return nil, limitError()
+		}
 		return []string{""}, nil
 	}
 	expr := b.Body.Attributes[mode].Expr
@@ -93,8 +99,8 @@ func moduleIndices(b *hclsyntax.Block) ([]string, error) {
 		if d.HasErrors() || !v.IsKnown() || v.IsNull() || gocty.FromCtyValue(v, &n) != nil || n < 0 {
 			return nil, problem
 		}
-		if n > maxProductImports {
-			return nil, fmt.Errorf("module.%s exceeds the limit of %d generated import routes per product", b.Labels[0], maxProductImports)
+		if n > remaining {
+			return nil, limitError()
 		}
 		indices := make([]string, n)
 		for i := range indices {
@@ -104,6 +110,9 @@ func moduleIndices(b *hclsyntax.Block) ([]string, error) {
 	}
 	// Map values may be unknown. Only keys determine module addresses.
 	if obj, ok := expr.(*hclsyntax.ObjectConsExpr); ok {
+		if len(obj.Items) > remaining {
+			return nil, limitError()
+		}
 		seen := map[string]bool{}
 		var keys []string
 		for _, item := range obj.Items {
@@ -133,6 +142,9 @@ func moduleIndices(b *hclsyntax.Block) ([]string, error) {
 	if err != nil {
 		return nil, problem
 	}
+	if v.LengthInt() > remaining {
+		return nil, limitError()
+	}
 	var keys []string
 	for _, k := range v.AsValueSlice() {
 		if k.IsNull() || k.Type() != cty.String {
@@ -156,17 +168,13 @@ func (g productGraph) productImports(module, target, service, mode string) ([]re
 		output: "fastly_migrate_" + strings.ReplaceAll(service, ".", "_") + "_id", value: projectIDs(service, "id", mode),
 	}
 	var edits []rewrite.Edit
-	var routes int
+	remaining := maxProductImports
 	var visit func(productRoute, []string) error
 	visit = func(r productRoute, ancestors []string) error {
 		if slices.Contains(ancestors, r.module) {
 			return fmt.Errorf("cyclic local module calls for %s", target)
 		}
 		if r.module == "." {
-			routes++
-			if routes > maxProductImports {
-				return fmt.Errorf("more than %d root import routes for %s", maxProductImports, target)
-			}
 			edits = append(edits, rootProductImport(r.address, r.value, mode))
 			return nil
 		}
@@ -178,10 +186,13 @@ func (g productGraph) productImports(module, target, service, mode string) ([]re
 			return fmt.Errorf("cannot identify a root module call for %s", r.module)
 		}
 		for _, call := range g.callers[r.module] {
-			indices, err := moduleIndices(call.block)
+			indices, err := moduleIndices(call.block, remaining)
 			if err != nil {
 				return err
 			}
+			// Charge each module instance before descending, even if no route
+			// through that instance ultimately reaches the root.
+			remaining -= len(indices)
 			name := "module." + call.block.Labels[0]
 			for _, index := range indices {
 				instance := name + index
@@ -198,8 +209,10 @@ func (g productGraph) productImports(module, target, service, mode string) ([]re
 		}
 		return nil
 	}
-	err := visit(route, nil)
-	return edits, err
+	if err := visit(route, nil); err != nil {
+		return nil, err
+	}
+	return edits, nil
 }
 
 func rootProductImport(address, ids, mode string) rewrite.AddImport {

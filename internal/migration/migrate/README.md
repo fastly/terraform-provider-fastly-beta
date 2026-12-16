@@ -666,7 +666,9 @@ known during the Terraform plan. Repeated **module calls** require statically
 enumerable indices (a constant count, literal map keys, or a set of constant
 strings). The CLI emits a concrete module address to avoid a dependency cycle
 with the products being imported. It blocks an unresolved module path or more
-than 4,096 generated import routes per product before writing.
+than 4,096 module instance expansions per product before writing. Each step
+through a module instance counts, including intermediate steps on paths with
+a zero-instance ancestor.
 
 Check that every planned import has the intended service ID, resource address
 and provider alias. If a service is missing from the selected backend or an ID
