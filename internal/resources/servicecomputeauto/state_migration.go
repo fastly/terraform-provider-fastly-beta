@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/fastly/terraform-provider-fastly-beta/internal/legacystate"
+
 	"github.com/fastly/terraform-provider-fastly-beta/internal/computepackage"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/logginghttps"
 
@@ -167,11 +169,14 @@ func moveLegacyServiceComputeState(ctx context.Context, req resource.MoveStateRe
 		return
 	}
 
+	resp.Diagnostics.Append(legacystate.CheckAutoLifecycle(ctx, req.SourceState, "fastly_service_compute")...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	var sourceID types.String
 	var sourceForceDestroy types.Bool
 	var sourceReuse types.Bool
-	var sourceActivate types.Bool
-	var sourceStage types.Bool
 	var sourceProductEnablement types.Set
 	var sourcePackage types.List
 	var sourceHTTPS types.Set
@@ -179,29 +184,9 @@ func moveLegacyServiceComputeState(ctx context.Context, req resource.MoveStateRe
 	resp.Diagnostics.Append(req.SourceState.GetAttribute(ctx, path.Root("id"), &sourceID)...)
 	resp.Diagnostics.Append(req.SourceState.GetAttribute(ctx, path.Root("force_destroy"), &sourceForceDestroy)...)
 	resp.Diagnostics.Append(req.SourceState.GetAttribute(ctx, path.Root("reuse"), &sourceReuse)...)
-	resp.Diagnostics.Append(req.SourceState.GetAttribute(ctx, path.Root("activate"), &sourceActivate)...)
-	resp.Diagnostics.Append(req.SourceState.GetAttribute(ctx, path.Root("stage"), &sourceStage)...)
 	resp.Diagnostics.Append(req.SourceState.GetAttribute(ctx, path.Root("product_enablement"), &sourceProductEnablement)...)
 	resp.Diagnostics.Append(req.SourceState.GetAttribute(ctx, path.Root("package"), &sourcePackage)...)
 	resp.Diagnostics.Append(req.SourceState.GetAttribute(ctx, path.Root("logging_https"), &sourceHTTPS)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	// fastly_service_compute_auto always activates and cannot stage. Moving a
-	// service that opted out would silently discard that lifecycle behaviour.
-	if !sourceActivate.IsNull() && !sourceActivate.IsUnknown() && !sourceActivate.ValueBool() {
-		resp.Diagnostics.AddError(
-			"Unsupported legacy lifecycle setting: activate = false",
-			"fastly_service_compute_auto activates every change and cannot represent a fastly_service_compute with activate = false. Set activate = true and apply with the legacy provider before moving, or keep managing this service with fastly_service_compute.",
-		)
-	}
-	if !sourceStage.IsNull() && !sourceStage.IsUnknown() && sourceStage.ValueBool() {
-		resp.Diagnostics.AddError(
-			"Unsupported legacy lifecycle setting: stage = true",
-			"fastly_service_compute_auto does not support staging and cannot represent a fastly_service_compute with stage = true. Set stage = false and apply with the legacy provider before moving, or keep managing this service with fastly_service_compute.",
-		)
-	}
 	if resp.Diagnostics.HasError() {
 		return
 	}
