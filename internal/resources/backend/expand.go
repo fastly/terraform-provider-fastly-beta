@@ -79,6 +79,13 @@ func BuildUpdateInput(serviceID string, version int, plan NestedModel) *fastly.U
 	input.SSLSNIHostname = fastly.NullString(service.StringValue(plan.SSLSNIHostname))
 	input.SSLEnablePQKEX = pqKexUpdateValue(plan.SSLEnablePQKEX)
 
+	// Always sent, since an empty string is how the API clears an IAM field.
+	input.IAMVendor = new(service.StringValue(plan.IAMVendor))
+	input.IAMProduct = new(service.StringValue(plan.IAMProduct))
+	input.IAMRegion = new(service.StringValue(plan.IAMRegion))
+	input.IAMRole = new(service.StringValue(plan.IAMRole()))
+	input.IAMExternalID = new(service.StringValue(plan.IAMExternalID()))
+
 	return input
 }
 
@@ -93,6 +100,11 @@ func setCreateOnlyNonEmptyStrings(input *fastly.CreateBackendInput, m NestedMode
 	input.SSLClientCert = fastly.NullString(service.StringValue(m.SSLClientCert))
 	input.SSLClientKey = fastly.NullString(service.StringValue(m.SSLClientKey()))
 	input.SSLSNIHostname = fastly.NullString(service.StringValue(m.SSLSNIHostname))
+	input.IAMVendor = fastly.NullString(service.StringValue(m.IAMVendor))
+	input.IAMProduct = fastly.NullString(service.StringValue(m.IAMProduct))
+	input.IAMRegion = fastly.NullString(service.StringValue(m.IAMRegion))
+	input.IAMRole = fastly.NullString(service.StringValue(m.IAMRole()))
+	input.IAMExternalID = fastly.NullString(service.StringValue(m.IAMExternalID()))
 }
 
 // pqKexUpdateValue sends an explicit JSON null for "default" so switching back to it reverts the

@@ -56,9 +56,9 @@ the provider protocol MoveResourceState RPC. See
 for the live state-move matrix. Both the published-schema check and live
 matrix must pass before treating these releases as verified.
 
-Configured backend IAM remains blocked in both CLI analysis and the VCL
-state mover until target parity is implemented. Configured FOS remains
-blocked in CLI analysis until its configuration migration is verified.
+Configured backend IAM migrates to `fastly_service_cdn_auto`; the VCL state
+mover keeps no backend state and `Read` reconstructs the IAM fields. Configured
+FOS remains blocked in CLI analysis until its configuration migration is verified.
 Recognizing a field in a decoder is not a claim of configuration migration
 support.
 
