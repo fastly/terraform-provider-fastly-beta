@@ -4,6 +4,7 @@
 
 ### ENHANCEMENTS:
 
+- feat(migration): generate product imports using each Fastly service instance’s existing ID, including services using `count` or `for_each` and services in supported local modules ([#293](https://github.com/fastly/terraform-provider-fastly-beta/pull/293))
 - feat(backend): add IAM authentication  to `fastly_service_backend`, `fastly_service_cdn_auto` and `fastly_service_compute_auto` backends and related migrators ([#289](https://github.com/fastly/terraform-provider-fastly-beta/pull/289))
 - test(migration): verify Compute ACLs attached to a Compute service through `resource_link` migrate with the service and stay linked ([#290](https://github.com/fastly/terraform-provider-fastly-beta/pull/290))
 
