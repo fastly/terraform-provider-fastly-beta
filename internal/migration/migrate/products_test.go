@@ -2,6 +2,8 @@ package migrate
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -552,5 +554,46 @@ resource "fastly_service_vcl" "demo" {
 		if !disabled["fastly_service_product_"+name] {
 			t.Errorf("fastly_service_product_%s is not generated with enabled = false:\n%s", name, generated)
 		}
+	}
+}
+
+func TestDisabledConfigurableProductsStayBlockedInChildModules(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	const root = `module "edge" {
+  source = "./modules/edge"
+}
+`
+	const child = `resource "fastly_service_vcl" "edge" {
+  name = "edge"
+  product_enablement {
+    bot_management {
+      enabled      = false
+      contentguard = "on"
+    }
+  }
+}
+`
+	writeConfig(t, dir, "main.tf", root)
+	writeConfig(t, dir, "modules/edge/main.tf", child)
+	result := newPlan(t, dir)
+	if !result.Blocked() {
+		t.Fatalf("disabled configurable product in a child module was not blocked: %#v", result.Changes)
+	}
+	found := false
+	for _, issue := range result.Issues {
+		found = found || strings.Contains(issue.Message, "product_enablement.bot_management.enabled = false in a child module")
+	}
+	if !found {
+		t.Fatalf("missing child module issue: %#v", result.Issues)
+	}
+	if _, err := result.Apply(context.Background(), privateBackupDir(t)); err == nil {
+		t.Fatal("applied blocked migration")
+	}
+	if got, err := os.ReadFile(filepath.Join(dir, "modules", "edge", "main.tf")); err != nil || string(got) != child {
+		t.Fatalf("blocked write changed the child module: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "modules", "edge", "migration.tf")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("blocked migration generated a child file: %v", err)
 	}
 }

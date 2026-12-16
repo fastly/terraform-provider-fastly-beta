@@ -597,6 +597,16 @@ plan_and_apply_ga() {
         log_error "Expected $EXPECTED_IMPORTS product imports in the plan, found $importing"
         exit 1
     fi
+    local product address adopted
+    for product in "${EXPECTED_PRODUCTS[@]}"; do
+        address="fastly_service_product_${product}.demo"
+        adopted="$(jq -r --arg a "$address" --arg id "$SERVICE_ID" '[.resource_changes[]?
+            | select(.address == $a and .change.importing.id == $id and .change.after.service_id == $id)] | length' "$SCENARIO_DIR/migrate.plan.json")"
+        if [ "$adopted" != "1" ]; then
+            log_error "$address does not import service $SERVICE_ID with service_id = $SERVICE_ID in the plan"
+            exit 1
+        fi
+    done
     local previous
     previous="$(jq -r '.resource_changes[]? | select(.address == "fastly_service_cdn_auto.demo") | .previous_address // empty' "$SCENARIO_DIR/migrate.plan.json")"
     if [ "$previous" != "fastly_service_vcl.demo" ]; then
@@ -625,15 +635,18 @@ plan_and_apply_ga() {
         exit 1
     fi
 
-    local old_address product address
-    old_address="$(terraform state list | grep -Fx 'fastly_service_vcl.demo' || true)"
-    if [ -n "$old_address" ] || ! terraform state list | grep -Fxq 'fastly_service_cdn_auto.demo'; then
+    # Capture the list once: `terraform state list | grep -q` can fail with
+    # SIGPIPE under pipefail when grep exits before terraform finishes writing.
+    local state_addresses product address
+    state_addresses="$(terraform state list)"
+    if grep -Fxq 'fastly_service_vcl.demo' <<< "$state_addresses" ||
+        ! grep -Fxq 'fastly_service_cdn_auto.demo' <<< "$state_addresses"; then
         log_error "Legacy VCL state address remains or CDN Auto address is missing"
         exit 1
     fi
     for product in "${EXPECTED_PRODUCTS[@]}"; do
         address="fastly_service_product_${product}.demo"
-        if ! terraform state list | grep -Fxq "$address"; then
+        if ! grep -Fxq "$address" <<< "$state_addresses"; then
             log_error "Imported product state address missing: $address"
             exit 1
         fi

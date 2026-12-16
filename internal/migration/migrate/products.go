@@ -215,6 +215,13 @@ func compileSimpleProducts(key resourceKey, actions []selectedAction, index modu
 		if !ok {
 			continue
 		}
+		if !enabled && module != "." {
+			// Import blocks are only valid in the root module, so the generated
+			// child-module migration.tf would make terraform init fail.
+			issue(fmt.Sprintf("product_enablement.%s.enabled = false in a child module cannot be migrated yet", name),
+				"Migrate this disabled product manually, or wait for root-level import generation (CDTOOL-1880).")
+			continue
+		}
 		emit(rule, enabled, attrs)
 	}
 	// Even an empty/null-only aggregate block must go: _auto has no such block.
