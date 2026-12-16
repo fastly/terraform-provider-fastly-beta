@@ -8,6 +8,8 @@
 
 ### BUG FIXES:
 
+- fix(migration): verify the source provider for standalone domain moves, reject conflicting generated addresses, and identify services that require explicit activation or staging ([#292](https://github.com/fastly/terraform-provider-fastly-beta/pull/292))
+
 ### Dependencies:
 
 ## 0.3.1 (December 15, 2026)

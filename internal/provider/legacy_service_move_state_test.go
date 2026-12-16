@@ -527,6 +527,8 @@ func TestLegacyServiceMoveStateRejectsUnsafeJSON(t *testing.T) {
 				name string
 				edit func(map[string]any)
 			}{
+				{"manual activation", func(s map[string]any) { s["activate"] = false }},
+				{"staged version", func(s map[string]any) { s["stage"] = true }},
 				{"missing ID", func(s map[string]any) { delete(s, "id") }},
 				{"empty ID", func(s map[string]any) { s["id"] = "" }},
 				{"invalid backend shape", func(s map[string]any) { s["backend"] = "not a set" }},

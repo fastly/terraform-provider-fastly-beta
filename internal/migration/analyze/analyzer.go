@@ -47,6 +47,7 @@ type parsedFile struct {
 }
 
 type analysisState struct {
+	moduleCalls      map[string]map[string]string
 	collectionOwners map[string]string
 	root             string
 	result           Result
@@ -82,7 +83,7 @@ func (a *Analyzer) Analyze(ctx context.Context, workingDir string) (Result, erro
 	}
 
 	state := &analysisState{
-		root:             root,
+		root: root, moduleCalls: make(map[string]map[string]string),
 		result:           Result{Root: root},
 		addressMap:       make(map[string]map[string]string),
 		referenceTargets: make(map[string]map[string]rewrite.ReferenceTarget),
@@ -98,9 +99,6 @@ func (a *Analyzer) Analyze(ctx context.Context, workingDir string) (Result, erro
 			return Result{}, err
 		}
 		a.analyzeFile(state, file)
-	}
-	if state.collectionOwners == nil {
-		state.result.SourceDigests = nil
 	}
 	checkCollectionForgets(state)
 	checkSnippetOwnership(state)
@@ -239,6 +237,10 @@ func (a *Analyzer) discover(ctx context.Context, state *analysisState) error {
 					})
 					continue
 				}
+				if state.moduleCalls[moduleDir] == nil {
+					state.moduleCalls[moduleDir] = make(map[string]string)
+				}
+				state.moduleCalls[moduleDir][child.name] = childPath
 				queue = append(queue, childPath)
 			}
 		}
@@ -248,6 +250,7 @@ func (a *Analyzer) discover(ctx context.Context, state *analysisState) error {
 }
 
 type moduleSource struct {
+	name        string
 	source      string
 	sourceRange hcl.Range
 	ambiguous   bool
@@ -256,7 +259,7 @@ type moduleSource struct {
 func localModuleSources(body *hclsyntax.Body) []moduleSource {
 	var result []moduleSource
 	for _, block := range body.Blocks {
-		if block.Type != "module" {
+		if block.Type != "module" || len(block.Labels) != 1 {
 			continue
 		}
 		attr, ok := block.Body.Attributes["source"]
@@ -272,7 +275,7 @@ func localModuleSources(body *hclsyntax.Body) []moduleSource {
 			continue
 		}
 		result = append(result, moduleSource{
-			source:      value.AsString(),
+			name: block.Labels[0], source: value.AsString(),
 			sourceRange: attr.SrcRange,
 		})
 	}
@@ -297,11 +300,21 @@ func (a *Analyzer) analyzeFile(state *analysisState, parsed parsedFile) {
 		if len(block.Labels) != 2 {
 			continue
 		}
+		start := len(state.result.Findings)
 		switch block.Type {
 		case "resource":
 			a.analyzeResource(state, parsed.moduleDir, block)
 		case "data":
 			a.analyzeDataSource(state, block)
+		}
+		for i := start; i < len(state.result.Findings); i++ {
+			if state.result.Findings[i].Severity == SeverityError {
+				address := strings.Join(block.Labels, ".")
+				if block.Type == "data" {
+					address = "data." + address
+				}
+				state.result.Findings[i].Address = address
+			}
 		}
 	}
 }
@@ -1136,6 +1149,7 @@ func qualifyTarget(target, resourceName string) string {
 
 func (a *Analyzer) findReferences(state *analysisState) {
 	all := make(map[string]bool)
+	destinations := generatedDestinations(state)
 	for _, targets := range state.referenceTargets {
 		for source, target := range targets {
 			all[source], all[target.To] = true, true
@@ -1146,6 +1160,13 @@ func (a *Analyzer) findReferences(state *analysisState) {
 		if len(all) != 0 {
 			inspection := (rewrite.References{
 				Routes: targets, AllRoutes: all, Registry: a.registry,
+				PlannedProduct: func(calls []string, address string) bool {
+					dir := parsed.moduleDir
+					for _, call := range calls {
+						dir = state.moduleCalls[dir][call]
+					}
+					return destinations[dir][address].Kind == compatibility.ConstructProduct
+				},
 			}).Inspect(parsed.body)
 			for _, reference := range inspection.References {
 				if !reference.Changed {

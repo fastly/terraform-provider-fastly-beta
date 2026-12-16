@@ -86,7 +86,9 @@ type References struct {
 	File      string
 	Routes    map[string]ReferenceTarget
 	AllRoutes map[string]bool
-	Registry  *compatibility.Registry
+	// PlannedProduct resolves state addresses against products generated in local modules.
+	PlannedProduct func(moduleCalls []string, address string) bool
+	Registry       *compatibility.Registry
 }
 
 func (e References) file() string    { return e.File }
@@ -530,11 +532,36 @@ func (s *referenceScanner) isAppliedRename(fromAddress, toAddress string) bool {
 	return false
 }
 
+// Terraform state addresses can select module and resource instances. Instance
+// keys never change which module declares the resource.
+func (c referenceChain) moduleResource() ([]string, string) {
+	root, steps := c.root, c.steps
+	var calls []string
+	for root == "module" && len(steps) >= 2 {
+		calls = append(calls, steps[0].name)
+		steps = instanceTail(steps[1:])
+		if len(steps) == 0 {
+			return nil, ""
+		}
+		root, steps = steps[0].name, steps[1:]
+	}
+	sub := referenceChain{root: root, steps: steps}
+	address, _, _ := sub.address()
+	return calls, address
+}
+
 func (s *referenceScanner) stateAddress(expr hclsyntax.Expression) {
 	for _, c := range freeChains(expr) {
 		address, _, _ := c.address()
+		if s.edit.PlannedProduct != nil {
+			calls, product := c.moduleResource()
+			if product != "" && s.edit.PlannedProduct(calls, product) {
+				s.problem(c.rng, "existing state address conflicts with the generated standalone product "+product)
+				continue
+			}
+		}
 		if _, found := s.edit.Routes[address]; found || s.isLocalTarget(address) {
-			s.problem(c.rng, "existing moved, import or removed address conflicts with a planned migration")
+			s.problem(c.rng, "existing moved, import or removed address conflicts with a planned migration of "+address)
 			continue
 		}
 		if c.root != "module" {
@@ -546,7 +573,7 @@ func (s *referenceScanner) stateAddress(expr hclsyntax.Expression) {
 		for i := 0; i+1 < len(c.steps); i++ {
 			if c.steps[i].name != "" && c.steps[i+1].name != "" &&
 				s.edit.AllRoutes[c.steps[i].name+"."+c.steps[i+1].name] {
-				s.problem(c.rng, "module-qualified moved, import or removed address may conflict with a planned migration")
+				s.problem(c.rng, "module-qualified moved, import or removed address may conflict with a planned migration of "+c.steps[i].name+"."+c.steps[i+1].name)
 				break
 			}
 		}
