@@ -37,7 +37,6 @@ type DataSourceModel struct {
 }
 
 var signalAttrTypes = map[string]attr.Type{
-	"applies_to":   types.SetType{ElemType: types.StringType},
 	"description":  types.StringType,
 	"id":           types.StringType,
 	"name":         types.StringType,
@@ -65,11 +64,6 @@ func (d *DataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp 
 				Description: "The list of custom signals defined at account scope.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						"applies_to": schema.SetAttribute{
-							ElementType: types.StringType,
-							Computed:    true,
-							Description: "The workspaces the signal applies to: a set of workspace IDs, or the single entry `*` for every workspace in the account.",
-						},
 						"description": schema.StringAttribute{
 							Computed:    true,
 							Description: "The description of the signal.",
@@ -142,7 +136,7 @@ func accountSignalsListInput() *signals.ListInput {
 	}
 }
 
-func flattenSignals(ctx context.Context, data []signals.Signal) (types.List, []string, diag.Diagnostics) {
+func flattenSignals(_ context.Context, data []signals.Signal) (types.List, []string, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	// Account lists are shared and the API does not promise ordering. Sort a
@@ -158,11 +152,7 @@ func flattenSignals(ctx context.Context, data []signals.Signal) (types.List, []s
 	for _, signal := range sorted {
 		ids = append(ids, signal.SignalID)
 
-		appliesTo, appliesToDiags := types.SetValueFrom(ctx, types.StringType, signal.Scope.AppliesTo)
-		diags.Append(appliesToDiags...)
-
 		obj, objDiags := types.ObjectValue(signalAttrTypes, map[string]attr.Value{
-			"applies_to":   appliesTo,
 			"description":  types.StringValue(signal.Description),
 			"id":           types.StringValue(signal.SignalID),
 			"name":         types.StringValue(signal.Name),

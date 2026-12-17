@@ -2,7 +2,6 @@ package ngwafsignals
 
 import (
 	"context"
-	"strconv"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -40,15 +39,12 @@ func TestSchema(t *testing.T) {
 	signalsAttr, ok := resp.Schema.Attributes["signals"].(datasourceschema.ListNestedAttribute)
 	require.True(t, ok)
 	require.True(t, signalsAttr.Computed)
-	require.Len(t, signalsAttr.NestedObject.Attributes, 5)
+	require.Len(t, signalsAttr.NestedObject.Attributes, 4)
+	require.NotContains(t, signalsAttr.NestedObject.Attributes, "applies_to")
 
 	referenceID, ok := signalsAttr.NestedObject.Attributes["reference_id"].(datasourceschema.StringAttribute)
 	require.True(t, ok)
 	require.True(t, referenceID.Computed)
-
-	appliesTo, ok := signalsAttr.NestedObject.Attributes["applies_to"].(datasourceschema.SetAttribute)
-	require.True(t, ok)
-	require.True(t, appliesTo.Computed)
 }
 
 func TestAccountSignalsListInput(t *testing.T) {
@@ -80,7 +76,7 @@ func TestFlattenSignalsSortsByIDWithoutMutatingInput(t *testing.T) {
 			Description: "alpha",
 			Scope: signals.Scope{
 				Type:      "account",
-				AppliesTo: []string{"workspace-one", "workspace-two"},
+				AppliesTo: []string{"*"},
 			},
 		},
 	}
@@ -114,14 +110,11 @@ func TestFlattenSignalsSortsByIDWithoutMutatingInput(t *testing.T) {
 		require.True(t, ok)
 		referenceID, ok := attributes["reference_id"].(types.String)
 		require.True(t, ok)
-		appliesTo, ok := attributes["applies_to"].(types.Set)
-		require.True(t, ok)
 
 		got[id.ValueString()] = map[string]string{
 			"name":         name.ValueString(),
 			"description":  description.ValueString(),
 			"reference_id": referenceID.ValueString(),
-			"applies_to.#": strconv.Itoa(len(appliesTo.Elements())),
 		}
 	}
 
@@ -130,13 +123,11 @@ func TestFlattenSignalsSortsByIDWithoutMutatingInput(t *testing.T) {
 			"name":         "Signal A",
 			"description":  "alpha",
 			"reference_id": "site.signal-a",
-			"applies_to.#": "2",
 		},
 		"signal-b": {
 			"name":         "Signal B",
 			"description":  "beta",
 			"reference_id": "site.signal-b",
-			"applies_to.#": "1",
 		},
 	}, got)
 }

@@ -2,6 +2,8 @@
 
 ### BREAKING:
 
+- breaking(ngwaf_signal): remove `applies_to` from `fastly_ngwaf_signal` and the `fastly_ngwaf_signals` data source, as account signals always apply to all workspaces, and drop it in the related migrator ([#296](https://github.com/fastly/terraform-provider-fastly-beta/pull/296))
+
 ### ENHANCEMENTS:
 
 - feat(migration): support `logging_newrelicotlp` when migrating `fastly_service_compute` to `fastly_service_compute_auto`, moving `token` into `authentication` and removing the fields that have no effect on Compute ([#294](https://github.com/fastly/terraform-provider-fastly-beta/pull/294))

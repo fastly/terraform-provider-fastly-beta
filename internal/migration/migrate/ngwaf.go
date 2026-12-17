@@ -47,6 +47,9 @@ var ngwafRemovals = func() map[string][]ngwafRemoval {
 			{parents: []string{"action"}, name: "type", value: &ngwafExcludeSignal},
 		},
 		"fastly_ngwaf_workspace_rate_limit_rule": {discriminator, requestLogging},
+		// The legacy provider never sent applies_to; account signals always
+		// apply to every workspace, so any value is safe to drop.
+		"fastly_ngwaf_signal": {{name: "applies_to"}},
 		"fastly_ngwaf_workspace_templated_signal_rule": {
 			discriminator, requestLogging,
 			{name: "description", value: &ngwafEmpty},
