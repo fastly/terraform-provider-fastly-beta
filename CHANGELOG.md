@@ -10,7 +10,7 @@
 
 ### BUG FIXES:
 
-- fix(service-auto): preserve unchanged `acl_id`, `dictionary_id`, and `snippet_id` across service updates
+- fix(service-auto): preserve unchanged `acl_id`, `dictionary_id`, and `snippet_id` across service updates ([#295](https://github.com/fastly/terraform-provider-fastly-beta/pull/295))
 - fix(migration): verify the source provider for standalone domain moves, reject conflicting generated addresses, and identify services that require explicit activation or staging ([#292](https://github.com/fastly/terraform-provider-fastly-beta/pull/292))
 
 ### Dependencies:
