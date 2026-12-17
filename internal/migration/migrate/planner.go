@@ -95,6 +95,7 @@ type selectedAction struct {
 }
 
 type moduleIndex struct {
+	productGraph
 	declarations map[resourceKey]hcl.Pos
 	resources    map[string]map[string]string // module -> resource address -> file
 	moves        map[string]map[string]string // module -> moved.from -> moved.to
@@ -176,6 +177,8 @@ func (p *Planner) Plan(ctx context.Context, path string) (Result, error) {
 	var edits []rewrite.Edit
 	edits = append(edits, providerEdits...)
 	var moves []Move
+	var indexedProductImports bool
+	warnedProductModules := make(map[string]bool)
 	for _, key := range keys {
 		if err := ctx.Err(); err != nil {
 			return Result{}, err
@@ -188,17 +191,38 @@ func (p *Planner) Plan(ctx context.Context, path string) (Result, error) {
 		result.Issues = append(result.Issues, issues...)
 		edits = append(edits, groupEdits...)
 		for _, edit := range groupEdits {
-			if product, ok := edit.(rewrite.AddSimpleProduct); ok && len(product.Comment) != 0 {
-				result.Warnings = append(result.Warnings, Warning{
-					Address: product.TypeName + "." + product.Name,
-					File:    product.File,
-					Message: strings.Join(product.Comment, " "),
-				})
+			switch e := edit.(type) {
+			case rewrite.AddImport:
+				if e.ForEach != "" {
+					indexedProductImports = true
+				}
+			case rewrite.ProductIDOutput:
+				if !warnedProductModules[e.File] {
+					warnedProductModules[e.File] = true
+					result.Warnings = append(result.Warnings, Warning{
+						Address: "shared local module", File: e.File,
+						Message: "Product imports are generated only for this root. If other roots use this module, prepare equivalent imports for each root and verify the existing service IDs before applying there. Otherwise Terraform may try to enable existing products.",
+					})
+				}
+			case rewrite.AddSimpleProduct:
+				if len(e.Comment) != 0 {
+					result.Warnings = append(result.Warnings, Warning{
+						Address: e.TypeName + "." + e.Name, File: e.File,
+						Message: strings.Join(e.Comment, " "),
+					})
+				}
 			}
 		}
 		if move != nil {
 			moves = append(moves, *move)
 		}
+	}
+	if indexedProductImports {
+		edits = append(edits, rewrite.RequireProductImportVersion{})
+		result.Warnings = append(result.Warnings, Warning{
+			Address: "Terraform CLI", File: "migration.tf",
+			Message: "Indexed product imports and the accompanying service state move require Terraform " + rewrite.ProductImportVersion + ". Check this requirement against your existing version constraints before applying.",
+		})
 	}
 	sort.Slice(moves, func(i, j int) bool {
 		if moves[i].Module != moves[j].Module {
@@ -343,7 +367,7 @@ func actionKey(root string, action analyze.Action, rule compatibility.Rule) (res
 // individual analyzer actions (notably explicit-null product blocks), and
 // detects cross-file resource and moved-block collisions.
 func inspectFiles(ctx context.Context, analysis analyze.Result) (moduleIndex, []Issue, error) {
-	index := moduleIndex{declarations: make(map[resourceKey]hcl.Pos), resources: make(map[string]map[string]string), moves: make(map[string]map[string]string), imports: make(map[string]map[string]string), snapshots: make(map[string][]byte)}
+	index := moduleIndex{productGraph: newProductGraph(), declarations: make(map[resourceKey]hcl.Pos), resources: make(map[string]map[string]string), moves: make(map[string]map[string]string), imports: make(map[string]map[string]string), snapshots: make(map[string][]byte)}
 	var issues []Issue
 	for _, file := range analysis.Files {
 		if err := ctx.Err(); err != nil {
@@ -375,6 +399,7 @@ func inspectFiles(ctx context.Context, analysis analyze.Result) (moduleIndex, []
 			index.imports[module] = make(map[string]string)
 		}
 		for _, block := range body.Blocks {
+			index.recordBlock(module, file, block)
 			switch {
 			case block.Type == "resource" && len(block.Labels) == 2:
 				addr := block.Labels[0] + "." + block.Labels[1]

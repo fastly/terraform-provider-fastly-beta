@@ -33,6 +33,7 @@ help:
 	@echo "                                 Add PARALLEL=<n> to cap concurrent tests, TIMEOUT=<dur> to override the 30m default"
 	@echo "  make test-baseline           - Run the baseline regression suite, ~2.5m (requires FASTLY_API_TOKEN)"
 	@echo "                                 See 'Baseline Regression Suite' in TESTING.md"
+	@echo "  make test-migration-product-identities - Verify indexed product imports against a local HTTP backend and mock Fastly API"
 	@echo "  make test-migration-products - Run all CDN product migration E2E tests (requires FASTLY_API_TOKEN)"
 	@echo "                                 Add SCENARIO=simple:domain_inspector to test one product"
 	@echo "  make test-lifecycle-cdn      - Run CDN lifecycle tests (requires FASTLY_API_TOKEN)"
@@ -317,6 +318,12 @@ test-migration-settings:
 	@echo "==> Running VCL -> CDN Auto live service settings migration acceptance test..."
 	@echo "    Note: Creates/destroys a real Fastly test service; requires FASTLY_API_TOKEN"
 	@VCL_MIGRATION_SCENARIO=settings ./scripts/test-migration-vcl/run.sh
+
+.PHONY: test-migration-product-identities
+test-migration-product-identities:
+	@echo "==> Verifying product imports against local and HTTP Terraform backends..."
+	@echo "    Requires Go, Terraform 1.8+, jq and Bash. Uses a local Fastly mock and needs no Fastly token."
+	@./scripts/test-migration-products/import-identities.sh
 
 test-migration-products:
 	@echo "==> Running CDN product migration E2E tests (scenario: $(or $(SCENARIO),all))..."
