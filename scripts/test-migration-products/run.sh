@@ -8,7 +8,8 @@
 # Each simple product runs on its own throwaway legacy VCL service (enabled=true)
 # and must be adopted by one imported standalone resource with no API mutation.
 # The existing configurable scenarios are retained: enabled adopts the three
-# products plus WebSockets, disabled must fail before writing any Terraform HCL.
+# products plus WebSockets; disabled adopts the three products as enabled = false,
+# allowing only an in-place update of each with no mutating product API call.
 #
 # The io-settings scenario enables Image Optimizer and explicitly manages
 # non-default image_optimizer_default_settings; the migration must leave the
@@ -566,12 +567,26 @@ plan_and_apply_ga() {
 
     # Adoption must be imports only: an update on a product can enable, disable,
     # reconfigure or relink it, and a changed service would be mutated too.
+    # A disabled configurable product is the one exception: its settings are not
+    # readable after import, so the plan fills them in with an update on the
+    # product itself, and only while the imported product is disabled and stays
+    # disabled (an enabled = true update would enable it). The resource skips the disable call for an already disabled
+    # product, and the trace check below still forbids any mutating product call.
+    local allowed_updates='[]'
+    if [ "$SCENARIO_KIND" = "configurable" ] && [ "$PRODUCT_ENABLED" = "false" ]; then
+        allowed_updates='["fastly_service_product_bot_management.demo","fastly_service_product_ddos_protection.demo","fastly_service_product_ngwaf.demo"]'
+    fi
     local unsafe
-    unsafe="$(jq -r '[.resource_changes[]?
-        | select(.change.actions | all(. == "no-op" or . == "read") | not)
+    unsafe="$(jq -r --argjson allowed "$allowed_updates" '[.resource_changes[]?
+        | select((.change.actions | all(. == "no-op" or . == "read"))
+            or (.change.actions == ["update"]
+                and (.address as $a | $allowed | index($a) != null)
+                and .change.importing != null
+                and .change.before.enabled == false
+                and .change.after.enabled == false) | not)
         | "\(.address): \(.change.actions | join(","))"] | .[]' "$SCENARIO_DIR/migrate.plan.json")"
     if [ -n "$unsafe" ]; then
-        log_error "Plan proposes more than imports (expected only no-op/read actions):"
+        log_error "Plan proposes more than imports (expected only no-op/read actions, plus in-place updates of imported disabled products that stay enabled = false):"
         echo "$unsafe"
         exit 1
     fi
@@ -582,6 +597,16 @@ plan_and_apply_ga() {
         log_error "Expected $EXPECTED_IMPORTS product imports in the plan, found $importing"
         exit 1
     fi
+    local product address adopted
+    for product in "${EXPECTED_PRODUCTS[@]}"; do
+        address="fastly_service_product_${product}.demo"
+        adopted="$(jq -r --arg a "$address" --arg id "$SERVICE_ID" '[.resource_changes[]?
+            | select(.address == $a and .change.importing.id == $id and .change.after.service_id == $id)] | length' "$SCENARIO_DIR/migrate.plan.json")"
+        if [ "$adopted" != "1" ]; then
+            log_error "$address does not import service $SERVICE_ID with service_id = $SERVICE_ID in the plan"
+            exit 1
+        fi
+    done
     local previous
     previous="$(jq -r '.resource_changes[]? | select(.address == "fastly_service_cdn_auto.demo") | .previous_address // empty' "$SCENARIO_DIR/migrate.plan.json")"
     if [ "$previous" != "fastly_service_vcl.demo" ]; then
@@ -610,15 +635,18 @@ plan_and_apply_ga() {
         exit 1
     fi
 
-    local old_address product address
-    old_address="$(terraform state list | grep -Fx 'fastly_service_vcl.demo' || true)"
-    if [ -n "$old_address" ] || ! terraform state list | grep -Fxq 'fastly_service_cdn_auto.demo'; then
+    # Capture the list once: `terraform state list | grep -q` can fail with
+    # SIGPIPE under pipefail when grep exits before terraform finishes writing.
+    local state_addresses product address
+    state_addresses="$(terraform state list)"
+    if grep -Fxq 'fastly_service_vcl.demo' <<< "$state_addresses" ||
+        ! grep -Fxq 'fastly_service_cdn_auto.demo' <<< "$state_addresses"; then
         log_error "Legacy VCL state address remains or CDN Auto address is missing"
         exit 1
     fi
     for product in "${EXPECTED_PRODUCTS[@]}"; do
         address="fastly_service_product_${product}.demo"
-        if ! terraform state list | grep -Fxq "$address"; then
+        if ! grep -Fxq "$address" <<< "$state_addresses"; then
             log_error "Imported product state address missing: $address"
             exit 1
         fi
@@ -629,39 +657,6 @@ plan_and_apply_ga() {
     if [ -n "$IO_SETTINGS" ]; then
         assert_no_mutating_service_calls "$trace"
     fi
-}
-
-# expect_migration_blocked verifies that the migrator refuses a configuration
-# with disabled configurable products, writes nothing, and names the reason.
-expect_migration_blocked() {
-    PHASE="migrate-blocked"
-    log_step "Migrator must refuse disabled configurable products"
-
-    cd "$PROJECT_DIR"
-    local before after product output
-    before="$(find . -path ./.terraform -prune -o -type f -name '*.tf' -print | sort | xargs shasum)"
-
-    for mode in --dry-run --write; do
-        if output="$("$MIGRATOR" migrate "$mode" . 2>&1)"; then
-            log_error "migrate $mode succeeded for disabled configurable products"
-            echo "$output"
-            exit 1
-        fi
-        for product in "${PRODUCTS[@]}"; do
-            if ! grep -q "product_enablement.$product.enabled = false cannot be migrated safely" <<< "$output"; then
-                log_error "migrate $mode did not report the disabled $product block:"
-                echo "$output"
-                exit 1
-            fi
-        done
-    done
-
-    after="$(find . -path ./.terraform -prune -o -type f -name '*.tf' -print | sort | xargs shasum)"
-    if [ "$before" != "$after" ] || [ -e migration.tf ]; then
-        log_error "A blocked migration changed the configuration"
-        exit 1
-    fi
-    log_success "Migration blocked for all three disabled products; no files changed"
 }
 
 is_simple_product() {
@@ -688,7 +683,7 @@ Usage: $0 [all|simple|simple:PRODUCT|io-settings|configurable|enabled|disabled|l
                       active version must be unchanged.
   configurable        Existing configured enabled/disabled scenarios.
   enabled             Configurable products enabled (4 imports including WebSockets).
-  disabled            Configurable products disabled (migrator must block).
+  disabled            Configurable products disabled (imported as enabled = false; 4 imports).
   list                Print covered product names without API credentials.
 
 Simple CDN products: ${SIMPLE_PRODUCTS[*]}
@@ -757,17 +752,6 @@ run_scenario() {
         assert_io_settings_values "$SCENARIO_DIR/service-before.json"
     fi
     log_success "Captured live product configuration before migration"
-
-    if [ "$SCENARIO" = "disabled" ]; then
-        expect_migration_blocked
-        PHASE="destroy"
-        log_step "Destroying resources"
-        cd "$PROJECT_DIR"
-        use_legacy_provider
-        terraform destroy -auto-approve -input=false
-        log_success "Scenario '$SCENARIO' passed"
-        return
-    fi
 
     run_migrator
     plan_and_apply_ga

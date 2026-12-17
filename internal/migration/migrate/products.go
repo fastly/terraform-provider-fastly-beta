@@ -131,7 +131,7 @@ func compileSimpleProducts(key resourceKey, actions []selectedAction, index modu
 	emit := func(rule compatibility.Rule, enabled bool, attrs []rewrite.ProductAttribute) {
 		edits = append(edits, rewrite.AddSimpleProduct{
 			File: migrationFile, TypeName: rule.Target, Name: key.name,
-			ServiceAddress: serviceAutoTypes[key.typ] + "." + key.name, ProviderRef: providerRef, Enabled: enabled, Attributes: attrs,
+			ServiceAddress: serviceAutoTypes[key.typ] + "." + key.name, ProviderRef: providerRef, Enabled: enabled, Attributes: attrs, Comment: disabledWarning(enabled, attrs),
 		}, rewrite.AddImport{
 			File: migrationFile, To: rule.Target + "." + key.name,
 			IDExpression: serviceAutoTypes[key.typ] + "." + key.name + ".id",
@@ -189,6 +189,13 @@ func compileSimpleProducts(key resourceKey, actions []selectedAction, index modu
 		}
 		enabled, attrs, ok := spec.literals(nested, name, issue)
 		if !ok {
+			continue
+		}
+		if !enabled && module != "." {
+			// Import blocks are only valid in the root module, so the generated
+			// child-module migration.tf would make terraform init fail.
+			issue(fmt.Sprintf("product_enablement.%s.enabled = false in a child module cannot be migrated yet", name),
+				"Migrate this disabled product manually, or wait for root-level import generation (CDTOOL-1880).")
 			continue
 		}
 		emit(rule, enabled, attrs)
@@ -261,14 +268,6 @@ func (c configurableProduct) literals(block *hclsyntax.Block, name string, issue
 		return false, nil, false
 	}
 	enabled = value.True()
-	if !enabled {
-		// The target Read does not populate settings of a disabled product, so the
-		// imported resource would plan an in-place update, and applying it calls the
-		// product's disable API on a product that is already disabled.
-		issue(fmt.Sprintf("product_enablement.%s.enabled = false cannot be migrated safely", name),
-			"Remove the block to leave the disabled product unmanaged, or migrate it manually; importing a disabled product plans an update that calls the disable API.")
-		return false, nil, false
-	}
 	for _, attrName := range c.required {
 		if block.Body.Attributes[attrName] == nil {
 			issue(fmt.Sprintf("product_enablement.%s.%s is required", name, attrName),
@@ -293,4 +292,18 @@ func (c configurableProduct) literals(block *hclsyntax.Block, name string, issue
 		})
 	}
 	return enabled, attrs, ok
+}
+
+// disabledWarning explains the one way a migrated disabled configurable product
+// can change Fastly: the import reads the live product, so if it was enabled
+// outside Terraform the first apply disables it.
+func disabledWarning(enabled bool, attrs []rewrite.ProductAttribute) []string {
+	if enabled || len(attrs) == 0 {
+		return nil
+	}
+	return []string{
+		"Migrated from enabled = false. Before applying, check that the first plan does not",
+		"show enabled changing from true to false: if this product is enabled in Fastly,",
+		"applying will disable it.",
+	}
 }

@@ -151,6 +151,12 @@ func (r *BotManagementResource) Update(ctx context.Context, req resource.UpdateR
 		return
 	}
 
+	var prior BotManagementModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &prior)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	serviceID := plan.ServiceID.ValueString()
 	tflog.Debug(ctx, "Updating Fastly Product Enablement (bot_management)", map[string]any{"service_id": serviceID})
 
@@ -171,9 +177,26 @@ func (r *BotManagementResource) Update(ctx context.Context, req resource.UpdateR
 			return
 		}
 	} else {
-		if err := botmanagement.Disable(ctx, r.client, serviceID); err != nil && !isEntitlementError(err) && !errors.IsNotFound(err) {
-			resp.Diagnostics.AddError("Error disabling bot_management", err.Error())
-			return
+		// State can be stale (for example after -refresh=false or a change made
+		// outside Terraform), so only skip the disable call once the API confirms
+		// the product is already disabled.
+		alreadyDisabled := false
+		if !prior.Enabled.IsNull() && !prior.Enabled.ValueBool() {
+			_, err := botmanagement.Get(ctx, r.client, serviceID)
+			switch {
+			case err == nil:
+			case errors.IsNotFound(err) || isProductDisabledError(err):
+				alreadyDisabled = true
+			default:
+				resp.Diagnostics.AddError("Error reading bot_management", err.Error())
+				return
+			}
+		}
+		if !alreadyDisabled {
+			if err := botmanagement.Disable(ctx, r.client, serviceID); err != nil && !isEntitlementError(err) && !errors.IsNotFound(err) {
+				resp.Diagnostics.AddError("Error disabling bot_management", err.Error())
+				return
+			}
 		}
 	}
 
