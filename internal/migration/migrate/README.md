@@ -667,7 +667,8 @@ Products stay beside their service and inherit its provider selection. Imports
 always go in the root module. Local child modules expose only the necessary
 service IDs through generated outputs. Intermediate modules forward those
 outputs where needed. Run the CLI from the consuming root and review all
-workspaces that share these files.
+workspaces that share these files. If another root uses a rewritten module,
+prepare equivalent imports for its module addresses before applying there.
 
 Singleton imports require Terraform 1.5+. Services using `count` or
 `for_each` require Terraform 1.7+ for indexed imports. Products follow the

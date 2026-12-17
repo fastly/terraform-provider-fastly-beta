@@ -177,6 +177,7 @@ func (p *Planner) Plan(ctx context.Context, path string) (Result, error) {
 	var edits []rewrite.Edit
 	edits = append(edits, providerEdits...)
 	var moves []Move
+	warnedProductModules := make(map[string]bool)
 	for _, key := range keys {
 		if err := ctx.Err(); err != nil {
 			return Result{}, err
@@ -189,12 +190,22 @@ func (p *Planner) Plan(ctx context.Context, path string) (Result, error) {
 		result.Issues = append(result.Issues, issues...)
 		edits = append(edits, groupEdits...)
 		for _, edit := range groupEdits {
-			if product, ok := edit.(rewrite.AddSimpleProduct); ok && len(product.Comment) != 0 {
-				result.Warnings = append(result.Warnings, Warning{
-					Address: product.TypeName + "." + product.Name,
-					File:    product.File,
-					Message: strings.Join(product.Comment, " "),
-				})
+			switch e := edit.(type) {
+			case rewrite.ProductIDOutput:
+				if !warnedProductModules[e.File] {
+					warnedProductModules[e.File] = true
+					result.Warnings = append(result.Warnings, Warning{
+						Address: "shared local module", File: e.File,
+						Message: "Product imports are generated only for this root. If other roots use this module, prepare equivalent imports for each root and verify the existing service IDs before applying there. Otherwise Terraform may try to enable existing products.",
+					})
+				}
+			case rewrite.AddSimpleProduct:
+				if len(e.Comment) != 0 {
+					result.Warnings = append(result.Warnings, Warning{
+						Address: e.TypeName + "." + e.Name, File: e.File,
+						Message: strings.Join(e.Comment, " "),
+					})
+				}
 			}
 		}
 		if move != nil {

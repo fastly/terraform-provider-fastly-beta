@@ -1,6 +1,7 @@
 package migrate
 
 import (
+	"io"
 	"maps"
 	"os"
 	"path/filepath"
@@ -502,6 +503,18 @@ module "two" {
 		if !strings.Contains(leaf, "fastly_service_cdn_auto.shop"+tc.want) || !strings.Contains(leaf, "fastly.edge") ||
 			strings.Count(root, "import {") != 6 || strings.Count(leaf, "output ") != 1 {
 			t.Fatal(leaf, root)
+		}
+		for _, report := range []func(io.Writer, Result) error{WriteText, WriteApplyPreview} {
+			var output strings.Builder
+			if err := report(&output, p); err != nil {
+				t.Fatal(err)
+			}
+			for _, file := range []string{"service/migration.tf", "shared/migration.tf"} {
+				want := "WARNING shared local module (" + file + "): Product imports are generated only for this root."
+				if strings.Count(output.String(), want) != 1 {
+					t.Fatalf("expected one warning for %s:\n%s", file, &output)
+				}
+			}
 		}
 		requireStableAfterApply(t, dir, p)
 	}
