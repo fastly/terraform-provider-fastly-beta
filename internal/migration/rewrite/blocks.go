@@ -3,6 +3,7 @@ package rewrite
 import (
 	"bytes"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/hashicorp/hcl/v2"
@@ -48,6 +49,32 @@ func (e AddMoved) apply(source []byte, filename string) ([]byte, error) {
 		}
 	}
 	return appendBlock(source, fmt.Sprintf("moved {\n  from = %s\n  to   = %s\n}\n", e.From, e.To)), nil
+}
+
+// ProductImportVersion covers import.for_each (1.7) and cross-type service moves (1.8).
+const ProductImportVersion = ">= 1.8.0"
+
+// RequireProductImportVersion adds a root CLI constraint for the generated imports.
+// Terraform intersects required_version declarations, preserving all user constraints.
+type RequireProductImportVersion struct{}
+
+func (RequireProductImportVersion) file() string    { return "migration.tf" }
+func (RequireProductImportVersion) canCreate() bool { return true }
+
+func (RequireProductImportVersion) apply(source []byte, filename string) ([]byte, error) {
+	body, err := parseBody(source, filename)
+	if err != nil {
+		return nil, err
+	}
+	value := strconv.Quote(ProductImportVersion)
+	for _, block := range body.Blocks {
+		if block.Type == "terraform" {
+			if expr, ok := expressionSource(source, block.Body, "required_version"); ok && expr == value {
+				return source, nil
+			}
+		}
+	}
+	return appendBlock(source, "terraform {\n  required_version = "+value+"\n}\n"), nil
 }
 
 // AddImport appends a Terraform import block. IDExpression is an HCL

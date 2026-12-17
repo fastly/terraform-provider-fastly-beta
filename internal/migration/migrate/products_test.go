@@ -190,6 +190,9 @@ func TestSimpleProductLocalChildModule(t *testing.T) {
 	}
 	child := changedFile(t, plan, "modules/edge/migration.tf")
 	root := changedFile(t, plan, "migration.tf")
+	if strings.Contains(root, "required_version") {
+		t.Fatalf("unexpected indexed-import requirement for a singleton:\n%s", root)
+	}
 	if !strings.Contains(root, "to = module.edge.fastly_service_product_domain_inspector.edge") ||
 		!strings.Contains(root, "id = module.edge.fastly_migrate_fastly_service_cdn_auto_edge_id") ||
 		!strings.Contains(child, "value = fastly_service_cdn_auto.edge.id") ||
@@ -491,6 +494,9 @@ module "two" {
 			t.Fatalf("%v %v", p.Issues, p.Analysis.Findings)
 		}
 		root := changedFile(t, p, "migration.tf")
+		if strings.Count(root, `required_version = ">= 1.8.0"`) != 1 {
+			t.Fatalf("expected one root Terraform requirement:\n%s", root)
+		}
 		for _, address := range []string{
 			`module.one.module.edge["blue"].fastly_service_product_domain_inspector.shop[`,
 			`module.two[1].module.edge["blue"].fastly_service_product_bot_management.shop[`,

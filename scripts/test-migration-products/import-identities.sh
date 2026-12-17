@@ -55,6 +55,7 @@ run_case() {
                     ($old | .index_key=$keys[1] | .attributes.id="SID456")])' "$data/legacy.tfstate.json" >"$project/fixture.json"
     cat > main.tf <<HCL
 terraform {
+  required_version = ">= 1.8, < 2.0"
   required_providers {
     fastly = { source = "fastly/fastly", version = ">= 9.1.0, < 20.0.0" }
   }
@@ -91,6 +92,8 @@ HCL
     "$work/migrator" migrate --write --backup-dir "$work/backup" .
     [[ "$before" -eq $(wc -l <"$work/requests.log") ]]
     cmp fixture.json "$state_file"
+    grep -Fq 'required_version = ">= 1.8, < 2.0"' main.tf
+    [[ $(grep -Fc 'required_version = ">= 1.8.0"' migration.tf) == 1 ]]
     rm .terraform.lock.hcl
     backend_args=()
     if [[ "$backend" == http ]]; then backend_args+=("-backend-config=address=$FASTLY_API_URL/state"); fi

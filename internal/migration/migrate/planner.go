@@ -177,6 +177,7 @@ func (p *Planner) Plan(ctx context.Context, path string) (Result, error) {
 	var edits []rewrite.Edit
 	edits = append(edits, providerEdits...)
 	var moves []Move
+	var indexedProductImports bool
 	warnedProductModules := make(map[string]bool)
 	for _, key := range keys {
 		if err := ctx.Err(); err != nil {
@@ -191,6 +192,10 @@ func (p *Planner) Plan(ctx context.Context, path string) (Result, error) {
 		edits = append(edits, groupEdits...)
 		for _, edit := range groupEdits {
 			switch e := edit.(type) {
+			case rewrite.AddImport:
+				if e.ForEach != "" {
+					indexedProductImports = true
+				}
 			case rewrite.ProductIDOutput:
 				if !warnedProductModules[e.File] {
 					warnedProductModules[e.File] = true
@@ -211,6 +216,13 @@ func (p *Planner) Plan(ctx context.Context, path string) (Result, error) {
 		if move != nil {
 			moves = append(moves, *move)
 		}
+	}
+	if indexedProductImports {
+		edits = append(edits, rewrite.RequireProductImportVersion{})
+		result.Warnings = append(result.Warnings, Warning{
+			Address: "Terraform CLI", File: "migration.tf",
+			Message: "Indexed product imports and the accompanying service state move require Terraform " + rewrite.ProductImportVersion + ". Check this requirement against your existing version constraints before applying.",
+		})
 	}
 	sort.Slice(moves, func(i, j int) bool {
 		if moves[i].Module != moves[j].Module {

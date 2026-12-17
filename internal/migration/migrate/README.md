@@ -670,8 +670,10 @@ outputs where needed. Run the CLI from the consuming root and review all
 workspaces that share these files. If another root uses a rewritten module,
 prepare equivalent imports for its module addresses before applying there.
 
-Singleton imports require Terraform 1.5+. Services using `count` or
-`for_each` require Terraform 1.7+ for indexed imports. Products follow the
+Terraform added singleton imports in 1.5 and indexed imports in 1.7. The
+accompanying service move across resource types requires Terraform 1.8+.
+When generating indexed imports the CLI declares this minimum in the root
+`migration.tf`. Existing Terraform CLI constraints also apply. Products follow the
 same instance indices or keys as the service. Keys and existing IDs must be
 known during the Terraform plan. Repeated **module calls** require statically
 enumerable indices (a constant count, literal map keys, or a set of constant
