@@ -7,6 +7,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/hashicorp/hcl/v2"
+	"github.com/hashicorp/hcl/v2/hclsyntax"
+	"github.com/zclconf/go-cty/cty"
 )
 
 func TestSimpleProductMigrationRealServiceShape(t *testing.T) {
@@ -265,25 +269,6 @@ product_enablement { websockets = false }`, "", "multiple product_enablement blo
   traffic_ramp = 25
  }
 }`, "", "product_enablement.ngwaf.workspace_id is required"},
-		{"bot_management disabled", `product_enablement {
- bot_management {
-  enabled      = false
-  contentguard = "on"
- }
-}`, "", "product_enablement.bot_management.enabled = false cannot be migrated safely"},
-		{"ddos_protection disabled", `product_enablement {
- ddos_protection {
-  enabled = false
-  mode    = "block"
- }
-}`, "", "product_enablement.ddos_protection.enabled = false cannot be migrated safely"},
-		{"ngwaf disabled", `product_enablement {
- ngwaf {
-  enabled      = false
-  workspace_id = "ws-123"
-  traffic_ramp = 25
- }
-}`, "", "product_enablement.ngwaf.enabled = false cannot be migrated safely"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -568,4 +553,123 @@ func TestProductImportUnresolvedModuleKeysBlockWrite(t *testing.T) {
 			t.Fatal("unresolved keys changed project")
 		}
 	}
+}
+
+func TestDisabledConfigurableProductsAreImportedAsDisabled(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeConfig(t, dir, "main.tf", `provider "fastly" {}
+resource "fastly_service_vcl" "demo" {
+  name = "demo"
+  product_enablement {
+    bot_management {
+      enabled      = false
+      contentguard = "on"
+    }
+    ddos_protection {
+      enabled = false
+      mode    = "block"
+    }
+    ngwaf {
+      enabled      = false
+      workspace_id = "ws-123"
+      traffic_ramp = 25
+    }
+  }
+}
+`)
+	plan := newPlan(t, dir)
+	if plan.Blocked() {
+		t.Fatalf("blocked: %#v findings=%#v", plan.Issues, plan.Analysis.Findings)
+	}
+	generated := changedFile(t, plan, "migration.tf")
+	if got := strings.Count(generated, "import {"); got != 3 {
+		t.Errorf("imports = %d, want 3:\n%s", got, generated)
+	}
+	for _, expected := range []string{
+		`resource "fastly_service_product_bot_management" "demo"`,
+		`contentguard = "on"`,
+		`resource "fastly_service_product_ddos_protection" "demo"`,
+		`mode       = "block"`,
+		`resource "fastly_service_product_ngwaf" "demo"`,
+		`workspace_id = "ws-123"`,
+	} {
+		if !strings.Contains(generated, expected) {
+			t.Errorf("missing %q:\n%s", expected, generated)
+		}
+	}
+	var report strings.Builder
+	if err := WriteText(&report, plan); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"bot_management", "ddos_protection", "ngwaf"} {
+		if want := "WARNING fastly_service_product_" + name + ".demo (migration.tf)"; !strings.Contains(report.String(), want) {
+			t.Errorf("report missing %q:\n%s", want, report.String())
+		}
+	}
+	if !strings.Contains(report.String(), "first plan does not show enabled changing from true to false") {
+		t.Errorf("report does not explain the check:\n%s", report.String())
+	}
+	if got := strings.Count(generated, "# Migrated from enabled = false."); got != 3 {
+		t.Errorf("disabled warning comments = %d, want 3:\n%s", got, generated)
+	}
+	parsed, diags := hclsyntax.ParseConfig([]byte(generated), "migration.tf", hcl.Pos{Line: 1, Column: 1})
+	if diags.HasErrors() {
+		t.Fatalf("generated HCL does not parse: %v\n%s", diags, generated)
+	}
+	disabled := map[string]bool{}
+	for _, block := range parsed.Body.(*hclsyntax.Body).Blocks {
+		if block.Type != "resource" || !strings.HasPrefix(block.Labels[0], "fastly_service_product_") {
+			continue
+		}
+		attr := block.Body.Attributes["enabled"]
+		if attr == nil {
+			t.Errorf("%s has no enabled attribute:\n%s", block.Labels[0], generated)
+			continue
+		}
+		value, vd := attr.Expr.Value(nil)
+		if vd.HasErrors() || value.Type() != cty.Bool || value.True() {
+			t.Errorf("%s enabled is not a literal false:\n%s", block.Labels[0], generated)
+			continue
+		}
+		disabled[block.Labels[0]] = true
+	}
+	for _, name := range []string{"bot_management", "ddos_protection", "ngwaf"} {
+		if !disabled["fastly_service_product_"+name] {
+			t.Errorf("fastly_service_product_%s is not generated with enabled = false:\n%s", name, generated)
+		}
+	}
+}
+
+func TestDisabledConfigurableProductInChildModule(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	const root = `module "edge" {
+  source = "./modules/edge"
+}
+`
+	const child = `resource "fastly_service_vcl" "edge" {
+  name = "edge"
+  product_enablement {
+    bot_management {
+      enabled      = false
+      contentguard = "on"
+    }
+  }
+}
+`
+	writeConfig(t, dir, "main.tf", root)
+	writeConfig(t, dir, "modules/edge/main.tf", child)
+	result := newPlan(t, dir)
+	if result.Blocked() {
+		t.Fatalf("blocked: %v, %v", result.Issues, result.Analysis.Findings)
+	}
+	rootHCL := changedFile(t, result, "migration.tf")
+	childHCL := changedFile(t, result, "modules/edge/migration.tf")
+	if !strings.Contains(rootHCL, "to = module.edge.fastly_service_product_bot_management.edge") ||
+		!strings.Contains(rootHCL, "id = module.edge.fastly_migrate_fastly_service_cdn_auto_edge_id") ||
+		strings.Contains(childHCL, "import {") || !strings.Contains(childHCL, "# Migrated from enabled = false.") {
+		t.Fatalf("unexpected product handoff:\n%s\n%s", rootHCL, childHCL)
+	}
+	requireStableAfterApply(t, dir, result)
 }

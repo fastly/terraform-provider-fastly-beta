@@ -42,7 +42,6 @@ output "ngwaf_signal_reference_ids" {
 
 Read-Only:
 
-- `applies_to` (Set of String) The workspaces the signal applies to: a set of workspace IDs, or the single entry `*` for every workspace in the account.
 - `description` (String) The description of the signal.
 - `id` (String) The ID of the signal.
 - `name` (String) The name of the signal.

@@ -77,6 +77,8 @@ type AddSimpleProduct struct {
 	// Attributes are additional literal settings (HCL expression source) for
 	// configurable products, rendered after enabled in the given order.
 	Attributes []ProductAttribute
+	// Comment is written above the resource, one line per entry.
+	Comment []string
 }
 
 // ProductAttribute is one literal attribute of a generated product resource.
@@ -138,7 +140,11 @@ func (e AddSimpleProduct) apply(source []byte, filename string) ([]byte, error) 
 			width = len(attribute.Name)
 		}
 	}
-	block := fmt.Sprintf("resource %q %q {\n", e.TypeName, e.Name)
+	block := ""
+	for _, line := range e.Comment {
+		block += "# " + line + "\n"
+	}
+	block += fmt.Sprintf("resource %q %q {\n", e.TypeName, e.Name)
 	for _, attribute := range append(lines, e.Attributes...) {
 		block += fmt.Sprintf("  %-*s = %s\n", width, attribute.Name, attribute.Value)
 	}

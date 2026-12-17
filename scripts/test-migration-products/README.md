@@ -13,8 +13,8 @@ suite and the Compute state-move suite.
 | `./scripts/test-migration-products/run.sh simple:domain_inspector` | One named simple product | One import and final no-op plan |
 | `./scripts/test-migration-products/run.sh io-settings` | Image Optimizer enabled with explicit non-default `image_optimizer_default_settings` (JPEG/WebP quality, `progressive`, `nearest`, upscale, video) | Settings kept without synthetic `name`; one product import; settings, product and active version identical before/after; no mutating service, version or product calls; final no-op plan |
 | `./scripts/test-migration-products/run.sh enabled` | Bot Management (`contentguard=on`), DDoS Protection (`mode=block`), NGWAF (`workspace_id`, `traffic_ramp=25`), plus WebSockets | Four imports and final no-op plan |
-| `./scripts/test-migration-products/run.sh disabled` | All three configurable products with `enabled=false` | Migrator blocks before writing anything |
-| `./scripts/test-migration-products/run.sh configurable` | Both existing configurable scenarios | Enabled adoption and disabled safe rejection |
+| `./scripts/test-migration-products/run.sh disabled` | All three configurable products with `enabled=false`, plus WebSockets | Four imports (three products as `enabled = false`, plus WebSockets); the plan may only update each disabled product in place, with no mutating product API call; final no-op plan |
+| `./scripts/test-migration-products/run.sh configurable` | Both configurable scenarios | Enabled adoption and disabled adoption |
 | `./scripts/test-migration-products/run.sh all` | All simple products and both configurable scenarios | Full currently automatic CDN coverage |
 | `./scripts/test-migration-products/run.sh list` | Print available products/selectors | No credentials or API access needed |
 
@@ -39,10 +39,12 @@ For **every enabled product scenario**, the script:
    checks that no mutating product API calls appeared in the provider trace.
 6. Compares live API snapshots before/after and destroys the temporary service.
 
-The existing `disabled` test asserts that all three configurable products
-fail migration without modifying HCL, since importing them with `enabled=false`
-would otherwise trigger a disable API call. It destroys its test service
-using the legacy provider.
+In the `disabled` scenario the imported products have no readable settings, so
+the first plan shows one in-place update per product (filling in `contentguard`,
+`mode` and `workspace_id`). The script allows exactly those updates and still
+fails on any mutating `enabled-products` or `ngwaf` request, because the
+resource skips the disable call for an already disabled product. The final plan
+must be a no-op.
 
 **Scope:** `fanout` is Compute-only and the Compute product compatibility
 rules remain blocked in this repository version. Therefore this suite covers

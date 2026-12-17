@@ -4,8 +4,9 @@
 
 Run `make test-migration-logging-remaining-config` with Go 1.26.11 and
 Terraform installed. This builds the local Framework provider and migration
-CLI, runs the migrator on the independent fourteen-endpoint golden HCL and
-verifies that the target HCL passes `terraform validate`. No Fastly service
+CLI, runs the migrator on the independent fourteen-endpoint CDN golden HCL and
+the Compute New Relic OTLP golden HCL, and verifies that the target HCL
+passes `terraform validate`. No Fastly service
 or receiver is created.
 
 **Opt-in Papertrail API migration**
@@ -17,6 +18,19 @@ CDN service, configures a synthetic Papertrail address (logging delivery is
 plan, final no-op, unchanged Fastly ID/active version and endpoint state.
 During migration it inspects provider HTTP traces and rejects service/product
 mutation requests. It retains private logs on error for diagnosis.
+
+**Opt-in Compute New Relic OTLP API migration**
+
+Run `FASTLY_API_TOKEN=... make test-migration-compute-newrelicotlp-live` using
+an isolated Fastly test account. The script creates and destroys a disposable
+Compute service with the repository's test package and a New Relic OTLP
+endpoint that uses a synthetic credential (logging delivery is **not**
+tested). It also sets `format_version`, `placement` and `response_condition`,
+which SDKv2 accepts on Compute but which have no Compute target. The checks
+match the Papertrail scenario, and the migrated HCL must nest the token under
+`authentication` and drop those fields. The scenario does not set `format`:
+the API does not store it on Compute, so SDKv2 plans a nonempty value again
+on every run.
 
 **Opt-in FOS API migration**
 

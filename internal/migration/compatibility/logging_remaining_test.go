@@ -54,8 +54,7 @@ func TestRemainingComputeLoggingBlocksRequireExplicitPrerequisites(t *testing.T)
 	for _, block := range []string{
 		"logging_ftp", "logging_sftp", "logging_datadog", "logging_loggly",
 		"logging_grafanacloudlogs", "logging_scalyr", "logging_newrelic",
-		"logging_newrelicotlp", "logging_heroku", "logging_honeycomb",
-		"logging_logshuttle",
+		"logging_heroku", "logging_honeycomb", "logging_logshuttle",
 	} {
 		legacy := "fastly_service_compute." + block
 		var found bool

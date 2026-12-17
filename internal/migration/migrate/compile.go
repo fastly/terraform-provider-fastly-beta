@@ -216,7 +216,7 @@ func serviceObjectField(rule compatibility.Rule, legacyType, targetType string) 
 	if !ok {
 		object, member, ok = compatibility.StorageLoggingObjectRoute(source[1], source[2])
 	}
-	if !ok && legacyType == "fastly_service_vcl" {
+	if !ok && (legacyType == "fastly_service_vcl" || compatibility.IsRemainingComputeLoggingBlock(source[1])) {
 		object, member, ok = compatibility.RemainingCDNLoggingObjectRoute(source[1], source[2])
 	}
 	if !ok || rule.Target != targetType+"."+source[1]+"."+object+"."+member {

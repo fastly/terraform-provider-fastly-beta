@@ -173,7 +173,7 @@ func (r *Resource) Delete(ctx context.Context, req resource.DeleteRequest, resp 
 }
 
 // ImportState accepts a bare signal ID. The account endpoint addresses a
-// signal by ID alone, and Read repopulates applies_to from the API.
+// signal by ID alone.
 func (r *Resource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	if req.ID == "" {
 		resourceidentity.ImportNGWAFAccountObject(ctx, req, resp)

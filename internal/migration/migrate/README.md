@@ -52,7 +52,10 @@ planner can produce a complete diff:
   provider references, or unrelated providers.
 - Literal simple CDN product enablements are split into standalone
   `fastly_service_product_*` resources and Terraform import blocks, using
-  the moved CDN Auto service ID. Explicit `false` remains managed as disabled;
+  the moved CDN Auto service ID. Explicit `false` remains managed as disabled, including `enabled = false` on
+  `bot_management`, `ddos_protection` and `ngwaf` (the first plan shows one in-place
+  update that fills in the settings; it makes no product API call when the product is
+  already disabled in Fastly);
   `null`, empty, and omitted settings do not create product resources.
 
 Any **unsupported** transformation blocks the *entire* plan without writing.
@@ -201,8 +204,9 @@ without changing the remote object; the first refresh rebuilds it from the API.
 
 The writer removes what the target type no longer has: the `type`
 discriminator; `request_logging` on signal, rate limit and templated signal
-rules; `action.type` on signal and templated signal rules; and the required
-empty `description` on templated signal rules. Alert credentials (`key`,
+rules; `action.type` on signal and templated signal rules; the required
+empty `description` on templated signal rules; and `applies_to` on account
+signals, which always apply to every workspace. Alert credentials (`key`,
 `webhook`, or mailing-list `address`) move into `authentication = { ... }`,
 keeping the original expressions. `fastly_ngwaf_workspace` and
 `fastly_ngwaf_workspace_signal` keep their names and are not changed.
@@ -216,8 +220,9 @@ the migration before any write:
   rule `action.type` other than `templated_signal`, or a templated signal
   `description` other than `""`, since the target cannot represent them;
 - `dynamic "action"` blocks on signal or templated signal rules;
-- references to outputs a target drops, such as `type` or account-list
-  `applies_to`, and indexed `applies_to`, which is now a set.
+- references to outputs a target drops, such as `type` or account-list and
+  account-signal `applies_to`, and indexed account-rule `applies_to`, which
+  is now a set.
 
 The target schemas validate some values more strictly than the legacy
 provider, such as list name lengths, signal name characters and condition
@@ -433,6 +438,11 @@ legacy format defaults for 14 logging endpoints, including SDKv2 10.3.0
 `logging_fos`. Sumo Logic also pins its legacy `message_type = "classic"`.
 `logging_logentries` remains unsupported. This ticket does not enable
 Compute FOS or unreviewed Compute token/password migrations.
+
+Compute `logging_newrelicotlp` migrates automatically: `token` moves into
+`authentication`, and `format`, `format_version`, `placement` and
+`response_condition`, which had no Compute effect, are removed whatever their
+values. The other Compute token and password endpoints stay blocked.
 
 See [LOGGING_ENDPOINT_COVERAGE.md](LOGGING_ENDPOINT_COVERAGE.md) for the
 complete 29-type inventory, prerequisites, offline and live verification
@@ -677,11 +687,16 @@ Keep the import blocks until every affected workspace has completed adoption.
 Afterwards the migration-only imports and helper outputs can be removed together
 before changing the service or module instance keys.
 
-`false` on a simple product generates a managed standalone product with
-`enabled = false`. `enabled = false` on Bot Management, DDoS Protection or NGWAF
-blocks the migration: importing a disabled configurable product plans an
-in-place update (its settings are not read back) that calls the disable API.
-Remove the block to leave the product unmanaged, or migrate it manually.
+`false` on a simple product, or `enabled = false` on Bot Management, DDoS
+Protection or NGWAF, generates a managed standalone product with
+`enabled = false`. A disabled configurable product's settings are not read back
+on import, so the first plan shows one in-place update that fills in
+`contentguard`, `mode` or `workspace_id`. When the product is already disabled in
+Fastly that update is state-only: the resource skips the disable call. If the
+live product is enabled, the update still disables it, so each generated disabled
+product carries a comment, and the dry-run and write reports list a `WARNING`,
+asking you to check that the first plan does not show
+`enabled` changing from `true` to `false`.
 `null`, empty aggregate blocks, and omitted product fields generate no
 product resource. Unknown boolean expressions, existing resource/import collisions, comments that would be
 discarded from the legacy aggregate, and unsupported products or non-literal
