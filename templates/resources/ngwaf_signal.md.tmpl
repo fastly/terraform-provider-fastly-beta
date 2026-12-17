@@ -13,8 +13,8 @@ Account-scoped NGWAF resources omit `account` from their Terraform names. The
 workspace-scoped custom-signal resource is `fastly_ngwaf_workspace_signal`;
 this resource is the account-scoped counterpart.
 
-`applies_to` accepts either one or more workspace IDs or the single value `*`
-to apply the signal to every workspace in the account. The generated
+An account signal applies to every workspace in the account. To scope a signal
+to a single workspace, use `fastly_ngwaf_workspace_signal`. The generated
 `reference_id` can be referenced by other NGWAF configuration.
 
 The signal `name` is immutable. Updating `description` is performed in place.
@@ -23,7 +23,6 @@ The signal `name` is immutable. Updating `description` is performed in place.
 
 ```terraform
 resource "fastly_ngwaf_signal" "login_attempt" {
-  applies_to  = ["*"]
   name        = "Login Attempt"
   description = "Tracks login attempts across the account"
 }

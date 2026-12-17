@@ -90,6 +90,40 @@ output "list_id" {
 	}
 }
 
+func TestPlanNGWAFAccountSignalDropsAppliesTo(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeConfig(t, dir, "main.tf", `resource "fastly_ngwaf_account_signal" "s" {
+  applies_to  = [var.workspace_id]
+  name        = "signal"
+  description = "account signal"
+}
+
+output "reference_id" {
+  value = fastly_ngwaf_account_signal.s.reference_id
+}
+`)
+
+	result := newPlan(t, dir)
+	if result.Blocked() {
+		t.Fatalf("preview blocked: %#v (preflight: %#v)", result.Issues, result.Analysis.Findings)
+	}
+	if len(result.Moves) != 1 || result.Moves[0].To != "fastly_ngwaf_signal.s" {
+		t.Fatalf("moves = %#v, want one account signal move", result.Moves)
+	}
+	var main string
+	for _, change := range result.Changes {
+		if change.Path == "main.tf" {
+			main = string(change.After)
+		}
+	}
+	if !strings.Contains(main, `resource "fastly_ngwaf_signal" "s"`) ||
+		!strings.Contains(main, "fastly_ngwaf_signal.s.reference_id") ||
+		strings.Contains(main, "applies_to") {
+		t.Fatalf("account signal not migrated:\n%s", main)
+	}
+}
+
 func TestPlanNGWAFRejectsBeforeWriting(t *testing.T) {
 	t.Parallel()
 
@@ -168,14 +202,39 @@ output "kind" {
 			contains: "fastly_ngwaf_account_list.l.type has no verified equivalent",
 		},
 		{
-			name: "indexed applies_to, now a set",
+			name: "reference to the dropped account signal applies_to",
 			source: `resource "fastly_ngwaf_account_signal" "s" {
   name       = "signal"
   applies_to = ["*"]
 }
 
+output "scope" {
+  value = fastly_ngwaf_account_signal.s.applies_to
+}
+`,
+			contains: "fastly_ngwaf_account_signal.s.applies_to has no verified equivalent",
+		},
+		{
+			name: "indexed applies_to, now a set",
+			source: `resource "fastly_ngwaf_account_rule" "r" {
+  type        = "request"
+  description = "rule"
+  enabled     = true
+  applies_to  = ["*"]
+
+  condition {
+    field    = "path"
+    operator = "equals"
+    value    = "/"
+  }
+
+  action {
+    type = "block"
+  }
+}
+
 output "first" {
-  value = fastly_ngwaf_account_signal.s.applies_to[0]
+  value = fastly_ngwaf_account_rule.r.applies_to[0]
 }
 `,
 			contains: "unsupported whole-resource value or nested attribute path",

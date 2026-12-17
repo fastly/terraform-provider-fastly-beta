@@ -201,8 +201,9 @@ without changing the remote object; the first refresh rebuilds it from the API.
 
 The writer removes what the target type no longer has: the `type`
 discriminator; `request_logging` on signal, rate limit and templated signal
-rules; `action.type` on signal and templated signal rules; and the required
-empty `description` on templated signal rules. Alert credentials (`key`,
+rules; `action.type` on signal and templated signal rules; the required
+empty `description` on templated signal rules; and `applies_to` on account
+signals, which always apply to every workspace. Alert credentials (`key`,
 `webhook`, or mailing-list `address`) move into `authentication = { ... }`,
 keeping the original expressions. `fastly_ngwaf_workspace` and
 `fastly_ngwaf_workspace_signal` keep their names and are not changed.
@@ -216,8 +217,9 @@ the migration before any write:
   rule `action.type` other than `templated_signal`, or a templated signal
   `description` other than `""`, since the target cannot represent them;
 - `dynamic "action"` blocks on signal or templated signal rules;
-- references to outputs a target drops, such as `type` or account-list
-  `applies_to`, and indexed `applies_to`, which is now a set.
+- references to outputs a target drops, such as `type` or account-list and
+  account-signal `applies_to`, and indexed account-rule `applies_to`, which
+  is now a set.
 
 The target schemas validate some values more strictly than the legacy
 provider, such as list name lengths, signal name characters and condition

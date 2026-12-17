@@ -121,9 +121,9 @@ func (r *Registry) ngwafTarget(sourceType, targetType string) bool {
 // ngwafPassThroughOutputs lists, per target type, the scalar outputs that
 // keep their name and meaning from the legacy resource. Renamed outputs come
 // from attribute rules instead. Outputs a target drops (such as the split
-// discriminator `type`, account-list `applies_to`, or `request_logging` on
-// signal rules) are deliberately absent, so references to them block
-// migration. applies_to on signals and account rules is now a set, so only
+// discriminator `type`, account-list and account-signal `applies_to`, or
+// `request_logging` on signal rules) are deliberately absent, so references
+// to them block migration. applies_to on account rules is now a set, so only
 // whole-value references pass; indexing is rejected as a nested path.
 var ngwafPassThroughOutputs = func() map[string]map[string]bool {
 	targets := map[string]map[string]bool{
@@ -133,7 +133,7 @@ var ngwafPassThroughOutputs = func() map[string]map[string]bool {
 		"fastly_ngwaf_workspace_signal_rule":           outputs("id", "description", "enabled", "group_operator", "workspace_id"),
 		"fastly_ngwaf_workspace_rate_limit_rule":       outputs("id", "description", "enabled", "group_operator", "workspace_id"),
 		"fastly_ngwaf_workspace_templated_signal_rule": outputs("id", "enabled", "group_operator", "workspace_id"),
-		"fastly_ngwaf_signal":                          outputs("id", "name", "description", "reference_id", "applies_to"),
+		"fastly_ngwaf_signal":                          outputs("id", "name", "description", "reference_id"),
 		"fastly_ngwaf_workspace_redaction":             outputs("id", "field", "type", "workspace_id"),
 		"fastly_ngwaf_workspace_threshold":             outputs("id", "action", "dont_notify", "duration", "enabled", "interval", "limit", "name", "signal", "workspace_id"),
 		"fastly_ngwaf_workspace_virtual_patch":         outputs("id", "enabled", "virtual_patch_id", "workspace_id"),

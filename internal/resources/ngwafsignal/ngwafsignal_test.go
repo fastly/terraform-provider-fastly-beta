@@ -4,7 +4,6 @@ import (
 	"context"
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -43,22 +42,15 @@ func TestSchemaMatchesModel(t *testing.T) {
 		t.Fatalf("schema type is %T, want types.ObjectType", resp.Schema.Type())
 	}
 
-	// applies_to needs a typed null: bare-ID import sets only id before Read.
-	empty := Model{AppliesTo: types.SetNull(types.StringType)}
-	if _, diags := types.ObjectValueFrom(ctx, objType.AttributeTypes(), empty); diags.HasError() {
+	if _, diags := types.ObjectValueFrom(ctx, objType.AttributeTypes(), Model{}); diags.HasError() {
 		t.Fatalf("Model does not match schema: %s", diags)
 	}
 }
 
 func TestSchema(t *testing.T) {
 	attrs := resourceAttributes()
-	require.Len(t, attrs, 5)
-
-	appliesTo, ok := attrs["applies_to"].(schema.SetAttribute)
-	require.True(t, ok)
-	assert.True(t, appliesTo.Required)
-	assert.Len(t, appliesTo.Validators, 3)
-	assert.Len(t, appliesTo.PlanModifiers, 1)
+	require.Len(t, attrs, 4)
+	assert.NotContains(t, attrs, "applies_to")
 
 	name, ok := attrs["name"].(schema.StringAttribute)
 	require.True(t, ok)
@@ -78,13 +70,7 @@ func TestSchema(t *testing.T) {
 }
 
 func TestBuildCreateInput(t *testing.T) {
-	appliesTo := types.SetValueMust(types.StringType, []attr.Value{
-		types.StringValue("workspace-one"),
-		types.StringValue("workspace-two"),
-	})
-
 	plan := Model{
-		AppliesTo:   appliesTo,
 		Name:        types.StringValue("Example Signal"),
 		Description: types.StringValue("description"),
 	}
@@ -98,7 +84,7 @@ func TestBuildCreateInput(t *testing.T) {
 	assert.Equal(t, "Example Signal", *input.Name)
 	assert.Equal(t, "description", *input.Description)
 	assert.Equal(t, scope.ScopeTypeAccount, input.Scope.Type)
-	assert.ElementsMatch(t, []string{"workspace-one", "workspace-two"}, input.Scope.AppliesTo)
+	assert.Equal(t, []string{"*"}, input.Scope.AppliesTo)
 }
 
 func TestBuildUpdateInput(t *testing.T) {
@@ -153,8 +139,6 @@ func TestFlattenToModel(t *testing.T) {
 	assert.Equal(t, types.StringValue("Example Signal"), model.Name)
 	assert.Equal(t, types.StringValue("description"), model.Description)
 	assert.Equal(t, types.StringValue("site.example-signal"), model.ReferenceID)
-	require.Len(t, model.AppliesTo.Elements(), 1)
-	assert.Equal(t, types.StringValue("*"), model.AppliesTo.Elements()[0])
 }
 
 func TestFlattenToModelRejectsInvalidOrWorkspaceScope(t *testing.T) {
@@ -175,12 +159,9 @@ func TestFlattenToModelRejectsInvalidOrWorkspaceScope(t *testing.T) {
 			},
 		},
 		{
-			name: "missing applies_to",
+			name: "missing scope type",
 			signal: &signals.Signal{
 				SignalID: "signal-id",
-				Scope: signals.Scope{
-					Type: "account",
-				},
 			},
 		},
 		{
