@@ -71,6 +71,11 @@ func writeText(writer io.Writer, result Result, applying bool) error {
 			return err
 		}
 	}
+	for _, warning := range result.Warnings {
+		if _, err := fmt.Fprintf(writer, "  WARNING %s (%s): %s\n", warning.Address, warning.File, warning.Message); err != nil {
+			return err
+		}
+	}
 	for _, move := range result.Moves {
 		if _, err := fmt.Fprintf(writer, "  [%s] %s -> %s\n", move.Module, move.From, move.To); err != nil {
 			return err
