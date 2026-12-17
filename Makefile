@@ -321,6 +321,8 @@ test-migration-settings:
 
 .PHONY: test-migration-product-identities
 test-migration-product-identities:
+	@echo "==> Verifying product imports against local and HTTP Terraform backends..."
+	@echo "    Requires Go, Terraform 1.8+, jq and Bash. Uses a local Fastly mock and needs no Fastly token."
 	@./scripts/test-migration-products/import-identities.sh
 
 test-migration-products:
