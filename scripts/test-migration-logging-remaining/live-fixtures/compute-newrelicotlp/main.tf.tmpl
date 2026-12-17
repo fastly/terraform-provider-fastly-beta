@@ -1,0 +1,60 @@
+# Disposable SDKv2 Compute service with an inert New Relic OTLP endpoint.
+terraform {
+  required_providers {
+    fastly = {
+      source  = "fastly/fastly"
+      version = "= @LEGACY_PROVIDER_VERSION@"
+    }
+  }
+}
+
+variable "test_service_name" {
+  type = string
+}
+
+# Synthetic value; no logs are delivered and no New Relic account is used.
+variable "test_newrelic_token" {
+  type      = string
+  sensitive = true
+  default   = "synthetic-newrelic-insert-key"
+}
+
+data "fastly_package_hash" "pkg" {
+  filename = "package.tar.gz"
+}
+
+resource "fastly_service_compute" "demo" {
+  name          = var.test_service_name
+  force_destroy = true
+
+  domain {
+    name = "${var.test_service_name}.example.com"
+  }
+
+  backend {
+    name    = "origin"
+    address = "www.example.com"
+    port    = 443
+  }
+
+  package {
+    filename         = "package.tar.gz"
+    source_code_hash = data.fastly_package_hash.pkg.hash
+  }
+
+  logging_newrelicotlp {
+    name              = "newrelicotlp-live"
+    token             = var.test_newrelic_token
+    # The API accepts only New Relic hosts. The service receives no traffic,
+    # so nothing is sent.
+    url               = "https://otlp.eu01.nr-data.net"
+    region            = "EU"
+    processing_region = "eu"
+    # SDKv2 accepts these on Compute, and they read back unchanged, but they
+    # have no Compute effect; the migrator removes them. A nonempty format is
+    # not stored on Compute, so SDKv2 would plan it again on every run.
+    format_version     = 2
+    placement          = "none"
+    response_condition = ""
+  }
+}

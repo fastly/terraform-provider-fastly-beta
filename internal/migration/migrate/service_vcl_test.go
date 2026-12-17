@@ -618,6 +618,65 @@ resource "fastly_service_vcl" "demo" {
 	}
 }
 
+// The target image_optimizer_default_settings block has no name, so the
+// migration removes it and keeps every other attribute, including expressions.
+func TestPlanVCLServiceRemovesImageOptimizerDefaultSettingsName(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeConfig(t, dir, "main.tf", `variable "jpeg_quality" {
+  type = number
+}
+
+resource "fastly_service_vcl" "demo" {
+  name = "demo"
+
+  domain {
+    name = "demo.example.com"
+  }
+
+  image_optimizer_default_settings {
+    name          = "defaults"
+    resize_filter = "lanczos3"
+    webp          = true
+    jpeg_quality  = var.jpeg_quality
+  }
+}
+`)
+	result := newPlan(t, dir)
+	if result.Blocked() {
+		t.Fatalf("blocked: issues=%#v findings=%#v", result.Issues, result.Analysis.Findings)
+	}
+	main := changedFile(t, result, "main.tf")
+	target := resourceBlocks(parseHCL(t, "main.tf", []byte(main)))["fastly_service_cdn_auto.demo"]
+	if target == nil {
+		t.Fatalf("target resource missing:\n%s", main)
+	}
+	var settings *hclsyntax.Block
+	for _, block := range target.Body.Blocks {
+		if block.Type == "image_optimizer_default_settings" {
+			if settings != nil {
+				t.Fatalf("image_optimizer_default_settings appears more than once:\n%s", main)
+			}
+			settings = block
+		}
+	}
+	if settings == nil {
+		t.Fatalf("image_optimizer_default_settings block missing:\n%s", main)
+	}
+	if settings.Body.Attributes["name"] != nil {
+		t.Errorf("name was not removed:\n%s", main)
+	}
+	if got := hclStringAttr(t, settings, "resize_filter"); got != "lanczos3" {
+		t.Errorf("resize_filter = %q, want lanczos3", got)
+	}
+	if !hclBoolAttr(t, settings, "webp") {
+		t.Errorf("webp was not preserved:\n%s", main)
+	}
+	if !strings.Contains(main, "jpeg_quality  = var.jpeg_quality") {
+		t.Errorf("jpeg_quality expression was not preserved:\n%s", main)
+	}
+}
+
 func hclStringAttr(t *testing.T, block *hclsyntax.Block, name string) string {
 	t.Helper()
 	attr := block.Body.Attributes[name]

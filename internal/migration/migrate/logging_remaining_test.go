@@ -377,7 +377,8 @@ func TestRemainingLoggingInventoryAndFailClosedPolicy(t *testing.T) {
 		}
 	}
 	for _, block := range append(append([]string{}, remainingCDNLoggingKinds...), "logging_logentries") {
-		if block == "logging_papertrail" || block == "logging_sumologic" || block == "logging_logentries" {
+		if block == "logging_papertrail" || block == "logging_sumologic" || block == "logging_logentries" ||
+			compatibility.IsRemainingComputeLoggingBlock(block) {
 			continue
 		}
 		for _, rule := range registry.RulesForLegacy("fastly_service_compute." + block) {
@@ -577,5 +578,187 @@ func TestPlanRemainingComputeTokenAuthenticationIsBlocked(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(dir, "main.tf"))
 	if err != nil || string(b) != source {
 		t.Fatal("blocked Compute authentication migration changed source")
+	}
+}
+
+func remainingComputeFixture(t *testing.T, name string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", "logging_remaining", "compute", name)) // #nosec G304 -- repository-owned fixture
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func TestPlanRemainingComputeNewRelicOTLPGolden(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeConfig(t, dir, "main.tf", remainingComputeFixture(t, "legacy.tf"))
+	plan := newPlan(t, dir)
+	if plan.Blocked() || len(plan.Moves) != 1 {
+		t.Fatalf("Compute New Relic OTLP plan blocked: issues=%v findings=%v", plan.Issues, plan.Analysis.Findings)
+	}
+	if got := changedFile(t, plan, "main.tf"); got != remainingComputeFixture(t, "expected.tf") {
+		// Do not print raw HCL: actual configurations may hold secrets.
+		t.Fatal("Compute New Relic OTLP output differs from independently authored golden")
+	}
+	for _, render := range []func(io.Writer, Result) error{WriteText, WriteApplyPreview} {
+		var out bytes.Buffer
+		if err := render(&out, plan); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(out.String(), "+++ b/") || !strings.Contains(out.String(), "HCL diff withheld") {
+			t.Fatal("Compute New Relic OTLP HCL diff exposed in preview")
+		}
+	}
+	requireStableAfterApply(t, dir, plan)
+}
+
+// The removed fields had no Compute effect, so values that the VCL checks
+// would reject must not block a Compute migration.
+func TestPlanRemainingComputeNewRelicOTLPIgnoresRemovedFieldValues(t *testing.T) {
+	t.Parallel()
+	source := strings.NewReplacer(
+		"    format = var.format\n", "    format = \"\"\n",
+		"    format_version = 2\n", "    format_version = 99\n",
+		"    placement = \"none\"\n", "    placement = \"waf_debug\"\n",
+	).Replace(remainingComputeFixture(t, "legacy.tf"))
+	dir := t.TempDir()
+	writeConfig(t, dir, "main.tf", source)
+	plan := newPlan(t, dir)
+	if plan.Blocked() {
+		t.Fatalf("removed Compute fields blocked migration: issues=%v findings=%v", plan.Issues, plan.Analysis.Findings)
+	}
+	if got := changedFile(t, plan, "main.tf"); got != remainingComputeFixture(t, "expected.tf") {
+		t.Fatal("removed Compute fields were not dropped")
+	}
+}
+
+func TestPlanRemainingComputeNewRelicOTLPRejectsUnsafeConfiguration(t *testing.T) {
+	t.Parallel()
+	tests := []struct{ name, original, replacement, diagnostic string }{
+		{"missing token", "    token = var.credential\n", "", "token"},
+		{"null token", "    token = var.credential", "    token = null", "token"},
+		{"blank name", `    name = "newrelicotlp"`, `    name = ""`, "name"},
+		{"target authentication input", "    token = var.credential", `    token = var.credential
+    authentication = { token = "SYNTHETIC_SECRET" }`, "authentication"},
+		{"processing region", `    processing_region = "eu"`, `    processing_region = "moon"`, "processing_region"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			source := remainingComputeFixture(t, "legacy.tf")
+			if !strings.Contains(source, tc.original) {
+				t.Fatal("fixture drift")
+			}
+			source = strings.Replace(source, tc.original, tc.replacement, 1)
+			dir := t.TempDir()
+			writeConfig(t, dir, "main.tf", source)
+			plan := newPlan(t, dir)
+			if !plan.Blocked() || len(plan.Moves) != 0 || len(plan.Changes) != 0 {
+				t.Fatal("unsafe Compute New Relic OTLP configuration was accepted")
+			}
+			var out bytes.Buffer
+			if err := WriteText(&out, plan); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(out.String(), tc.diagnostic) || strings.Contains(out.String(), "SYNTHETIC_SECRET") {
+				t.Fatal("expected non-sensitive diagnostic missing")
+			}
+			original, err := os.ReadFile(filepath.Join(dir, "main.tf"))
+			if err != nil || string(original) != source {
+				t.Fatal("blocked migration changed source HCL")
+			}
+		})
+	}
+}
+
+// Every published SDKv2 Compute field must be routed into the Compute target
+// schema, kept as a target attribute, or removed by a reviewed rule.
+func TestRemainingComputeLoggingPublishedSchemaInventory(t *testing.T) {
+	t.Parallel()
+	targets := map[string]schema.ListNestedBlock{
+		"logging_newrelicotlp": loggingnewrelicotlp.ComputeNestedBlockSchema(),
+	}
+	for _, block := range loggingFixtureResource(t, remainingComputeFixture(t, "expected.tf")).Body.Blocks {
+		target, ok := targets[block.Type]
+		if !ok {
+			continue
+		}
+		for name, attr := range target.NestedObject.Attributes {
+			if attr.IsRequired() && block.Body.Attributes[name] == nil {
+				t.Errorf("golden fixture missing required target attribute %s.%s", block.Type, name)
+			}
+		}
+	}
+	data, err := os.ReadFile(filepath.Join("..", "..", "resources", "servicecomputeauto", "testdata", "legacy_service_compute_schema_v0_10_3_0_type.json")) // #nosec G304 -- repository fixture
+	if err != nil {
+		t.Fatal(err)
+	}
+	var legacy struct {
+		Block struct {
+			BlockTypes map[string]struct {
+				Block struct{ Attributes map[string]json.RawMessage }
+			} `json:"block_types"`
+		} `json:"block"`
+	}
+	if err := json.Unmarshal(data, &legacy); err != nil {
+		t.Fatal(err)
+	}
+	registry := compatibility.Default()
+	enabled := 0
+	for block := range legacy.Block.BlockTypes {
+		if !compatibility.IsRemainingComputeLoggingBlock(block) {
+			continue
+		}
+		enabled++
+		target, ok := targets[block]
+		if !ok {
+			t.Fatalf("no Compute target schema registered for %s", block)
+		}
+		targetAttrs := target.NestedObject.Attributes
+		for name := range legacy.Block.BlockTypes[block].Block.Attributes {
+			legacyPath := "fastly_service_compute." + block + "." + name
+			if !compatibility.RemainingCDNLoggingLegacyField(block, name) {
+				t.Errorf("unreviewed SDKv2 Compute attribute %s.%s", block, name)
+				continue
+			}
+			if object, member, moved := compatibility.RemainingCDNLoggingObjectRoute(block, name); moved {
+				auth, ok := targetAttrs[object].(schema.SingleNestedAttribute)
+				if !ok {
+					t.Errorf("missing nested auth %s.%s", block, object)
+					continue
+				}
+				if memberAttr, ok := auth.Attributes[member].(schema.StringAttribute); !ok || (!memberAttr.Optional && !memberAttr.Required) {
+					t.Errorf("invalid nested auth mapping %s.%s -> %s.%s", block, name, object, member)
+				}
+				found := false
+				for _, rule := range registry.RulesForLegacy(legacyPath) {
+					p, o, f, ok := serviceObjectField(rule, "fastly_service_compute", "fastly_service_compute_auto")
+					if ok && p == block && o == object && f.From == name && f.To == member {
+						found = true
+					}
+				}
+				if !found {
+					t.Errorf("missing reviewed compatibility route %s.%s", block, name)
+				}
+				continue
+			}
+			removed := false
+			for _, rule := range registry.RulesForLegacy(legacyPath) {
+				if rule.Support == compatibility.SupportAutomatic && rule.HCL == compatibility.HCLRemove {
+					removed = true
+				}
+			}
+			switch {
+			case removed && targetAttrs[name] != nil:
+				t.Errorf("%s.%s is removed but exists on the Compute target", block, name)
+			case !removed && (targetAttrs[name] == nil || (!targetAttrs[name].IsRequired() && !targetAttrs[name].IsOptional())):
+				t.Errorf("missing configurable Compute target attribute %s.%s", block, name)
+			}
+		}
+	}
+	if enabled != len(targets) {
+		t.Fatalf("expected %d enabled Compute endpoints in the published schema, found %d", len(targets), enabled)
 	}
 }

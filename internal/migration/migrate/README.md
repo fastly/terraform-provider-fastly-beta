@@ -437,6 +437,11 @@ legacy format defaults for 14 logging endpoints, including SDKv2 10.3.0
 `logging_logentries` remains unsupported. This ticket does not enable
 Compute FOS or unreviewed Compute token/password migrations.
 
+Compute `logging_newrelicotlp` migrates automatically: `token` moves into
+`authentication`, and `format`, `format_version`, `placement` and
+`response_condition`, which had no Compute effect, are removed whatever their
+values. The other Compute token and password endpoints stay blocked.
+
 See [LOGGING_ENDPOINT_COVERAGE.md](LOGGING_ENDPOINT_COVERAGE.md) for the
 complete 29-type inventory, prerequisites, offline and live verification
 commands, and untested/entitlement-dependent scenarios. **Never apply**

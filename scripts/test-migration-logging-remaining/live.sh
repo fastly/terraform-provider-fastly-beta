@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Opt-in, API-backed SDKv2 -> CDN Auto VCL-07 logging migration.
-# Scenarios: Papertrail (no receiver credentials), FOS (test-owned bucket and entitlement).
+# Opt-in, API-backed SDKv2 -> CDN Auto / Compute Auto logging migration.
+# Scenarios: Papertrail (no receiver credentials), FOS (test-owned bucket and
+# entitlement), Compute New Relic OTLP (synthetic credential).
 # Creates and destroys one disposable Fastly service per invocation.
 set -euo pipefail
 umask 077
@@ -15,9 +16,12 @@ info() { printf '[INFO] %s\n' "$*"; }
 fail() { printf '[ERROR] %s (phase: %s)\n' "$*" "$PHASE" >&2; exit 1; }
 usage() {
     cat <<'HELP'
-Opt-in VCL-07 migration test using a disposable SDKv2 CDN service.
+Opt-in logging migration test using a disposable SDKv2 service.
 
-Usage: live.sh papertrail|fos
+Usage: live.sh papertrail|fos|compute-newrelicotlp
+
+papertrail and fos use a CDN service; compute-newrelicotlp uses a Compute
+service with the repository's test package.
 
 Requires FASTLY_API_TOKEN authorized to create and destroy disposable services.
 FOS additionally requires FASTLY_FOS_TEST_BUCKET and FASTLY_FOS_TEST_REGION
@@ -34,10 +38,18 @@ HELP
 case "$SCENARIO" in
     papertrail) LOGGING_BLOCK=logging_papertrail; ENDPOINT_NAME=papertrail-live ;;
     fos) LOGGING_BLOCK=logging_fos; ENDPOINT_NAME=fos-live ;;
+    compute-newrelicotlp) LOGGING_BLOCK=logging_newrelicotlp; ENDPOINT_NAME=newrelicotlp-live ;;
     *) usage >&2; exit 2 ;;
 esac
 LEGACY_TYPE=fastly_service_vcl
 TARGET_TYPE=fastly_service_cdn_auto
+PACKAGE=""
+if [[ "$SCENARIO" == compute-* ]]; then
+    LEGACY_TYPE=fastly_service_compute
+    TARGET_TYPE=fastly_service_compute_auto
+    PACKAGE="$ROOT/internal/acceptance_tests/fixtures/packages/valid.tar.gz"
+    [[ -f "$PACKAGE" ]] || fail "Compute package fixture not found: $PACKAGE"
+fi
 LEGACY_ADDRESS="$LEGACY_TYPE.demo"
 TARGET_ADDRESS="$TARGET_TYPE.demo"
 
@@ -156,11 +168,12 @@ TFRC
 sed "s/@LEGACY_PROVIDER_VERSION@/$VERSION/g" \
     "$ROOT/scripts/test-migration-logging-remaining/live-fixtures/$SCENARIO/main.tf.tmpl" \
     > "$PROJECT/main.tf"
+[[ -z "$PACKAGE" ]] || cp "$PACKAGE" "$PROJECT/package.tar.gz"
 
 cd "$PROJECT"
 PHASE=legacy-apply
 use_legacy
-info "Creating disposable SDKv2 $VERSION CDN service for $SCENARIO"
+info "Creating disposable SDKv2 $VERSION $LEGACY_TYPE for $SCENARIO"
 quiet legacy-init terraform init -input=false
 terraform version -json | jq -e --arg v "$VERSION" \
     '.provider_selections["registry.terraform.io/fastly/fastly"] == $v' >/dev/null ||
@@ -200,10 +213,12 @@ snapshot_service() {
         -H "Fastly-Key: $FASTLY_API_TOKEN" "$API_BASE/service/$SERVICE_ID" \
         > "$WORK_DIR/service-raw.json" ||
         fail "Cannot read the test service from the Fastly API"
+    # GET /service/{id} reports the active version only in versions[].
     jq -eS --arg id "$SERVICE_ID" \
-        '{id, name, active_version} | select(.id==$id)' \
+        '{id, name, active_version: ([.versions[]? | select(.active == true) | .number] | max)}
+         | select(.id==$id and (.active_version | type == "number"))' \
         "$WORK_DIR/service-raw.json" > "$file" ||
-        fail "Fastly API did not return the expected test service"
+        fail "Fastly API did not return the expected test service with an active version"
     rm -f "$WORK_DIR/service-raw.json"
 }
 snapshot_service "$WORK_DIR/service-before.json"
@@ -224,9 +239,15 @@ quiet migrate-write "$MIGRATOR" migrate --write --backup-dir "$WORK_DIR/backups"
 [[ "$lock" == "$(cksum .terraform.lock.hcl)" ]] ||
     fail "Migration changed legacy dependency lockfile"
 grep -Fq "resource \"$TARGET_TYPE\" \"demo\"" main.tf ||
-    fail "Migrator did not rename service to CDN Auto"
+    fail "Migrator did not rename service to $TARGET_TYPE"
 grep -Fq "$LOGGING_BLOCK {" main.tf ||
     fail "Migrator removed the expected $SCENARIO logging endpoint"
+if [[ "$SCENARIO" == compute-newrelicotlp ]]; then
+    grep -Fq 'authentication = {' main.tf ||
+        fail "Migrator did not nest the New Relic OTLP token under authentication"
+    ! grep -Eq '^[[:space:]]*(format|format_version|placement|response_condition)[[:space:]]*=' main.tf ||
+        fail "Migrator kept a Compute New Relic OTLP field that has no Compute target"
+fi
 # HCL formatting aligns the equals signs (for example, "to   = ...").
 # Match both addresses while allowing Terraform's legal whitespace.
 grep -Eq "^[[:space:]]*from[[:space:]]*=[[:space:]]*$LEGACY_TYPE[.]demo[[:space:]]*$" migration.tf ||
@@ -321,6 +342,6 @@ PHASE=final
 info "$SCENARIO legacy/target endpoint state matches exactly"
 info "Service ID and active version unchanged; zero managed-resource changes; final no-op"
 info "Provider trace contains no mutating service/product API requests"
-info "SDKv2 $VERSION CDN $SCENARIO logging live migration PASSED"
+info "SDKv2 $VERSION $LEGACY_TYPE $SCENARIO logging live migration PASSED"
 # Cleanup trap destroys the test-owned service. It may produce mutating API
 # calls after the audit; those are not part of the migration itself.

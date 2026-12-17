@@ -4,6 +4,7 @@
 
 ### ENHANCEMENTS:
 
+- feat(migration): support `logging_newrelicotlp` when migrating `fastly_service_compute` to `fastly_service_compute_auto`, moving `token` into `authentication` and removing the fields that have no effect on Compute ([#294](https://github.com/fastly/terraform-provider-fastly-beta/pull/294))
 - feat(backend): add IAM authentication  to `fastly_service_backend`, `fastly_service_cdn_auto` and `fastly_service_compute_auto` backends and related migrators ([#289](https://github.com/fastly/terraform-provider-fastly-beta/pull/289))
 - test(migration): verify Compute ACLs attached to a Compute service through `resource_link` migrate with the service and stay linked ([#290](https://github.com/fastly/terraform-provider-fastly-beta/pull/290))
 - feat(migration): migrate `enabled = false` on the `bot_management`, `ddos_protection` and `ngwaf` `product_enablement` blocks to standalone `fastly_service_product_*` resources and imports, instead of blocking the migration ([#288](https://github.com/fastly/terraform-provider-fastly-beta/pull/288))
