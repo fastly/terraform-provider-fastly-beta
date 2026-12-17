@@ -158,21 +158,6 @@ When a nested block exists on both `fastly_service_cdn_auto` and
 only one, such as `acl`, `snippet`, `dynamic_snippet`, and `custom_vcl` on CDN or
 `resource_link` and `package` on Compute, get a single-family example.
 
-### Open questions
-
-These have not been decided yet and are intentionally not part of the conventions
-above:
-
-- **Superseded patterns.** Whether examples are updated in place or carry both the
-  old and new variants, and what triggers carrying both. Until this is settled,
-  follow the precedent in the TLS pages: update incidental examples in place, and
-  carry both variants only where the older pattern is still valid for some
-  accounts, with the older one second and linked to the product documentation that
-  explains who can still use it.
-- **Enforcement.** Whether any of this should be checked by a lint or a pull
-  request checklist item. `make validate-docs` currently checks structure and file
-  layout, not example content.
-
 ## Documentation checklist
 
 Before merging documentation changes, confirm that:
