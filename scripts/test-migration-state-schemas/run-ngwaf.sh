@@ -476,7 +476,6 @@ resource "fastly_ngwaf_workspace_templated_signal_rule" "templated_signal" {
 }
 
 resource "fastly_ngwaf_signal" "demo" {
-  applies_to  = ["*"]
   name        = "$PREFIX account signal"
   description = "Account signal"
 }

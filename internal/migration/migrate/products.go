@@ -96,12 +96,6 @@ func compileSimpleProducts(key resourceKey, actions []selectedAction, index modu
 		productRules[name] = rule
 	}
 
-	if (len(product.Body.Attributes) != 0 || len(product.Body.Blocks) != 0) &&
-		(resource.Body.Attributes["count"] != nil || resource.Body.Attributes["for_each"] != nil) {
-		issue("product_enablement on an indexed service cannot be split safely",
-			"Migrate count/for_each service instances explicitly with matching product addresses and import IDs.")
-	}
-
 	providerRef := ""
 	if attr := resource.Body.Attributes["provider"]; attr != nil {
 		r := attr.Expr.Range()
@@ -129,13 +123,20 @@ func compileSimpleProducts(key resourceKey, actions []selectedAction, index modu
 	migrationFile := migrationFileForModule(module)
 	var edits []rewrite.Edit
 	emit := func(rule compatibility.Rule, enabled bool, attrs []rewrite.ProductAttribute) {
+		target := rule.Target + "." + key.name
+		mode := repetition(resource.Body)
+		service := serviceAutoTypes[key.typ] + "." + key.name
+		imports, err := index.productImports(module, target, service, mode)
+		if err != nil {
+			issue(err.Error(), "Reconcile the affected module, output or state address before migrating.")
+			return
+		}
 		edits = append(edits, rewrite.AddSimpleProduct{
-			File: migrationFile, TypeName: rule.Target, Name: key.name,
-			ServiceAddress: serviceAutoTypes[key.typ] + "." + key.name, ProviderRef: providerRef, Enabled: enabled, Attributes: attrs,
-		}, rewrite.AddImport{
-			File: migrationFile, To: rule.Target + "." + key.name,
-			IDExpression: serviceAutoTypes[key.typ] + "." + key.name + ".id",
+			File: migrationFile, TypeName: rule.Target, Name: key.name, Repetition: mode,
+			ServiceAddress: service, ProviderRef: providerRef, Enabled: enabled, Attributes: attrs,
+			Comment: disabledWarning(enabled, attrs),
 		})
+		edits = append(edits, imports...)
 	}
 
 	for _, name := range names {
@@ -261,14 +262,6 @@ func (c configurableProduct) literals(block *hclsyntax.Block, name string, issue
 		return false, nil, false
 	}
 	enabled = value.True()
-	if !enabled {
-		// The target Read does not populate settings of a disabled product, so the
-		// imported resource would plan an in-place update, and applying it calls the
-		// product's disable API on a product that is already disabled.
-		issue(fmt.Sprintf("product_enablement.%s.enabled = false cannot be migrated safely", name),
-			"Remove the block to leave the disabled product unmanaged, or migrate it manually; importing a disabled product plans an update that calls the disable API.")
-		return false, nil, false
-	}
 	for _, attrName := range c.required {
 		if block.Body.Attributes[attrName] == nil {
 			issue(fmt.Sprintf("product_enablement.%s.%s is required", name, attrName),
@@ -293,4 +286,18 @@ func (c configurableProduct) literals(block *hclsyntax.Block, name string, issue
 		})
 	}
 	return enabled, attrs, ok
+}
+
+// disabledWarning explains the one way a migrated disabled configurable product
+// can change Fastly: the import reads the live product, so if it was enabled
+// outside Terraform the first apply disables it.
+func disabledWarning(enabled bool, attrs []rewrite.ProductAttribute) []string {
+	if enabled || len(attrs) == 0 {
+		return nil
+	}
+	return []string{
+		"Migrated from enabled = false. Before applying, check that the first plan does not",
+		"show enabled changing from true to false: if this product is enabled in Fastly,",
+		"applying will disable it.",
+	}
 }

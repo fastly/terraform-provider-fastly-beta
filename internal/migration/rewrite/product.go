@@ -72,10 +72,13 @@ func (e RemoveProductEnablement) apply(source []byte, filename string) ([]byte, 
 // later with the ID of the moved legacy service.
 type AddSimpleProduct struct {
 	File, TypeName, Name, ServiceAddress, ProviderRef string
+	Repetition                                        string
 	Enabled                                           bool
 	// Attributes are additional literal settings (HCL expression source) for
 	// configurable products, rendered after enabled in the given order.
 	Attributes []ProductAttribute
+	// Comment is written above the resource, one line per entry.
+	Comment []string
 }
 
 // ProductAttribute is one literal attribute of a generated product resource.
@@ -112,7 +115,19 @@ func (e AddSimpleProduct) apply(source []byte, filename string) ([]byte, error) 
 	if e.Enabled {
 		enabled = "true"
 	}
-	lines := []ProductAttribute{{"service_id", service + ".id"}, {"enabled", enabled}}
+	var lines []ProductAttribute
+	switch e.Repetition {
+	case "count":
+		lines = append(lines, ProductAttribute{"count", "length(" + service + ")"})
+		service += "[count.index]"
+	case "for_each":
+		lines = append(lines, ProductAttribute{"for_each", "toset(keys(" + service + "))"})
+		service += "[each.key]"
+	case "":
+	default:
+		return nil, fmt.Errorf("invalid service repetition %q", e.Repetition)
+	}
+	lines = append(lines, ProductAttribute{"service_id", service + ".id"}, ProductAttribute{"enabled", enabled})
 	if e.ProviderRef != "" {
 		lines = append(lines, ProductAttribute{"provider", e.ProviderRef})
 	}
@@ -125,7 +140,11 @@ func (e AddSimpleProduct) apply(source []byte, filename string) ([]byte, error) 
 			width = len(attribute.Name)
 		}
 	}
-	block := fmt.Sprintf("resource %q %q {\n", e.TypeName, e.Name)
+	block := ""
+	for _, line := range e.Comment {
+		block += "# " + line + "\n"
+	}
+	block += fmt.Sprintf("resource %q %q {\n", e.TypeName, e.Name)
 	for _, attribute := range append(lines, e.Attributes...) {
 		block += fmt.Sprintf("  %-*s = %s\n", width, attribute.Name, attribute.Value)
 	}

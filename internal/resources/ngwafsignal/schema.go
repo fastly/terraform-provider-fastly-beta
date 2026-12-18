@@ -4,12 +4,9 @@ package ngwafsignal
 import (
 	"regexp"
 
-	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/ngwafrule"
-
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -21,22 +18,12 @@ var signalNamePattern = regexp.MustCompile(`^[a-zA-Z0-9\- ]+$`)
 // Model is the fastly_ngwaf_signal resource state.
 type Model struct {
 	ID          types.String `tfsdk:"id"`
-	AppliesTo   types.Set    `tfsdk:"applies_to"`
 	Name        types.String `tfsdk:"name"`
 	Description types.String `tfsdk:"description"`
 	ReferenceID types.String `tfsdk:"reference_id"`
 }
 
 func resourceAttributes() map[string]schema.Attribute {
-	// Account rules and account signals use the same applies_to semantics.
-	// Reusing the merged account-rule attribute keeps set behavior, minimum
-	// size, and wildcard exclusivity identical instead of duplicating them.
-	appliesTo := ngwafrule.AppliesToAttribute()
-	appliesTo.Description = "The workspaces this signal applies to: a set of workspace IDs, or the single entry `*` to apply the signal to every workspace in the account. The two forms are alternatives - the wildcard cannot be combined with named workspace IDs. Changing this attribute will delete and recreate the signal."
-	appliesTo.PlanModifiers = []planmodifier.Set{
-		setplanmodifier.RequiresReplace(),
-	}
-
 	return map[string]schema.Attribute{
 		"id": schema.StringAttribute{
 			Computed:    true,
@@ -45,7 +32,6 @@ func resourceAttributes() map[string]schema.Attribute {
 				stringplanmodifier.UseStateForUnknown(),
 			},
 		},
-		"applies_to": appliesTo,
 		"name": schema.StringAttribute{
 			Required:    true,
 			Description: "The name of the signal. Must be between 3 and 128 characters and contain only letters, numbers, spaces, and hyphens. Changing this attribute will delete and recreate the signal.",

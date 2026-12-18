@@ -33,8 +33,7 @@ func TestAccFastlyNGWAFSignal_lifecycle(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("fastly_ngwaf_signal.test", "name", signalName),
 					resource.TestCheckResourceAttr("fastly_ngwaf_signal.test", "description", description),
-					resource.TestCheckResourceAttr("fastly_ngwaf_signal.test", "applies_to.#", "1"),
-					resource.TestCheckTypeSetElemAttr("fastly_ngwaf_signal.test", "applies_to.*", "*"),
+					resource.TestCheckNoResourceAttr("fastly_ngwaf_signal.test", "applies_to"),
 					resource.TestCheckResourceAttrSet("fastly_ngwaf_signal.test", "id"),
 					resource.TestCheckResourceAttrSet("fastly_ngwaf_signal.test", "reference_id"),
 					CheckNGWAFSignalExists("fastly_ngwaf_signal.test", signalName, description),
@@ -50,8 +49,7 @@ func TestAccFastlyNGWAFSignal_lifecycle(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("fastly_ngwaf_signal.test", "name", signalName),
 					resource.TestCheckResourceAttr("fastly_ngwaf_signal.test", "description", updatedDescription),
-					resource.TestCheckResourceAttr("fastly_ngwaf_signal.test", "applies_to.#", "1"),
-					resource.TestCheckTypeSetElemAttr("fastly_ngwaf_signal.test", "applies_to.*", "*"),
+					resource.TestCheckNoResourceAttr("fastly_ngwaf_signal.test", "applies_to"),
 					CheckNGWAFSignalExists("fastly_ngwaf_signal.test", signalName, updatedDescription),
 				),
 			},
@@ -186,9 +184,6 @@ func checkNGWAFSignalsDataSourceHasSignal(dataSourceName, resourceName string) r
 			}
 			if got := ds.Primary.Attributes[prefix+"reference_id"]; got == "" {
 				return fmt.Errorf("signal %s reported an empty reference_id", signalResource.Primary.ID)
-			}
-			if got := ds.Primary.Attributes[prefix+"applies_to.#"]; got != "1" {
-				return fmt.Errorf("signal %s reported applies_to count %q, want 1", signalResource.Primary.ID, got)
 			}
 			return nil
 		}

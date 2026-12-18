@@ -1,11 +1,17 @@
 package migrate
 
 import (
-	"bytes"
+	"io"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/hashicorp/hcl/v2"
+	"github.com/hashicorp/hcl/v2/hclsyntax"
+	"github.com/zclconf/go-cty/cty"
 )
 
 func TestSimpleProductMigrationRealServiceShape(t *testing.T) {
@@ -183,19 +189,18 @@ func TestSimpleProductLocalChildModule(t *testing.T) {
 		t.Fatalf("blocked: %#v findings=%#v", plan.Issues, plan.Analysis.Findings)
 	}
 	child := changedFile(t, plan, "modules/edge/migration.tf")
-	for _, expected := range []string{
-		`service_id = fastly_service_cdn_auto.edge.id`,
-		`to = fastly_service_product_domain_inspector.edge`,
-		`id = fastly_service_cdn_auto.edge.id`,
-		`from = fastly_service_vcl.edge`,
-	} {
-		if !strings.Contains(child, expected) {
-			t.Errorf("missing %q:\n%s", expected, child)
-		}
+	root := changedFile(t, plan, "migration.tf")
+	if strings.Contains(root, "required_version") {
+		t.Fatalf("unexpected indexed-import requirement for a singleton:\n%s", root)
 	}
-	if bytes.Contains([]byte(child), []byte("module.edge.")) {
-		t.Fatal("module-local import must not use root module addresses")
+	if !strings.Contains(root, "to = module.edge.fastly_service_product_domain_inspector.edge") ||
+		!strings.Contains(root, "id = module.edge.fastly_migrate_fastly_service_cdn_auto_edge_id") ||
+		!strings.Contains(child, "value = fastly_service_cdn_auto.edge.id") ||
+		!strings.Contains(child, "service_id = fastly_service_cdn_auto.edge.id") ||
+		!strings.Contains(child, "from = fastly_service_vcl.edge") || strings.Contains(child, "import {") {
+		t.Fatalf("unexpected root/child product handoff:\n%s\n%s", root, child)
 	}
+	requireStableAfterApply(t, dir, plan)
 }
 
 func TestSimpleProductFailClosedWithoutPartialDiff(t *testing.T) {
@@ -216,10 +221,6 @@ dynamic "product_enablement" {
   }
 }`, "", "Dynamic legacy service block"},
 		{"invalid literal", `product_enablement { domain_inspector = "yes" }`, "", "must be a boolean or null"},
-		{"count on service", `count = 1
-product_enablement { domain_inspector = true }`, "", "indexed service"},
-		{"for_each on service", `for_each = toset(["edge"])
-product_enablement { domain_inspector = true }`, "", "indexed service"},
 		{"comments would be discarded", `product_enablement {
  # Preserve this comment
  domain_inspector = true
@@ -272,39 +273,6 @@ product_enablement { websockets = false }`, "", "multiple product_enablement blo
   traffic_ramp = 25
  }
 }`, "", "product_enablement.ngwaf.workspace_id is required"},
-		{"bot_management disabled", `product_enablement {
- bot_management {
-  enabled      = false
-  contentguard = "on"
- }
-}`, "", "product_enablement.bot_management.enabled = false cannot be migrated safely"},
-		{"ddos_protection disabled", `product_enablement {
- ddos_protection {
-  enabled = false
-  mode    = "block"
- }
-}`, "", "product_enablement.ddos_protection.enabled = false cannot be migrated safely"},
-		{"ngwaf disabled", `product_enablement {
- ngwaf {
-  enabled      = false
-  workspace_id = "ws-123"
-  traffic_ramp = 25
- }
-}`, "", "product_enablement.ngwaf.enabled = false cannot be migrated safely"},
-		{"count on service with configurable-only product", `count = 1
-product_enablement {
- bot_management {
-  enabled      = true
-  contentguard = "on"
- }
-}`, "", "indexed service"},
-		{"for_each on service with configurable-only product", `for_each = toset(["edge"])
-product_enablement {
- ngwaf {
-  enabled      = true
-  workspace_id = "ws-123"
- }
-}`, "", "indexed service"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -494,4 +462,233 @@ func TestComputeProductSplitReferencesComputeAutoService(t *testing.T) {
 	if strings.Contains(generated, "fastly_service_cdn_auto") {
 		t.Fatalf("Compute product references a CDN service:\n%s", generated)
 	}
+}
+
+func TestProductImportInstanceKeys(t *testing.T) {
+	for _, tc := range []struct{ meta, want string }{
+		{"count = 2", "[count.index].id"}, {"for_each = toset([\"west\", \"east\"])", "[each.key].id"},
+	} {
+		dir := t.TempDir()
+		writeConfig(t, dir, "main.tf", `module "one" { source="./shared" }
+module "two" {
+ source="./shared"
+ count = 2
+}`)
+		writeConfig(t, dir, "shared/main.tf", `module "edge" {
+ source="../service"
+ for_each = { blue = 1 }
+}`)
+		writeConfig(t, dir, "service/main.tf", `resource "fastly_service_vcl" "shop" {
+ `+tc.meta+`
+ provider = fastly.edge
+ product_enablement {
+   domain_inspector = true
+   bot_management {
+     enabled = true
+     contentguard = "on"
+   }
+ }
+}`)
+		p := newPlan(t, dir)
+		if p.Blocked() {
+			t.Fatalf("%v %v", p.Issues, p.Analysis.Findings)
+		}
+		root := changedFile(t, p, "migration.tf")
+		if strings.Count(root, `required_version = ">= 1.8.0"`) != 1 {
+			t.Fatalf("expected one root Terraform requirement:\n%s", root)
+		}
+		for _, address := range []string{
+			`module.one.module.edge["blue"].fastly_service_product_domain_inspector.shop[`,
+			`module.two[1].module.edge["blue"].fastly_service_product_bot_management.shop[`,
+		} {
+			if !strings.Contains(root, address) {
+				t.Fatalf("missing %s:\n%s", address, root)
+			}
+		}
+		leaf := changedFile(t, p, "service/migration.tf")
+		if !strings.Contains(leaf, "fastly_service_cdn_auto.shop"+tc.want) || !strings.Contains(leaf, "fastly.edge") ||
+			strings.Count(root, "import {") != 6 || strings.Count(leaf, "output ") != 1 {
+			t.Fatal(leaf, root)
+		}
+		for _, report := range []func(io.Writer, Result) error{WriteText, WriteApplyPreview} {
+			var output strings.Builder
+			if err := report(&output, p); err != nil {
+				t.Fatal(err)
+			}
+			for _, file := range []string{"service/migration.tf", "shared/migration.tf"} {
+				want := "WARNING shared local module (" + file + "): Product imports are generated only for this root."
+				if strings.Count(output.String(), want) != 1 {
+					t.Fatalf("expected one warning for %s:\n%s", file, &output)
+				}
+			}
+		}
+		requireStableAfterApply(t, dir, p)
+	}
+}
+
+func TestProductImportRejectsReservedOutputAndIndexedHistory(t *testing.T) {
+	for _, tc := range []struct{ root, child string }{
+		{"", `output "fastly_migrate_fastly_service_cdn_auto_shop_id" { value="unrelated" }`},
+		{`import {
+ for_each = var.keys
+ to = module.edge[each.key].fastly_service_product_domain_inspector.shop
+ id = each.value
+}`, ""},
+	} {
+		dir := t.TempDir()
+		writeConfig(t, dir, "main.tf", `module "edge" {
+ source="./service"
+ for_each = {a=1}
+}
+`+tc.root)
+		writeConfig(t, dir, "service/main.tf", `resource "fastly_service_vcl" "shop" {
+ product_enablement { domain_inspector=true }
+}
+`+tc.child)
+		before := readConfigFiles(t, dir)
+		p := newPlan(t, dir)
+		if !p.Blocked() || len(p.Changes) != 0 {
+			t.Fatalf("expected collision: %v", p)
+		}
+		if _, err := p.Apply(t.Context(), privateBackupDir(t)); err == nil || !maps.Equal(before, readConfigFiles(t, dir)) {
+			t.Fatal("collision changed source")
+		}
+	}
+}
+
+func TestProductImportUnresolvedModuleKeysBlockWrite(t *testing.T) {
+	for _, meta := range []string{"count = var.replicas", "for_each = var.regions", `for_each = toset([var.region])`, `for_each = toset([1, 2])`} {
+		dir := t.TempDir()
+		writeConfig(t, dir, "main.tf", "module \"edge\" {\n source = \"./edge\"\n "+meta+"\n}")
+		writeConfig(t, dir, "edge/main.tf", `resource "fastly_service_compute" "demo" {
+ product_enablement { websockets = true }
+}`)
+		before := readConfigFiles(t, dir)
+		result := newPlan(t, dir)
+		if !result.Blocked() || len(result.Changes) != 0 || !slices.ContainsFunc(result.Issues, func(i Issue) bool { return strings.Contains(i.Message, "module.edge offline") }) {
+			t.Fatalf("expected module identity diagnostic: %v", result.Issues)
+		}
+		if _, err := result.Apply(t.Context(), privateBackupDir(t)); err == nil || !maps.Equal(before, readConfigFiles(t, dir)) {
+			t.Fatal("unresolved keys changed project")
+		}
+	}
+}
+
+func TestDisabledConfigurableProductsAreImportedAsDisabled(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeConfig(t, dir, "main.tf", `provider "fastly" {}
+resource "fastly_service_vcl" "demo" {
+  name = "demo"
+  product_enablement {
+    bot_management {
+      enabled      = false
+      contentguard = "on"
+    }
+    ddos_protection {
+      enabled = false
+      mode    = "block"
+    }
+    ngwaf {
+      enabled      = false
+      workspace_id = "ws-123"
+      traffic_ramp = 25
+    }
+  }
+}
+`)
+	plan := newPlan(t, dir)
+	if plan.Blocked() {
+		t.Fatalf("blocked: %#v findings=%#v", plan.Issues, plan.Analysis.Findings)
+	}
+	generated := changedFile(t, plan, "migration.tf")
+	if got := strings.Count(generated, "import {"); got != 3 {
+		t.Errorf("imports = %d, want 3:\n%s", got, generated)
+	}
+	for _, expected := range []string{
+		`resource "fastly_service_product_bot_management" "demo"`,
+		`contentguard = "on"`,
+		`resource "fastly_service_product_ddos_protection" "demo"`,
+		`mode       = "block"`,
+		`resource "fastly_service_product_ngwaf" "demo"`,
+		`workspace_id = "ws-123"`,
+	} {
+		if !strings.Contains(generated, expected) {
+			t.Errorf("missing %q:\n%s", expected, generated)
+		}
+	}
+	var report strings.Builder
+	if err := WriteText(&report, plan); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"bot_management", "ddos_protection", "ngwaf"} {
+		if want := "WARNING fastly_service_product_" + name + ".demo (migration.tf)"; !strings.Contains(report.String(), want) {
+			t.Errorf("report missing %q:\n%s", want, report.String())
+		}
+	}
+	if !strings.Contains(report.String(), "first plan does not show enabled changing from true to false") {
+		t.Errorf("report does not explain the check:\n%s", report.String())
+	}
+	if got := strings.Count(generated, "# Migrated from enabled = false."); got != 3 {
+		t.Errorf("disabled warning comments = %d, want 3:\n%s", got, generated)
+	}
+	parsed, diags := hclsyntax.ParseConfig([]byte(generated), "migration.tf", hcl.Pos{Line: 1, Column: 1})
+	if diags.HasErrors() {
+		t.Fatalf("generated HCL does not parse: %v\n%s", diags, generated)
+	}
+	disabled := map[string]bool{}
+	for _, block := range parsed.Body.(*hclsyntax.Body).Blocks {
+		if block.Type != "resource" || !strings.HasPrefix(block.Labels[0], "fastly_service_product_") {
+			continue
+		}
+		attr := block.Body.Attributes["enabled"]
+		if attr == nil {
+			t.Errorf("%s has no enabled attribute:\n%s", block.Labels[0], generated)
+			continue
+		}
+		value, vd := attr.Expr.Value(nil)
+		if vd.HasErrors() || value.Type() != cty.Bool || value.True() {
+			t.Errorf("%s enabled is not a literal false:\n%s", block.Labels[0], generated)
+			continue
+		}
+		disabled[block.Labels[0]] = true
+	}
+	for _, name := range []string{"bot_management", "ddos_protection", "ngwaf"} {
+		if !disabled["fastly_service_product_"+name] {
+			t.Errorf("fastly_service_product_%s is not generated with enabled = false:\n%s", name, generated)
+		}
+	}
+}
+
+func TestDisabledConfigurableProductInChildModule(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	const root = `module "edge" {
+  source = "./modules/edge"
+}
+`
+	const child = `resource "fastly_service_vcl" "edge" {
+  name = "edge"
+  product_enablement {
+    bot_management {
+      enabled      = false
+      contentguard = "on"
+    }
+  }
+}
+`
+	writeConfig(t, dir, "main.tf", root)
+	writeConfig(t, dir, "modules/edge/main.tf", child)
+	result := newPlan(t, dir)
+	if result.Blocked() {
+		t.Fatalf("blocked: %v, %v", result.Issues, result.Analysis.Findings)
+	}
+	rootHCL := changedFile(t, result, "migration.tf")
+	childHCL := changedFile(t, result, "modules/edge/migration.tf")
+	if !strings.Contains(rootHCL, "to = module.edge.fastly_service_product_bot_management.edge") ||
+		!strings.Contains(rootHCL, "id = module.edge.fastly_migrate_fastly_service_cdn_auto_edge_id") ||
+		strings.Contains(childHCL, "import {") || !strings.Contains(childHCL, "# Migrated from enabled = false.") {
+		t.Fatalf("unexpected product handoff:\n%s\n%s", rootHCL, childHCL)
+	}
+	requireStableAfterApply(t, dir, result)
 }

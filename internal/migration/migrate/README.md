@@ -52,7 +52,10 @@ planner can produce a complete diff:
   provider references, or unrelated providers.
 - Literal simple CDN product enablements are split into standalone
   `fastly_service_product_*` resources and Terraform import blocks, using
-  the moved CDN Auto service ID. Explicit `false` remains managed as disabled;
+  the moved CDN Auto service ID. Explicit `false` remains managed as disabled, including `enabled = false` on
+  `bot_management`, `ddos_protection` and `ngwaf` (the first plan shows one in-place
+  update that fills in the settings; it makes no product API call when the product is
+  already disabled in Fastly);
   `null`, empty, and omitted settings do not create product resources.
 
 Any **unsupported** transformation blocks the *entire* plan without writing.
@@ -201,8 +204,9 @@ without changing the remote object; the first refresh rebuilds it from the API.
 
 The writer removes what the target type no longer has: the `type`
 discriminator; `request_logging` on signal, rate limit and templated signal
-rules; `action.type` on signal and templated signal rules; and the required
-empty `description` on templated signal rules. Alert credentials (`key`,
+rules; `action.type` on signal and templated signal rules; the required
+empty `description` on templated signal rules; and `applies_to` on account
+signals, which always apply to every workspace. Alert credentials (`key`,
 `webhook`, or mailing-list `address`) move into `authentication = { ... }`,
 keeping the original expressions. `fastly_ngwaf_workspace` and
 `fastly_ngwaf_workspace_signal` keep their names and are not changed.
@@ -216,8 +220,9 @@ the migration before any write:
   rule `action.type` other than `templated_signal`, or a templated signal
   `description` other than `""`, since the target cannot represent them;
 - `dynamic "action"` blocks on signal or templated signal rules;
-- references to outputs a target drops, such as `type` or account-list
-  `applies_to`, and indexed `applies_to`, which is now a set.
+- references to outputs a target drops, such as `type` or account-list and
+  account-signal `applies_to`, and indexed account-rule `applies_to`, which
+  is now a set.
 
 The target schemas validate some values more strictly than the legacy
 provider, such as list name lengths, signal name characters and condition
@@ -651,20 +656,52 @@ import {
 }
 ```
 
-The import adopts the existing product by **Fastly service ID**, rather than
-creating or enabling it. The moved service and import remain in the same
-Terraform module, and an explicit service provider alias is copied to the
-product resource. This requires Terraform with configuration-driven
-`import` block support (Terraform **1.5+**).
+The import ID is the existing Fastly service ID. The CLI writes HCL offline.
+Terraform resolves the ID when planning against the selected backend and
+workspace. This works with local and remote state. Backend access, Fastly
+credentials, and a refreshed existing service are required for the Terraform
+plan. No state export, service-name lookup, or additional migrator flag is
+required. Remote module source code is outside the CLI's inspection scope.
 
-`false` on a simple product generates a managed standalone product with
-`enabled = false`. `enabled = false` on Bot Management, DDoS Protection or NGWAF
-blocks the migration: importing a disabled configurable product plans an
-in-place update (its settings are not read back) that calls the disable API.
-Remove the block to leave the product unmanaged, or migrate it manually.
+Products stay beside their service and inherit its provider selection. Imports
+always go in the root module. Local child modules expose only the necessary
+service IDs through generated outputs. Intermediate modules forward those
+outputs where needed. Run the CLI from the consuming root and review all
+workspaces that share these files. If another root uses a rewritten module,
+prepare equivalent imports for its module addresses before applying there.
+
+Terraform added singleton imports in 1.5 and indexed imports in 1.7. The
+accompanying service move across resource types requires Terraform 1.8+.
+When generating indexed imports the CLI declares this minimum in the root
+`migration.tf`. Existing Terraform CLI constraints also apply. Products follow the
+same instance indices or keys as the service. Keys and existing IDs must be
+known during the Terraform plan. Repeated **module calls** require statically
+enumerable indices (a constant count, literal map keys, or a set of constant
+strings). The CLI emits a concrete module address to avoid a dependency cycle
+with the products being imported. It blocks an unresolved module path or more
+than 4,096 module instance expansions per product before writing. Each step
+through a module instance counts, including intermediate steps on paths with
+a zero-instance ancestor.
+
+Check that every planned import has the intended service ID, resource address
+and provider alias. If a service is missing from the selected backend or an ID
+is unknown, stop and verify the workspace and source state before applying.
+Keep the import blocks until every affected workspace has completed adoption.
+Afterwards the migration-only imports and helper outputs can be removed together
+before changing the service or module instance keys.
+
+`false` on a simple product, or `enabled = false` on Bot Management, DDoS
+Protection or NGWAF, generates a managed standalone product with
+`enabled = false`. A disabled configurable product's settings are not read back
+on import, so the first plan shows one in-place update that fills in
+`contentguard`, `mode` or `workspace_id`. When the product is already disabled in
+Fastly that update is state-only: the resource skips the disable call. If the
+live product is enabled, the update still disables it, so each generated disabled
+product carries a comment, and the dry-run and write reports list a `WARNING`,
+asking you to check that the first plan does not show
+`enabled` changing from `true` to `false`.
 `null`, empty aggregate blocks, and omitted product fields generate no
-product resource. Unknown boolean expressions, indexed services (`count` or
-`for_each`), existing resource/import collisions, comments that would be
+product resource. Unknown boolean expressions, existing resource/import collisions, comments that would be
 discarded from the legacy aggregate, and unsupported products or non-literal
 product settings block migration without a partial diff or write.
 
