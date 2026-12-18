@@ -242,6 +242,7 @@ func (p *Planner) Plan(ctx context.Context, path string) (Result, error) {
 		}
 	}
 	edits = append(referenceOperations, edits...)
+	edits = append(edits, dataSourceRenames(p.registry, index.snapshots)...)
 	sortIssues(result.Issues)
 	if len(result.Issues) != 0 {
 		return result, nil // Never produce a partial diff.
@@ -522,4 +523,43 @@ func checkModuleFileSet(root string, modules []string, snapshots map[string][]by
 		}
 	}
 	return nil
+}
+
+// dataSourceRenames rewrites data sources whose name or result fields differ
+// in the target, together with their references, in every file that
+// declares or reads one.
+func dataSourceRenames(registry *compatibility.Registry, snapshots map[string][]byte) []rewrite.Edit {
+	mappings := registry.DataSourceRewrites()
+	files := make([]string, 0, len(snapshots))
+	for file := range snapshots {
+		files = append(files, file)
+	}
+	sort.Strings(files)
+	forEach := make(map[string]map[string]bool)
+	for _, file := range files {
+		if !strings.HasSuffix(file, ".tf") {
+			continue
+		}
+		body, diags := hclsyntax.ParseConfig(snapshots[file], file, hcl.InitialPos)
+		if diags.HasErrors() {
+			continue
+		}
+		dir := filepath.Dir(file)
+		for _, name := range rewrite.DataSourceForEach(body.Body.(*hclsyntax.Body)) {
+			if forEach[dir] == nil {
+				forEach[dir] = make(map[string]bool)
+			}
+			forEach[dir][name] = true
+		}
+	}
+	var edits []rewrite.Edit
+	for _, file := range files {
+		for legacy := range mappings {
+			if bytes.Contains(snapshots[file], []byte(legacy)) {
+				edits = append(edits, rewrite.RenameDataSources{File: file, Mappings: mappings, ForEach: forEach[filepath.Dir(file)]})
+				break
+			}
+		}
+	}
+	return edits
 }

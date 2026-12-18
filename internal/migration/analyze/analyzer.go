@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -52,6 +53,7 @@ type analysisState struct {
 	root             string
 	result           Result
 	files            []parsedFile
+	forEach          map[string]map[string]bool
 	addressMap       map[string]map[string]string
 	referenceTargets map[string]map[string]rewrite.ReferenceTarget
 }
@@ -317,6 +319,83 @@ func (a *Analyzer) analyzeFile(state *analysisState, parsed parsedFile) {
 			}
 		}
 	}
+	a.analyzeDataSourceReferences(state, body, state.forEachDataSources(parsed.moduleDir))
+}
+
+// forEachDataSources returns the data blocks that use for_each in a module,
+// across all of its files.
+func (s *analysisState) forEachDataSources(moduleDir string) map[string]bool {
+	if cached, ok := s.forEach[moduleDir]; ok {
+		return cached
+	}
+	names := make(map[string]bool)
+	for _, file := range s.files {
+		if file.moduleDir == moduleDir {
+			for _, name := range rewrite.DataSourceForEach(file.body) {
+				names[name] = true
+			}
+		}
+	}
+	if s.forEach == nil {
+		s.forEach = make(map[string]map[string]bool)
+	}
+	s.forEach[moduleDir] = names
+	return names
+}
+
+// dataSourceMetaArguments are accepted on any data block. A renamed data
+// source has no other arguments, so any other attribute cannot be carried over.
+var dataSourceMetaArguments = map[string]struct{}{
+	"count": {}, "for_each": {}, "provider": {}, "depends_on": {},
+}
+
+func (a *Analyzer) analyzeDataSourceReferences(state *analysisState, body *hclsyntax.Body, forEach map[string]bool) {
+	refs := append(rewrite.DataSourceReferences(body, forEach), rewrite.DataSourceCallReads(body, forEach)...)
+	for _, ref := range refs {
+		address := fmt.Sprintf("data.%s.%s", ref.Type, ref.Name)
+		if ref.Type == "fastly_datacenters" && ref.KeyVariableRead {
+			state.result.Findings = append(state.result.Findings, Finding{
+				Address:  address,
+				Severity: SeverityError,
+				Code:     FindingCodeUnsupportedDataSourceReference,
+				Range:    ref.Range,
+				Message: fmt.Sprintf("A for expression over %s.%s uses its key variable, which is the list position today "+
+					"but the element itself once pops is a set in the target provider.", address, ref.Attribute),
+				Remediation: "Select the intended POP by a meaningful key instead, for example " +
+					"filter on pop.code without using the loop key. Then run the migration again.",
+			})
+			continue
+		}
+		if ref.Type == "fastly_datacenters" && ref.PositionalIndex {
+			state.result.Findings = append(state.result.Findings, Finding{
+				Address:  address,
+				Severity: SeverityError,
+				Code:     FindingCodeUnsupportedDataSourceReference,
+				Range:    ref.Range,
+				Message: fmt.Sprintf("%s.%s indexes the pops attribute by position, but pops is a set in the target provider "+
+					"and a set has no stable order.", address, ref.Attribute),
+				Remediation: "Select the intended POP by a meaningful key instead, for example " +
+					"one([for pop in " + address + ".pops : pop if pop.code == \"SJC\"]). Then run the migration again.",
+			})
+			continue
+		}
+		mapping, ok := a.registry.DataSourceMapping(ref.Type)
+		if !ok || ref.Attribute == "" || mapping.Attributes == nil || ref.Iterated {
+			continue
+		}
+		if _, verified := mapping.Attributes[ref.Attribute]; verified || ref.Attribute == "id" {
+			continue
+		}
+		state.result.Findings = append(state.result.Findings, Finding{
+			Address:  address,
+			Severity: SeverityError,
+			Code:     FindingCodeUnsupportedDataSourceReference,
+			Range:    ref.Range,
+			Message: fmt.Sprintf("%s.%s is not verified on the target data source %q, so the rename cannot be applied safely.",
+				address, ref.Attribute, mapping.To),
+			Remediation: "Review the target data source schema, update this reference by hand, then run the migration again.",
+		})
+	}
 }
 
 // unsupportedLegacyDataSources are deprecated SDKv2 data sources that the target
@@ -340,6 +419,25 @@ func (a *Analyzer) analyzeDataSource(state *analysisState, block *hclsyntax.Bloc
 				Remediation: "Remove model, then filter the returned virtual_keys in Terraform if you still need to. " +
 					"Then run the migration again.",
 			})
+		}
+		return
+	}
+	if mapping, ok := a.registry.DataSourceMapping(dataType); ok {
+		for name, attr := range block.Body.Attributes {
+			if _, meta := dataSourceMetaArguments[name]; meta {
+				continue
+			}
+			rejected := slices.Contains(mapping.RejectedArguments, name) ||
+				(mapping.To != dataType && !slices.Contains(mapping.Arguments, name))
+			if rejected {
+				state.result.Findings = append(state.result.Findings, Finding{
+					Severity: SeverityError,
+					Range:    attr.SrcRange,
+					Message: fmt.Sprintf("data.%s.%s sets %s, which the target data source %q does not accept.",
+						dataType, block.Labels[1], name, mapping.To),
+					Remediation: "Remove the argument, then run the migration again.",
+				})
+			}
 		}
 		return
 	}
