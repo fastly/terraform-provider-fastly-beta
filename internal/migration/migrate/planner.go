@@ -525,11 +525,11 @@ func checkModuleFileSet(root string, modules []string, snapshots map[string][]by
 	return nil
 }
 
-// dataSourceRenames renames data sources whose target counterpart has a
-// different name, together with their references, in every file that
+// dataSourceRenames rewrites data sources whose name or result fields differ
+// in the target, together with their references, in every file that
 // declares or reads one.
 func dataSourceRenames(registry *compatibility.Registry, snapshots map[string][]byte) []rewrite.Edit {
-	renames := registry.DataSourceRenames()
+	mappings := registry.DataSourceRewrites()
 	files := make([]string, 0, len(snapshots))
 	for file := range snapshots {
 		files = append(files, file)
@@ -537,9 +537,9 @@ func dataSourceRenames(registry *compatibility.Registry, snapshots map[string][]
 	sort.Strings(files)
 	var edits []rewrite.Edit
 	for _, file := range files {
-		for legacy := range renames {
+		for legacy := range mappings {
 			if bytes.Contains(snapshots[file], []byte(legacy)) {
-				edits = append(edits, rewrite.RenameDataSources{File: file, Renames: renames})
+				edits = append(edits, rewrite.RenameDataSources{File: file, Mappings: mappings})
 				break
 			}
 		}

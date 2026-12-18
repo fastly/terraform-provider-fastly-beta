@@ -330,8 +330,7 @@ var dataSourceMetaArguments = map[string]struct{}{
 func (a *Analyzer) analyzeDataSourceReferences(state *analysisState, body *hclsyntax.Body) {
 	for _, ref := range rewrite.DataSourceReferences(body) {
 		address := fmt.Sprintf("data.%s.%s", ref.Type, ref.Name)
-		switch {
-		case ref.Type == "fastly_datacenters" && ref.PositionalIndex:
+		if ref.Type == "fastly_datacenters" && ref.PositionalIndex {
 			state.result.Findings = append(state.result.Findings, Finding{
 				Address:  address,
 				Severity: SeverityError,
@@ -342,21 +341,24 @@ func (a *Analyzer) analyzeDataSourceReferences(state *analysisState, body *hclsy
 				Remediation: "Select the intended POP by a meaningful key instead, for example " +
 					"one([for pop in " + address + ".pops : pop if pop.code == \"SJC\"]). Then run the migration again.",
 			})
-		default:
-			rename, ok := a.registry.DataSourceRename(ref.Type)
-			if !ok || ref.Attribute == "" || slices.Contains(rename.Attributes, ref.Attribute) {
-				continue
-			}
-			state.result.Findings = append(state.result.Findings, Finding{
-				Address:  address,
-				Severity: SeverityError,
-				Code:     FindingCodeUnsupportedDataSourceReference,
-				Range:    ref.Range,
-				Message: fmt.Sprintf("%s.%s is not verified on the target data source %q, so the rename cannot be applied safely.",
-					address, ref.Attribute, rename.To),
-				Remediation: "Review the target data source schema, update this reference by hand, then run the migration again.",
-			})
+			continue
 		}
+		mapping, ok := a.registry.DataSourceMapping(ref.Type)
+		if !ok || ref.Attribute == "" || mapping.Attributes == nil || ref.Iterated {
+			continue
+		}
+		if _, verified := mapping.Attributes[ref.Attribute]; verified || ref.Attribute == "id" {
+			continue
+		}
+		state.result.Findings = append(state.result.Findings, Finding{
+			Address:  address,
+			Severity: SeverityError,
+			Code:     FindingCodeUnsupportedDataSourceReference,
+			Range:    ref.Range,
+			Message: fmt.Sprintf("%s.%s is not verified on the target data source %q, so the rename cannot be applied safely.",
+				address, ref.Attribute, mapping.To),
+			Remediation: "Review the target data source schema, update this reference by hand, then run the migration again.",
+		})
 	}
 }
 
@@ -384,14 +386,19 @@ func (a *Analyzer) analyzeDataSource(state *analysisState, block *hclsyntax.Bloc
 		}
 		return
 	}
-	if rename, ok := a.registry.DataSourceRename(dataType); ok {
+	if mapping, ok := a.registry.DataSourceMapping(dataType); ok {
 		for name, attr := range block.Body.Attributes {
-			if _, meta := dataSourceMetaArguments[name]; !meta {
+			if _, meta := dataSourceMetaArguments[name]; meta {
+				continue
+			}
+			rejected := slices.Contains(mapping.RejectedArguments, name) ||
+				(mapping.To != dataType && !slices.Contains(mapping.Arguments, name))
+			if rejected {
 				state.result.Findings = append(state.result.Findings, Finding{
 					Severity: SeverityError,
 					Range:    attr.SrcRange,
 					Message: fmt.Sprintf("data.%s.%s sets %s, which the target data source %q does not accept.",
-						dataType, block.Labels[1], name, rename.To),
+						dataType, block.Labels[1], name, mapping.To),
 					Remediation: "Remove the argument, then run the migration again.",
 				})
 			}

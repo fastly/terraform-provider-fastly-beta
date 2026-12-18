@@ -194,3 +194,148 @@ func mapsEqual(a, b map[string]string) bool {
 	}
 	return true
 }
+
+func TestPlanAlertIntegrationDataSourceRenamesTypeAndResultAttribute(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeConfig(t, dir, "main.tf", `data "fastly_ngwaf_alert_slack_integration" "slack" {
+  workspace_id = var.workspace_id
+}
+
+output "ids" {
+  value = [for alert in data.fastly_ngwaf_alert_slack_integration.slack.slack_alerts : alert.id]
+}
+
+output "workspace" {
+  value = data.fastly_ngwaf_alert_slack_integration.slack.workspace_id
+}
+
+output "other" {
+  value = local.slack_alerts
+}
+`)
+	result := newPlan(t, dir)
+	if result.Blocked() {
+		t.Fatalf("blocked: %#v %#v", result.Issues, result.Analysis.Findings)
+	}
+	got := changedFiles(result)["main.tf"]
+	for _, want := range []string{
+		`data "fastly_ngwaf_workspace_alert_slack_integrations" "slack" {`,
+		"workspace_id = var.workspace_id",
+		"for alert in data.fastly_ngwaf_workspace_alert_slack_integrations.slack.alerts : alert.id",
+		"value = data.fastly_ngwaf_workspace_alert_slack_integrations.slack.workspace_id",
+		"value = local.slack_alerts",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	requireStableAfterApply(t, dir, result)
+}
+
+func TestPlanSignalsDataSourcesRenameTagNameInEveryReadForm(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct{ declaration, ref string }{
+		"account signals": {`data "fastly_ngwaf_account_signals" "all" {}`, "data.fastly_ngwaf_account_signals.all"},
+		"workspace":       {`data "fastly_ngwaf_workspace_signals" "all" {}`, "data.fastly_ngwaf_workspace_signals.all"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			writeConfig(t, dir, "main.tf", tc.declaration+`
+
+locals {
+  by_iterator = [for s in `+tc.ref+`.signals : s.tag_name]
+  by_map      = { for s in `+tc.ref+`.signals : s.tag_name => s.id if s.tag_name != "" }
+  by_index    = `+tc.ref+`.signals[0].tag_name
+  by_splat    = `+tc.ref+`.signals[*].tag_name
+  names       = [for s in `+tc.ref+`.signals : s.name]
+  unrelated   = [for s in var.other : s.tag_name]
+  plain       = { tag_name = "kept" }.tag_name
+}
+`)
+			result := newPlan(t, dir)
+			if result.Blocked() {
+				t.Fatalf("blocked: %#v %#v", result.Issues, result.Analysis.Findings)
+			}
+			target := strings.Replace(tc.ref, "fastly_ngwaf_account_signals", "fastly_ngwaf_signals", 1)
+			got := changedFiles(result)["main.tf"]
+			for _, want := range []string{
+				"[for s in " + target + ".signals : s.reference_id]",
+				"{ for s in " + target + ".signals : s.reference_id => s.id if s.reference_id != \"\" }",
+				target + ".signals[0].reference_id",
+				target + ".signals[*].reference_id",
+				"[for s in " + target + ".signals : s.name]",
+				"[for s in var.other : s.tag_name]",
+				`{ tag_name = "kept" }.tag_name`,
+			} {
+				if !strings.Contains(got, want) {
+					t.Errorf("missing %q in:\n%s", want, got)
+				}
+			}
+			// The iterator over var.other and the object literal's key and read are unrelated.
+			if got := strings.Count(got, "tag_name"); got != 3 {
+				t.Errorf("only the three unrelated tag_name uses may remain, found %d:\n%s", got, changedFiles(result)["main.tf"])
+			}
+			requireStableAfterApply(t, dir, result)
+		})
+	}
+}
+
+func TestPlanRenamedDataSourceUnverifiedAttributeBlocksWithoutWriting(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeConfig(t, dir, "main.tf", `data "fastly_ngwaf_account_lists" "all" {}
+
+output "ok" {
+  value = data.fastly_ngwaf_account_lists.all.lists
+}
+
+output "missing" {
+  value = data.fastly_ngwaf_account_lists.all.total
+}
+`)
+	result := newPlan(t, dir)
+	if !result.Blocked() || len(result.Changes) != 0 {
+		t.Fatalf("an unverified attribute must block and leave no edits: %#v", result)
+	}
+}
+
+func TestPlanSameNameDataSourceRejectsArgumentsTheTargetNoLongerAccepts(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeConfig(t, dir, "main.tf", `data "fastly_dns_zones" "all" {
+  total = 10
+}
+`)
+	result := newPlan(t, dir)
+	if !result.Blocked() {
+		t.Fatalf("setting a computed-only argument must block: %#v", result)
+	}
+}
+
+func TestPlanNGWAFAccountDataSourcesRename(t *testing.T) {
+	t.Parallel()
+	for legacy, target := range map[string]string{
+		"fastly_ngwaf_account_lists":   "fastly_ngwaf_lists",
+		"fastly_ngwaf_account_rules":   "fastly_ngwaf_rules",
+		"fastly_ngwaf_account_signals": "fastly_ngwaf_signals",
+	} {
+		t.Run(legacy, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			attribute := strings.TrimSuffix(strings.TrimPrefix(target, "fastly_ngwaf_"), "")
+			writeConfig(t, dir, "main.tf", "data \""+legacy+"\" \"all\" {}\n\noutput \"x\" {\n  value = data."+legacy+".all."+attribute+"\n}\n")
+			result := newPlan(t, dir)
+			if result.Blocked() {
+				t.Fatalf("blocked: %#v %#v", result.Issues, result.Analysis.Findings)
+			}
+			got := changedFiles(result)["main.tf"]
+			if !strings.Contains(got, "data \""+target+"\" \"all\" {}") || !strings.Contains(got, "data."+target+".all."+attribute) ||
+				strings.Contains(got, legacy) {
+				t.Fatalf("not renamed:\n%s", got)
+			}
+			requireStableAfterApply(t, dir, result)
+		})
+	}
+}
