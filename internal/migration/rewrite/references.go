@@ -148,10 +148,8 @@ type referenceStep struct {
 	name  string // empty for an index or splat
 	rng   hcl.Range
 	splat bool
-	// key is the value of a literal string index such as ["field"], and
-	// keyRange covers the characters between the quotes.
-	key      string
-	keyRange hcl.Range
+	// key is the value of a literal string index such as ["field"].
+	key string
 }
 
 type referenceChain struct {
@@ -177,23 +175,15 @@ func appendTraversal(chain referenceChain, traversal hcl.Traversal) (referenceCh
 	return chain, true
 }
 
-// indexStep records the key of a literal string index when its source is
-// exactly ["key"], so the key can be read or rewritten like a field name.
+// indexStep records the key of a literal string index. The key's own range is
+// located from the source when it is rewritten, because whitespace may
+// surround the quoted string.
 func indexStep(p hcl.TraverseIndex) referenceStep {
 	step := referenceStep{rng: p.SrcRange}
 	if p.Key.IsNull() || !p.Key.IsKnown() || p.Key.Type() != cty.String {
 		return step
 	}
-	key := p.Key.AsString()
-	if p.SrcRange.End.Byte-p.SrcRange.Start.Byte != len(key)+4 || p.SrcRange.Start.Line != p.SrcRange.End.Line {
-		return step
-	}
-	step.key = key
-	step.keyRange = p.SrcRange
-	step.keyRange.Start.Byte += 2
-	step.keyRange.Start.Column += 2
-	step.keyRange.End.Byte -= 2
-	step.keyRange.End.Column -= 2
+	step.key = p.Key.AsString()
 	return step
 }
 

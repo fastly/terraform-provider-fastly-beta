@@ -1022,6 +1022,12 @@ func TestAnalyzeDatacentersPositionalPopLookupBlocks(t *testing.T) {
 		"element function":     `element(data.fastly_datacenters.all.pops, 0).code`,
 		"element of tolist":    `element(tolist(data.fastly_datacenters.all.pops), 0).code`,
 		"index of tolist":      `tolist(data.fastly_datacenters.all.pops)[0].code`,
+		"index of splat":       `(data.fastly_datacenters.all.pops[*].code)[0]`,
+		"index of for":         `[for pop in data.fastly_datacenters.all.pops : pop.code][0]`,
+		"keyed attribute":      `data.fastly_datacenters.all["pops"][0].code`,
+		"counted keyed":        `data.fastly_datacenters.all[0]["pops"][0].code`,
+		"for key variable":     `[for i, pop in data.fastly_datacenters.all.pops : pop.code if i == 0]`,
+		"map for key variable": `{ for i, pop in data.fastly_datacenters.all.pops : pop.code => i }`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -1064,6 +1070,9 @@ locals {
   other = var.pops[0].code
   list  = [{ code = "x" }][0].code
   third = element(var.pops, 2).code
+  object = { for pop in data.fastly_datacenters.all.pops : pop.code => pop }
+  keyed  = [for pop in data.fastly_datacenters.all.pops : pop.code if pop.code != ""]
+  one_pop = one([for pop in data.fastly_datacenters.all.pops : pop if pop.code == "SJC"]).code
   shadow = [for data in var.objects : element(data.fastly_datacenters.all.pops, 0).code]
 }
 `)

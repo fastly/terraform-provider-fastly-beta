@@ -328,9 +328,22 @@ var dataSourceMetaArguments = map[string]struct{}{
 }
 
 func (a *Analyzer) analyzeDataSourceReferences(state *analysisState, body *hclsyntax.Body) {
-	refs := append(rewrite.DataSourceReferences(body), rewrite.PositionalDataSourceCalls(body)...)
+	refs := append(rewrite.DataSourceReferences(body), rewrite.DataSourceCallReads(body)...)
 	for _, ref := range refs {
 		address := fmt.Sprintf("data.%s.%s", ref.Type, ref.Name)
+		if ref.Type == "fastly_datacenters" && ref.KeyVariableRead {
+			state.result.Findings = append(state.result.Findings, Finding{
+				Address:  address,
+				Severity: SeverityError,
+				Code:     FindingCodeUnsupportedDataSourceReference,
+				Range:    ref.Range,
+				Message: fmt.Sprintf("A for expression over %s.%s uses its key variable, which is the list position today "+
+					"but the element itself once pops is a set in the target provider.", address, ref.Attribute),
+				Remediation: "Select the intended POP by a meaningful key instead, for example " +
+					"filter on pop.code without using the loop key. Then run the migration again.",
+			})
+			continue
+		}
 		if ref.Type == "fastly_datacenters" && ref.PositionalIndex {
 			state.result.Findings = append(state.result.Findings, Finding{
 				Address:  address,

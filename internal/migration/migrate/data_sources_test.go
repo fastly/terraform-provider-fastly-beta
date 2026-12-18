@@ -255,6 +255,10 @@ locals {
   by_key      = `+tc.ref+`.signals[*]["tag_name"]
   by_key_loop = [for s in `+tc.ref+`.signals : s["tag_name"]]
   by_key_idx  = `+tc.ref+`.signals[0]["tag_name"]
+  by_ws_key   = [for s in `+tc.ref+`.signals : s[ "tag_name" ]]
+  by_element  = element(`+tc.ref+`.signals, 0).tag_name
+  by_one      = one(`+tc.ref+`.signals).tag_name
+  by_tolist   = tolist(`+tc.ref+`.signals)[0]["tag_name"]
   shadowed    = [for data in var.objects : [for s in data.fastly_ngwaf_workspace_signals.all.signals : s.tag_name]]
 }
 `)
@@ -272,6 +276,10 @@ locals {
 				target + `.signals[*]["reference_id"]`,
 				"s[\"reference_id\"]]",
 				target + `.signals[0]["reference_id"]`,
+				`s[ "reference_id" ]`,
+				"element(" + target + ".signals, 0).reference_id",
+				"one(" + target + ".signals).reference_id",
+				"tolist(" + target + `.signals)[0]["reference_id"]`,
 				"in data.fastly_ngwaf_workspace_signals.all.signals : s.tag_name]]",
 				"[for s in " + target + ".signals : s.name]",
 				"[for s in var.other : s.tag_name]",
@@ -398,4 +406,46 @@ func TestPlanDataSourceBlockedFixtureReportsEveryProblemAndWritesNothing(t *test
 	if len(result.Analysis.Findings) != 1 || result.Analysis.Findings[0].Range.Start.Line != 10 {
 		t.Fatalf("only the positional pops lookup on line 10 may block; the ACL splat is compatible: %#v", result.Analysis.Findings)
 	}
+}
+
+func TestPlanDataSourceRenamesQuotedAttributeAfterInstanceSelector(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeConfig(t, dir, "main.tf", `data "fastly_ngwaf_alert_slack_integration" "slack" {
+  count        = 1
+  workspace_id = var.workspace_id
+}
+
+data "fastly_ngwaf_alert_webhook_integration" "hook" {
+  for_each     = toset(["a"])
+  workspace_id = var.workspace_id
+}
+
+output "counted" {
+  value = data.fastly_ngwaf_alert_slack_integration.slack[0]["slack_alerts"]
+}
+
+output "keyed" {
+  value = data.fastly_ngwaf_alert_webhook_integration.hook["a"]["webhook_alerts"]
+}
+
+output "plain" {
+  value = data.fastly_ngwaf_alert_slack_integration.slack[0].workspace_id
+}
+`)
+	result := newPlan(t, dir)
+	if result.Blocked() {
+		t.Fatalf("blocked: %#v %#v", result.Issues, result.Analysis.Findings)
+	}
+	got := changedFiles(result)["main.tf"]
+	for _, want := range []string{
+		`data.fastly_ngwaf_workspace_alert_slack_integrations.slack[0]["alerts"]`,
+		`data.fastly_ngwaf_workspace_alert_webhook_integrations.hook["a"]["alerts"]`,
+		`data.fastly_ngwaf_workspace_alert_slack_integrations.slack[0].workspace_id`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	requireStableAfterApply(t, dir, result)
 }
