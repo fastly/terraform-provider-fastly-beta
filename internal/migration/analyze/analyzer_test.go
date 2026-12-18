@@ -1005,3 +1005,92 @@ data "aws_caller_identity" "unrelated" {}
 		t.Fatalf("finding = %#v", finding)
 	}
 }
+
+// fastly_datacenters.pops is a list in the SDKv2 provider and a
+// set in the target. A positional lookup silently changes meaning (or fails
+// validation), so it must block with the location, the reason and a remedy.
+func TestAnalyzeDatacentersPositionalPopLookupBlocks(t *testing.T) {
+	t.Parallel()
+
+	for name, expr := range map[string]string{
+		"literal index":        `data.fastly_datacenters.all.pops[0].code`,
+		"index of whole pop":   `data.fastly_datacenters.all.pops[0]`,
+		"variable index":       `data.fastly_datacenters.all.pops[var.i].code`,
+		"legacy dotted index":  `data.fastly_datacenters.all.pops.0.code`,
+		"nested in function":   `lower(data.fastly_datacenters.all.pops[1].name)`,
+		"interpolated in text": `"pop-${data.fastly_datacenters.all.pops[0].code}"`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			writeFile(t, dir, "main.tf", `data "fastly_datacenters" "all" {}`)
+			writeFile(t, dir, "consumer.tf", "# header\noutput \"pop\" {\n  value = "+expr+"\n}\n")
+
+			result := analyzeDir(t, dir)
+			if result.Migratable() || result.BlockingCount() != 1 {
+				t.Fatalf("want exactly one blocking finding, got %#v", result.Findings)
+			}
+			finding := result.Findings[0]
+			if filepath.Base(finding.Range.Filename) != "consumer.tf" || finding.Range.Start.Line != 3 {
+				t.Errorf("finding must point at consumer.tf:3, got %s:%d", finding.Range.Filename, finding.Range.Start.Line)
+			}
+			if !strings.Contains(finding.Message, "fastly_datacenters.all.pops") {
+				t.Errorf("message must name the affected expression: %q", finding.Message)
+			}
+			if !strings.Contains(finding.Message, "set") {
+				t.Errorf("message must explain the list-to-set reason: %q", finding.Message)
+			}
+			if !strings.Contains(strings.ToLower(finding.Remediation), "key") {
+				t.Errorf("remediation must tell the user to select by a meaningful key: %q", finding.Remediation)
+			}
+		})
+	}
+}
+
+func TestAnalyzeDatacentersOrderIndependentUsesDoNotBlock(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	writeFile(t, dir, "main.tf", `
+data "fastly_datacenters" "all" {}
+
+locals {
+  codes = [for pop in data.fastly_datacenters.all.pops : pop.code]
+  total = length(data.fastly_datacenters.all.pops)
+  mine  = { for pop in data.fastly_datacenters.all.pops : pop.code => pop if pop.code == "SJC" }
+  other = var.pops[0].code
+  list  = [{ code = "x" }][0].code
+}
+`)
+	result := analyzeDir(t, dir)
+	if !result.Migratable() || len(result.Findings) != 0 {
+		t.Fatalf("order-independent consumers and unrelated indexing must not be flagged: %#v", result.Findings)
+	}
+}
+
+func TestAnalyzeDatacentersFindingIsPerExpression(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	writeFile(t, dir, "main.tf", `
+data "fastly_datacenters" "all" {}
+data "fastly_datacenters" "other" {}
+
+locals {
+  a = data.fastly_datacenters.all.pops[0].code
+  b = data.fastly_datacenters.other.pops[0].code
+  c = data.fastly_datacenters.all.pops[2].code
+}
+`)
+	result := analyzeDir(t, dir)
+	if result.BlockingCount() != 3 {
+		t.Fatalf("each positional lookup needs its own location, got %#v", result.Findings)
+	}
+	lines := map[int]bool{}
+	for _, finding := range result.Findings {
+		lines[finding.Range.Start.Line] = true
+	}
+	if !lines[6] || !lines[7] || !lines[8] {
+		t.Fatalf("findings must be on lines 6, 7 and 8: %v", lines)
+	}
+}
