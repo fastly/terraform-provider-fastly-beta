@@ -1090,7 +1090,41 @@ locals {
 	for _, finding := range result.Findings {
 		lines[finding.Range.Start.Line] = true
 	}
-	if !lines[6] || !lines[7] || !lines[8] {
-		t.Fatalf("findings must be on lines 6, 7 and 8: %v", lines)
+	if !lines[5] || !lines[6] || !lines[7] {
+		t.Fatalf("findings must be on lines 5, 6 and 7: %v", lines)
+	}
+}
+
+func TestAnalyzeRenamedComputeACLsDataSourceVerifiesArgumentsAndResults(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	writeFile(t, dir, "ok.tf", `
+data "fastly_compute_acls" "all" {
+  count    = 1
+  provider = fastly.edge
+}
+
+output "acls" {
+  value = data.fastly_compute_acls.all[0].acls
+}
+`)
+	if result := analyzeDir(t, dir); !result.Migratable() || len(result.Findings) != 0 {
+		t.Fatalf("verified arguments and attributes must not block: %#v", result.Findings)
+	}
+
+	bad := t.TempDir()
+	writeFile(t, bad, "main.tf", `
+data "fastly_compute_acls" "all" {
+  name = "x"
+}
+
+output "n" {
+  value = data.fastly_compute_acls.all.total
+}
+`)
+	result := analyzeDir(t, bad)
+	if result.BlockingCount() != 2 {
+		t.Fatalf("an unknown argument and an unverified attribute must each block: %#v", result.Findings)
 	}
 }

@@ -31,6 +31,9 @@ const (
 	// FindingCodeUnsupportedDataSource identifies a deprecated legacy data
 	// source that has no automatic rewrite to the target provider.
 	FindingCodeUnsupportedDataSource FindingCode = "unsupported-data-source"
+	// FindingCodeUnsupportedDataSourceReference identifies an expression that
+	// reads a data source result whose shape changes in the target provider.
+	FindingCodeUnsupportedDataSourceReference FindingCode = "unsupported-data-source-reference"
 )
 
 // Finding is an actionable diagnostic produced while analyzing Terraform configuration.

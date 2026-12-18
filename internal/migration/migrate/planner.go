@@ -242,6 +242,7 @@ func (p *Planner) Plan(ctx context.Context, path string) (Result, error) {
 		}
 	}
 	edits = append(referenceOperations, edits...)
+	edits = append(edits, dataSourceRenames(p.registry, index.snapshots)...)
 	sortIssues(result.Issues)
 	if len(result.Issues) != 0 {
 		return result, nil // Never produce a partial diff.
@@ -522,4 +523,26 @@ func checkModuleFileSet(root string, modules []string, snapshots map[string][]by
 		}
 	}
 	return nil
+}
+
+// dataSourceRenames renames data sources whose target counterpart has a
+// different name, together with their references, in every file that
+// declares or reads one.
+func dataSourceRenames(registry *compatibility.Registry, snapshots map[string][]byte) []rewrite.Edit {
+	renames := registry.DataSourceRenames()
+	files := make([]string, 0, len(snapshots))
+	for file := range snapshots {
+		files = append(files, file)
+	}
+	sort.Strings(files)
+	var edits []rewrite.Edit
+	for _, file := range files {
+		for legacy := range renames {
+			if bytes.Contains(snapshots[file], []byte(legacy)) {
+				edits = append(edits, rewrite.RenameDataSources{File: file, Renames: renames})
+				break
+			}
+		}
+	}
+	return edits
 }

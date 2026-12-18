@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -317,6 +318,46 @@ func (a *Analyzer) analyzeFile(state *analysisState, parsed parsedFile) {
 			}
 		}
 	}
+	a.analyzeDataSourceReferences(state, body)
+}
+
+// dataSourceMetaArguments are accepted on any data block. A renamed data
+// source has no other arguments, so any other attribute cannot be carried over.
+var dataSourceMetaArguments = map[string]struct{}{
+	"count": {}, "for_each": {}, "provider": {}, "depends_on": {},
+}
+
+func (a *Analyzer) analyzeDataSourceReferences(state *analysisState, body *hclsyntax.Body) {
+	for _, ref := range rewrite.DataSourceReferences(body) {
+		address := fmt.Sprintf("data.%s.%s", ref.Type, ref.Name)
+		switch {
+		case ref.Type == "fastly_datacenters" && ref.PositionalIndex:
+			state.result.Findings = append(state.result.Findings, Finding{
+				Address:  address,
+				Severity: SeverityError,
+				Code:     FindingCodeUnsupportedDataSourceReference,
+				Range:    ref.Range,
+				Message: fmt.Sprintf("%s.%s indexes the pops attribute by position, but pops is a set in the target provider "+
+					"and a set has no stable order.", address, ref.Attribute),
+				Remediation: "Select the intended POP by a meaningful key instead, for example " +
+					"one([for pop in " + address + ".pops : pop if pop.code == \"SJC\"]). Then run the migration again.",
+			})
+		default:
+			rename, ok := a.registry.DataSourceRename(ref.Type)
+			if !ok || ref.Attribute == "" || slices.Contains(rename.Attributes, ref.Attribute) {
+				continue
+			}
+			state.result.Findings = append(state.result.Findings, Finding{
+				Address:  address,
+				Severity: SeverityError,
+				Code:     FindingCodeUnsupportedDataSourceReference,
+				Range:    ref.Range,
+				Message: fmt.Sprintf("%s.%s is not verified on the target data source %q, so the rename cannot be applied safely.",
+					address, ref.Attribute, rename.To),
+				Remediation: "Review the target data source schema, update this reference by hand, then run the migration again.",
+			})
+		}
+	}
 }
 
 // unsupportedLegacyDataSources are deprecated SDKv2 data sources that the target
@@ -340,6 +381,20 @@ func (a *Analyzer) analyzeDataSource(state *analysisState, block *hclsyntax.Bloc
 				Remediation: "Remove model, then filter the returned virtual_keys in Terraform if you still need to. " +
 					"Then run the migration again.",
 			})
+		}
+		return
+	}
+	if rename, ok := a.registry.DataSourceRename(dataType); ok {
+		for name, attr := range block.Body.Attributes {
+			if _, meta := dataSourceMetaArguments[name]; !meta {
+				state.result.Findings = append(state.result.Findings, Finding{
+					Severity: SeverityError,
+					Range:    attr.SrcRange,
+					Message: fmt.Sprintf("data.%s.%s sets %s, which the target data source %q does not accept.",
+						dataType, block.Labels[1], name, rename.To),
+					Remediation: "Remove the argument, then run the migration again.",
+				})
+			}
 		}
 		return
 	}
