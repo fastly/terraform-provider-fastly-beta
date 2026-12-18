@@ -51,7 +51,7 @@ type DataSourceReference struct {
 
 // DataSourceReferences returns every data source reference in a file. It
 // follows lexical scope, so iterator variables never match the data root.
-func DataSourceReferences(body *hclsyntax.Body) []DataSourceReference {
+func DataSourceReferences(body *hclsyntax.Body, forEach map[string]bool) []DataSourceReference {
 	var refs []DataSourceReference
 	var walk func(*hclsyntax.Body)
 	walk = func(b *hclsyntax.Body) {
@@ -59,13 +59,13 @@ func DataSourceReferences(body *hclsyntax.Body) []DataSourceReference {
 			free := make(map[int]bool)
 			for _, c := range freeChains(attr.Expr) {
 				free[c.rng.Start.Byte] = true
-				if ref, ok := dataSourceReference(c); ok {
+				if ref, ok := dataSourceReference(c, forEach); ok {
 					refs = append(refs, ref)
 				}
 			}
 			_ = hclsyntax.VisitAll(attr.Expr, func(node hclsyntax.Node) hcl.Diagnostics {
 				if loop, ok := node.(*hclsyntax.ForExpr); ok {
-					if ref, ok := iteratedReads(loop, free); ok {
+					if ref, ok := iteratedReads(loop, free, forEach); ok {
 						refs = append(refs, ref)
 					}
 				}
@@ -94,20 +94,18 @@ func stepField(step referenceStep) DataSourceField {
 	return DataSourceField{Name: step.name, Range: r}
 }
 
-// dataSourceInstanceTail drops one count or for_each instance selector. A
-// string key is an instance selector only when a field follows it, because
-// otherwise ["attribute"] is indistinguishable from an attribute read.
-func dataSourceInstanceTail(tail []referenceStep) []referenceStep {
-	if len(tail) == 0 || tail[0].name != "" {
-		return tail
-	}
-	if tail[0].key != "" && (len(tail) == 1 || !tail[1].isField()) {
+// dataSourceInstanceTail drops one instance selector. An index or splat that
+// is not a string key selects a count or for_each instance. A string key
+// selects an instance only when the declaration uses for_each; otherwise it
+// reads an attribute.
+func dataSourceInstanceTail(tail []referenceStep, forEach bool) []referenceStep {
+	if len(tail) == 0 || tail[0].name != "" || (tail[0].key != "" && !forEach) {
 		return tail
 	}
 	return tail[1:]
 }
 
-func dataSourceReference(c referenceChain) (DataSourceReference, bool) {
+func dataSourceReference(c referenceChain, forEach map[string]bool) (DataSourceReference, bool) {
 	if c.root != "data" || len(c.steps) < 2 || c.steps[0].name == "" || c.steps[1].name == "" {
 		return DataSourceReference{}, false
 	}
@@ -122,7 +120,7 @@ func dataSourceReference(c referenceChain) (DataSourceReference, bool) {
 			ref.Range.End = step.rng.End
 		}
 	}
-	tail := dataSourceInstanceTail(c.steps[2:])
+	tail := dataSourceInstanceTail(c.steps[2:], forEach[ref.Type+"."+ref.Name])
 	if len(tail) == 0 || !tail[0].isField() {
 		return ref, true
 	}
@@ -146,12 +144,12 @@ func dataSourceReference(c referenceChain) (DataSourceReference, bool) {
 // whose collection is an attribute of a data source. The collection must be
 // a free reference of the enclosing expression, so a collection rooted at an
 // outer iterator named data is not mistaken for a data source.
-func iteratedReads(loop *hclsyntax.ForExpr, free map[int]bool) (DataSourceReference, bool) {
+func iteratedReads(loop *hclsyntax.ForExpr, free map[int]bool, forEach map[string]bool) (DataSourceReference, bool) {
 	chain, ok := expressionChain(loop.CollExpr, nil)
 	if !ok || !free[chain.rng.Start.Byte] {
 		return DataSourceReference{}, false
 	}
-	ref, ok := dataSourceReference(chain)
+	ref, ok := dataSourceReference(chain, forEach)
 	if !ok || ref.Attribute == "" {
 		return DataSourceReference{}, false
 	}
@@ -180,7 +178,7 @@ func iteratedReads(loop *hclsyntax.ForExpr, free map[int]bool) (DataSourceRefere
 // attribute. element, an index of tolist, and an index of a projection select
 // by position (PositionalIndex). Fields read from the result of element or one
 // are reported as NestedReads. These references only ever need field edits.
-func DataSourceCallReads(body *hclsyntax.Body) []DataSourceReference {
+func DataSourceCallReads(body *hclsyntax.Body, forEach map[string]bool) []DataSourceReference {
 	var refs []DataSourceReference
 	var walk func(*hclsyntax.Body)
 	walk = func(b *hclsyntax.Body) {
@@ -194,7 +192,7 @@ func DataSourceCallReads(body *hclsyntax.Body) []DataSourceReference {
 				if !ok || !free[chain.rng.Start.Byte] {
 					return
 				}
-				ref, ok := dataSourceReference(chain)
+				ref, ok := dataSourceReference(chain, forEach)
 				if !ok || ref.Attribute == "" {
 					return
 				}
@@ -216,7 +214,7 @@ func DataSourceCallReads(body *hclsyntax.Body) []DataSourceReference {
 						add(unwrapToList(e.Args[0]), e.Range(), e.Name == "element", nil)
 					}
 				case *hclsyntax.IndexExpr:
-					if collection, ok := positionalCollection(e.Collection); ok {
+					if collection, _, ok := positionalCollection(e.Collection); ok {
 						add(collection, e.Range(), true, nil)
 					}
 				case *hclsyntax.RelativeTraversalExpr:
@@ -224,8 +222,13 @@ func DataSourceCallReads(body *hclsyntax.Body) []DataSourceReference {
 					if call, ok := unparen(e.Source).(*hclsyntax.FunctionCallExpr); ok && (call.Name == "element" || call.Name == "one") && len(call.Args) > 0 {
 						add(unwrapToList(call.Args[0]), call.Range(), false, steps.steps)
 					} else if _, isIndex := e.Traversal[0].(hcl.TraverseIndex); isIndex {
-						if collection, ok := positionalCollection(e.Source); ok {
-							add(collection, e.Range(), true, steps.steps[1:])
+						if collection, identity, ok := positionalCollection(e.Source); ok {
+							// Fields of a projected element are not fields of the data source.
+							var fields []referenceStep
+							if identity {
+								fields = steps.steps[1:]
+							}
+							add(collection, e.Range(), true, fields)
 						}
 					}
 				}
@@ -252,22 +255,25 @@ func unparen(expr hclsyntax.Expression) hclsyntax.Expression {
 }
 
 // positionalCollection returns the expression whose data source attribute
-// supplies the order of a derived list: tolist(x), x[*].f or [for v in x : ...].
-// Indexing such a list by position depends on the order of x.
-func positionalCollection(expr hclsyntax.Expression) (hclsyntax.Expression, bool) {
+// supplies the order of a derived list: tolist(x), x[*] or [for v in x : ...].
+// Indexing such a list by position depends on the order of x. identity
+// reports that the elements are unchanged, so their fields are still fields
+// of the data source.
+func positionalCollection(expr hclsyntax.Expression) (collection hclsyntax.Expression, identity, ok bool) {
 	switch e := unparen(expr).(type) {
 	case *hclsyntax.FunctionCallExpr:
 		if e.Name == "tolist" && len(e.Args) == 1 {
-			return e.Args[0], true
+			return e.Args[0], true, true
 		}
 	case *hclsyntax.SplatExpr:
-		return e, true
+		each, valid := expressionChain(e.Each, e.Item)
+		return e, valid && each.root == "" && len(each.steps) == 0, true
 	case *hclsyntax.ForExpr:
 		if e.KeyExpr == nil {
-			return e.CollExpr, true
+			return e.CollExpr, false, true
 		}
 	}
-	return nil, false
+	return nil, false, false
 }
 
 func unwrapToList(expr hclsyntax.Expression) hclsyntax.Expression {
@@ -283,6 +289,21 @@ func unwrapToList(expr hclsyntax.Expression) hclsyntax.Expression {
 type RenameDataSources struct {
 	File     string
 	Mappings map[string]compatibility.DataSourceMapping // by legacy type
+	// ForEach holds "type.name" for every data block in the module that uses
+	// for_each, so a string key after its name is read as an instance selector.
+	ForEach map[string]bool
+}
+
+// DataSourceForEach returns "type.name" for each data block in body that uses
+// for_each.
+func DataSourceForEach(body *hclsyntax.Body) []string {
+	var names []string
+	for _, block := range body.Blocks {
+		if block.Type == "data" && len(block.Labels) == 2 && block.Body.Attributes["for_each"] != nil {
+			names = append(names, block.Labels[0]+"."+block.Labels[1])
+		}
+	}
+	return names
 }
 
 func (e RenameDataSources) file() string    { return e.File }
@@ -312,7 +333,7 @@ func (e RenameDataSources) apply(source []byte, filename string) ([]byte, error)
 			edits = append(edits, replacement{loc.Start.Byte, loc.End.Byte, []byte(strconv.Quote(mapping.To))})
 		}
 	}
-	for _, ref := range append(DataSourceReferences(body), DataSourceCallReads(body)...) {
+	for _, ref := range append(DataSourceReferences(body, e.ForEach), DataSourceCallReads(body, e.ForEach)...) {
 		mapping, ok := e.Mappings[ref.Type]
 		if !ok {
 			continue
@@ -339,7 +360,22 @@ func (e RenameDataSources) apply(source []byte, filename string) ([]byte, error)
 			edits = append(edits, edit)
 		}
 	}
-	return replace(source, edits)
+	return replace(source, uniqueReplacements(edits))
+}
+
+// uniqueReplacements drops repeats of the same edit, which arise when one
+// read is reachable both as a reference chain and as the result of a call.
+func uniqueReplacements(edits []replacement) []replacement {
+	seen := make(map[[2]int]bool, len(edits))
+	unique := edits[:0:0]
+	for _, edit := range edits {
+		key := [2]int{edit.start, edit.end}
+		if !seen[key] {
+			seen[key] = true
+			unique = append(unique, edit)
+		}
+	}
+	return unique
 }
 
 // fieldEdit replaces a field name. A quoted key is located inside its index,

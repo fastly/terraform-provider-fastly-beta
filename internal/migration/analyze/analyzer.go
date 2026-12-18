@@ -53,6 +53,7 @@ type analysisState struct {
 	root             string
 	result           Result
 	files            []parsedFile
+	forEach          map[string]map[string]bool
 	addressMap       map[string]map[string]string
 	referenceTargets map[string]map[string]rewrite.ReferenceTarget
 }
@@ -318,7 +319,28 @@ func (a *Analyzer) analyzeFile(state *analysisState, parsed parsedFile) {
 			}
 		}
 	}
-	a.analyzeDataSourceReferences(state, body)
+	a.analyzeDataSourceReferences(state, body, state.forEachDataSources(parsed.moduleDir))
+}
+
+// forEachDataSources returns the data blocks that use for_each in a module,
+// across all of its files.
+func (s *analysisState) forEachDataSources(moduleDir string) map[string]bool {
+	if cached, ok := s.forEach[moduleDir]; ok {
+		return cached
+	}
+	names := make(map[string]bool)
+	for _, file := range s.files {
+		if file.moduleDir == moduleDir {
+			for _, name := range rewrite.DataSourceForEach(file.body) {
+				names[name] = true
+			}
+		}
+	}
+	if s.forEach == nil {
+		s.forEach = make(map[string]map[string]bool)
+	}
+	s.forEach[moduleDir] = names
+	return names
 }
 
 // dataSourceMetaArguments are accepted on any data block. A renamed data
@@ -327,8 +349,8 @@ var dataSourceMetaArguments = map[string]struct{}{
 	"count": {}, "for_each": {}, "provider": {}, "depends_on": {},
 }
 
-func (a *Analyzer) analyzeDataSourceReferences(state *analysisState, body *hclsyntax.Body) {
-	refs := append(rewrite.DataSourceReferences(body), rewrite.DataSourceCallReads(body)...)
+func (a *Analyzer) analyzeDataSourceReferences(state *analysisState, body *hclsyntax.Body, forEach map[string]bool) {
+	refs := append(rewrite.DataSourceReferences(body, forEach), rewrite.DataSourceCallReads(body, forEach)...)
 	for _, ref := range refs {
 		address := fmt.Sprintf("data.%s.%s", ref.Type, ref.Name)
 		if ref.Type == "fastly_datacenters" && ref.KeyVariableRead {

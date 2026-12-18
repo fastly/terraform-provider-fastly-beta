@@ -1142,3 +1142,83 @@ output "n" {
 		t.Fatalf("an unknown argument and an unverified attribute must each block: %#v", result.Findings)
 	}
 }
+
+func TestAnalyzeDatacentersStringKeyIsInstanceOnlyForForEach(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	writeFile(t, dir, "decl.tf", `
+data "fastly_datacenters" "each" {
+  for_each = toset(["a", "pops"])
+}
+data "fastly_datacenters" "single" {}
+`)
+	writeFile(t, dir, "use.tf", `
+output "instance" {
+  value = data.fastly_datacenters.each["a"]
+}
+output "same_name_instance" {
+  value = data.fastly_datacenters.each["pops"]
+}
+output "instance_pops" {
+  value = [for pop in data.fastly_datacenters.each["a"].pops : pop.code]
+}
+output "positional" {
+  value = data.fastly_datacenters.single["pops"][0].code
+}
+`)
+	result := analyzeDir(t, dir)
+	if result.BlockingCount() != 1 {
+		t.Fatalf("only the positional read of the declaration without for_each must block: %#v", result.Findings)
+	}
+	finding := result.Findings[0]
+	if filepath.Base(finding.Range.Filename) != "use.tf" || !strings.Contains(finding.Message, "fastly_datacenters.single.pops") {
+		t.Errorf("unexpected finding: %#v", finding)
+	}
+}
+
+func TestAnalyzeDatacentersConstructedProjectionStillBlocksPositionalIndex(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	writeFile(t, dir, "main.tf", `
+data "fastly_datacenters" "all" {}
+output "pop" {
+  value = [for pop in data.fastly_datacenters.all.pops : { code = pop.code }][0].code
+}
+`)
+	result := analyzeDir(t, dir)
+	if result.BlockingCount() != 1 {
+		t.Fatalf("a positional index of a projection must block: %#v", result.Findings)
+	}
+}
+
+func TestAnalyzeRenamedDataSourceForEachInstanceKeyIsNotAnUnverifiedAttribute(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	writeFile(t, dir, "decl.tf", `
+data "fastly_ngwaf_alert_slack_integration" "each" {
+  for_each     = toset(["prod"])
+  workspace_id = var.workspace_id
+}
+data "fastly_ngwaf_alert_slack_integration" "single" {
+  workspace_id = var.workspace_id
+}
+`)
+	writeFile(t, dir, "use.tf", `
+output "instance" {
+  value = data.fastly_ngwaf_alert_slack_integration.each["prod"]
+}
+output "unverified" {
+  value = data.fastly_ngwaf_alert_slack_integration.single["prod"]
+}
+`)
+	result := analyzeDir(t, dir)
+	if result.BlockingCount() != 1 {
+		t.Fatalf("only the attribute read of the declaration without for_each may block: %#v", result.Findings)
+	}
+	if !strings.Contains(result.Findings[0].Message, "single") {
+		t.Errorf("the finding must be about the declaration without for_each: %#v", result.Findings[0])
+	}
+}

@@ -449,3 +449,80 @@ output "plain" {
 	}
 	requireStableAfterApply(t, dir, result)
 }
+
+func TestPlanDataSourceStringKeyIsInstanceSelectorOnlyForForEach(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeConfig(t, dir, "decl.tf", `data "fastly_ngwaf_alert_slack_integration" "each" {
+  for_each     = toset(["slack_alerts", "prod"])
+  workspace_id = var.workspace_id
+}
+
+data "fastly_ngwaf_alert_slack_integration" "single" {
+  workspace_id = var.workspace_id
+}
+`)
+	writeConfig(t, dir, "use.tf", `output "whole_instance" {
+  value = data.fastly_ngwaf_alert_slack_integration.each["slack_alerts"]
+}
+
+output "other_instance" {
+  value = data.fastly_ngwaf_alert_slack_integration.each["prod"]
+}
+
+output "instance_attribute" {
+  value = data.fastly_ngwaf_alert_slack_integration.each["slack_alerts"]["slack_alerts"]
+}
+
+output "attribute" {
+  value = data.fastly_ngwaf_alert_slack_integration.single["slack_alerts"]
+}
+`)
+	result := newPlan(t, dir)
+	if result.Blocked() {
+		t.Fatalf("blocked: %#v %#v", result.Issues, result.Analysis.Findings)
+	}
+	got := changedFiles(result)["use.tf"]
+	for _, want := range []string{
+		`data.fastly_ngwaf_workspace_alert_slack_integrations.each["slack_alerts"]
+`,
+		`data.fastly_ngwaf_workspace_alert_slack_integrations.each["prod"]
+`,
+		`data.fastly_ngwaf_workspace_alert_slack_integrations.each["slack_alerts"]["alerts"]`,
+		`data.fastly_ngwaf_workspace_alert_slack_integrations.single["alerts"]`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	requireStableAfterApply(t, dir, result)
+}
+
+func TestPlanSignalsFieldRenamesFollowOnlyIdentityProjections(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeConfig(t, dir, "main.tf", `data "fastly_ngwaf_workspace_signals" "all" {}
+
+locals {
+  constructed = [for s in data.fastly_ngwaf_workspace_signals.all.signals : { tag_name = s.name }][0].tag_name
+  projected   = (data.fastly_ngwaf_workspace_signals.all.signals[*].name)[0]
+  identity    = (data.fastly_ngwaf_workspace_signals.all.signals[*])[0].tag_name
+  listed      = tolist(data.fastly_ngwaf_workspace_signals.all.signals)[0].tag_name
+}
+`)
+	result := newPlan(t, dir)
+	if result.Blocked() {
+		t.Fatalf("blocked: %#v %#v", result.Issues, result.Analysis.Findings)
+	}
+	got := changedFiles(result)["main.tf"]
+	for _, want := range []string{
+		"{ tag_name = s.name }][0].tag_name",
+		"(data.fastly_ngwaf_workspace_signals.all.signals[*])[0].reference_id",
+		"tolist(data.fastly_ngwaf_workspace_signals.all.signals)[0].reference_id",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	requireStableAfterApply(t, dir, result)
+}
