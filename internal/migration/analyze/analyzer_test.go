@@ -1019,6 +1019,9 @@ func TestAnalyzeDatacentersPositionalPopLookupBlocks(t *testing.T) {
 		"legacy dotted index":  `data.fastly_datacenters.all.pops.0.code`,
 		"nested in function":   `lower(data.fastly_datacenters.all.pops[1].name)`,
 		"interpolated in text": `"pop-${data.fastly_datacenters.all.pops[0].code}"`,
+		"element function":     `element(data.fastly_datacenters.all.pops, 0).code`,
+		"element of tolist":    `element(tolist(data.fastly_datacenters.all.pops), 0).code`,
+		"index of tolist":      `tolist(data.fastly_datacenters.all.pops)[0].code`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -1060,6 +1063,8 @@ locals {
   mine  = { for pop in data.fastly_datacenters.all.pops : pop.code => pop if pop.code == "SJC" }
   other = var.pops[0].code
   list  = [{ code = "x" }][0].code
+  third = element(var.pops, 2).code
+  shadow = [for data in var.objects : element(data.fastly_datacenters.all.pops, 0).code]
 }
 `)
 	result := analyzeDir(t, dir)

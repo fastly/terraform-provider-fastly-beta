@@ -44,14 +44,16 @@ func DataSourceReferences(body *hclsyntax.Body) []DataSourceReference {
 	var walk func(*hclsyntax.Body)
 	walk = func(b *hclsyntax.Body) {
 		for _, attr := range b.Attributes {
+			free := make(map[int]bool)
 			for _, c := range freeChains(attr.Expr) {
+				free[c.rng.Start.Byte] = true
 				if ref, ok := dataSourceReference(c); ok {
 					refs = append(refs, ref)
 				}
 			}
 			_ = hclsyntax.VisitAll(attr.Expr, func(node hclsyntax.Node) hcl.Diagnostics {
 				if loop, ok := node.(*hclsyntax.ForExpr); ok {
-					if ref, ok := iteratedReads(loop); ok {
+					if ref, ok := iteratedReads(loop, free); ok {
 						refs = append(refs, ref)
 					}
 				}
@@ -67,7 +69,13 @@ func DataSourceReferences(body *hclsyntax.Body) []DataSourceReference {
 	return refs
 }
 
+// isField reports whether the step names a field, either as .name or ["name"].
+func (s referenceStep) isField() bool { return s.name != "" || s.key != "" }
+
 func stepField(step referenceStep) DataSourceField {
+	if step.name == "" {
+		return DataSourceField{Name: step.key, Range: step.keyRange}
+	}
 	r := step.rng
 	r.Start.Byte = r.End.Byte - len(step.name)
 	r.Start.Column = r.End.Column - len(step.name)
@@ -100,7 +108,7 @@ func dataSourceReference(c referenceChain) (DataSourceReference, bool) {
 	// Fields count as element reads only after an index or splat selects an element.
 	if len(rest) > 0 && rest[0].name == "" {
 		for _, step := range rest[1:] {
-			if step.name != "" {
+			if step.isField() {
 				ref.NestedReads = append(ref.NestedReads, stepField(step))
 				break
 			}
@@ -110,10 +118,12 @@ func dataSourceReference(c referenceChain) (DataSourceReference, bool) {
 }
 
 // iteratedReads reports fields read from the iterator of a for expression
-// whose collection is an attribute of a data source.
-func iteratedReads(loop *hclsyntax.ForExpr) (DataSourceReference, bool) {
+// whose collection is an attribute of a data source. The collection must be
+// a free reference of the enclosing expression, so a collection rooted at an
+// outer iterator named data is not mistaken for a data source.
+func iteratedReads(loop *hclsyntax.ForExpr, free map[int]bool) (DataSourceReference, bool) {
 	chain, ok := expressionChain(loop.CollExpr, nil)
-	if !ok {
+	if !ok || !free[chain.rng.Start.Byte] {
 		return DataSourceReference{}, false
 	}
 	ref, ok := dataSourceReference(chain)
@@ -129,12 +139,69 @@ func iteratedReads(loop *hclsyntax.ForExpr) (DataSourceReference, bool) {
 	}
 	for _, e := range exprs {
 		for _, c := range freeChains(e) {
-			if c.root == loop.ValVar && len(c.steps) > 0 && c.steps[0].name != "" {
+			if c.root == loop.ValVar && len(c.steps) > 0 && c.steps[0].isField() {
 				ref.NestedReads = append(ref.NestedReads, stepField(c.steps[0]))
 			}
 		}
 	}
 	return ref, len(ref.NestedReads) != 0
+}
+
+// PositionalDataSourceCalls returns references whose attribute is selected by
+// position through element(...) or an index of tolist(...). They are never
+// rewritten, so they are reported separately from DataSourceReferences.
+func PositionalDataSourceCalls(body *hclsyntax.Body) []DataSourceReference {
+	var refs []DataSourceReference
+	var walk func(*hclsyntax.Body)
+	walk = func(b *hclsyntax.Body) {
+		for _, attr := range b.Attributes {
+			free := make(map[int]bool)
+			for _, c := range freeChains(attr.Expr) {
+				free[c.rng.Start.Byte] = true
+			}
+			add := func(collection hclsyntax.Expression, whole hcl.Range) {
+				chain, ok := expressionChain(collection, nil)
+				if !ok || !free[chain.rng.Start.Byte] {
+					return
+				}
+				if ref, ok := dataSourceReference(chain); ok && ref.Attribute != "" {
+					ref.PositionalIndex, ref.NestedReads, ref.Range = true, nil, whole
+					refs = append(refs, ref)
+				}
+			}
+			_ = hclsyntax.VisitAll(attr.Expr, func(node hclsyntax.Node) hcl.Diagnostics {
+				switch e := node.(type) {
+				case *hclsyntax.FunctionCallExpr:
+					if e.Name == "element" && len(e.Args) > 0 {
+						add(unwrapToList(e.Args[0]), e.Range())
+					}
+				case *hclsyntax.IndexExpr:
+					if call, ok := e.Collection.(*hclsyntax.FunctionCallExpr); ok && call.Name == "tolist" {
+						add(unwrapToList(call), e.Range())
+					}
+				case *hclsyntax.RelativeTraversalExpr:
+					call, isCall := e.Source.(*hclsyntax.FunctionCallExpr)
+					if _, isIndex := e.Traversal[0].(hcl.TraverseIndex); isCall && isIndex && call.Name == "tolist" {
+						add(unwrapToList(call), e.Range())
+					}
+				}
+				return nil
+			})
+		}
+		for _, block := range b.Blocks {
+			walk(block.Body)
+		}
+	}
+	walk(body)
+	sort.SliceStable(refs, func(i, j int) bool { return refs[i].Range.Start.Byte < refs[j].Range.Start.Byte })
+	return refs
+}
+
+func unwrapToList(expr hclsyntax.Expression) hclsyntax.Expression {
+	if call, ok := expr.(*hclsyntax.FunctionCallExpr); ok && call.Name == "tolist" && len(call.Args) == 1 {
+		return call.Args[0]
+	}
+	return expr
 }
 
 // RenameDataSources renames data source declarations, renamed result fields

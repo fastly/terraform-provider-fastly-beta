@@ -328,7 +328,8 @@ var dataSourceMetaArguments = map[string]struct{}{
 }
 
 func (a *Analyzer) analyzeDataSourceReferences(state *analysisState, body *hclsyntax.Body) {
-	for _, ref := range rewrite.DataSourceReferences(body) {
+	refs := append(rewrite.DataSourceReferences(body), rewrite.PositionalDataSourceCalls(body)...)
+	for _, ref := range refs {
 		address := fmt.Sprintf("data.%s.%s", ref.Type, ref.Name)
 		if ref.Type == "fastly_datacenters" && ref.PositionalIndex {
 			state.result.Findings = append(state.result.Findings, Finding{

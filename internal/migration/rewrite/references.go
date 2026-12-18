@@ -8,6 +8,7 @@ import (
 
 	"github.com/hashicorp/hcl/v2"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
+	"github.com/zclconf/go-cty/cty"
 
 	"github.com/fastly/terraform-provider-fastly-beta/internal/migration/compatibility"
 )
@@ -147,6 +148,10 @@ type referenceStep struct {
 	name  string // empty for an index or splat
 	rng   hcl.Range
 	splat bool
+	// key is the value of a literal string index such as ["field"], and
+	// keyRange covers the characters between the quotes.
+	key      string
+	keyRange hcl.Range
 }
 
 type referenceChain struct {
@@ -164,12 +169,32 @@ func appendTraversal(chain referenceChain, traversal hcl.Traversal) (referenceCh
 		case hcl.TraverseAttr:
 			chain.steps = append(chain.steps, referenceStep{name: p.Name, rng: p.SrcRange})
 		case hcl.TraverseIndex:
-			chain.steps = append(chain.steps, referenceStep{rng: p.SrcRange})
+			chain.steps = append(chain.steps, indexStep(p))
 		default:
 			return referenceChain{}, false
 		}
 	}
 	return chain, true
+}
+
+// indexStep records the key of a literal string index when its source is
+// exactly ["key"], so the key can be read or rewritten like a field name.
+func indexStep(p hcl.TraverseIndex) referenceStep {
+	step := referenceStep{rng: p.SrcRange}
+	if p.Key.IsNull() || !p.Key.IsKnown() || p.Key.Type() != cty.String {
+		return step
+	}
+	key := p.Key.AsString()
+	if p.SrcRange.End.Byte-p.SrcRange.Start.Byte != len(key)+4 || p.SrcRange.Start.Line != p.SrcRange.End.Line {
+		return step
+	}
+	step.key = key
+	step.keyRange = p.SrcRange
+	step.keyRange.Start.Byte += 2
+	step.keyRange.Start.Column += 2
+	step.keyRange.End.Byte -= 2
+	step.keyRange.End.Column -= 2
+	return step
 }
 
 // expressionChain follows access syntax, including dynamic indexes and both

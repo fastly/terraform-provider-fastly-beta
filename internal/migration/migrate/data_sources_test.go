@@ -252,6 +252,10 @@ locals {
   names       = [for s in `+tc.ref+`.signals : s.name]
   unrelated   = [for s in var.other : s.tag_name]
   plain       = { tag_name = "kept" }.tag_name
+  by_key      = `+tc.ref+`.signals[*]["tag_name"]
+  by_key_loop = [for s in `+tc.ref+`.signals : s["tag_name"]]
+  by_key_idx  = `+tc.ref+`.signals[0]["tag_name"]
+  shadowed    = [for data in var.objects : [for s in data.fastly_ngwaf_workspace_signals.all.signals : s.tag_name]]
 }
 `)
 			result := newPlan(t, dir)
@@ -265,6 +269,10 @@ locals {
 				"{ for s in " + target + ".signals : s.reference_id => s.id if s.reference_id != \"\" }",
 				target + ".signals[0].reference_id",
 				target + ".signals[*].reference_id",
+				target + `.signals[*]["reference_id"]`,
+				"s[\"reference_id\"]]",
+				target + `.signals[0]["reference_id"]`,
+				"in data.fastly_ngwaf_workspace_signals.all.signals : s.tag_name]]",
 				"[for s in " + target + ".signals : s.name]",
 				"[for s in var.other : s.tag_name]",
 				`{ tag_name = "kept" }.tag_name`,
@@ -274,8 +282,8 @@ locals {
 				}
 			}
 			// The iterator over var.other and the object literal's key and read are unrelated.
-			if got := strings.Count(got, "tag_name"); got != 3 {
-				t.Errorf("only the three unrelated tag_name uses may remain, found %d:\n%s", got, changedFiles(result)["main.tf"])
+			if got := strings.Count(got, "tag_name"); got != 4 {
+				t.Errorf("only the four unrelated tag_name uses may remain, found %d:\n%s", got, changedFiles(result)["main.tf"])
 			}
 			requireStableAfterApply(t, dir, result)
 		})
