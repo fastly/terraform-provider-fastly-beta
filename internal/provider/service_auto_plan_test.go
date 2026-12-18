@@ -52,13 +52,8 @@ func buildResourceValue(t *testing.T, objType tftypes.Object, overrides map[stri
 	return tftypes.NewValue(objType, vals)
 }
 
-func buildBlockList(t *testing.T, attrType tftypes.Type, items []map[string]any) tftypes.Value {
+func buildBlockElements(t *testing.T, elemType tftypes.Object, items []map[string]any) []tftypes.Value {
 	t.Helper()
-
-	listType, ok := attrType.(tftypes.List)
-	require.True(t, ok, "expected tftypes.List, got %T", attrType)
-	elemType, ok := listType.ElementType.(tftypes.Object)
-	require.True(t, ok, "expected tftypes.Object element, got %T", listType.ElementType)
 
 	elems := make([]tftypes.Value, len(items))
 	for i, item := range items {
@@ -73,7 +68,71 @@ func buildBlockList(t *testing.T, attrType tftypes.Type, items []map[string]any)
 		}
 		elems[i] = tftypes.NewValue(elemType, fields)
 	}
-	return tftypes.NewValue(listType, elems)
+	return elems
+}
+
+func buildBlockList(t *testing.T, attrType tftypes.Type, items []map[string]any) tftypes.Value {
+	t.Helper()
+
+	listType, ok := attrType.(tftypes.List)
+	require.True(t, ok, "expected tftypes.List, got %T", attrType)
+	elemType, ok := listType.ElementType.(tftypes.Object)
+	require.True(t, ok, "expected tftypes.Object element, got %T", listType.ElementType)
+
+	return tftypes.NewValue(listType, buildBlockElements(t, elemType, items))
+}
+
+func buildBlockSet(t *testing.T, attrType tftypes.Type, items []map[string]any) tftypes.Value {
+	t.Helper()
+
+	setType, ok := attrType.(tftypes.Set)
+	require.True(t, ok, "expected tftypes.Set, got %T", attrType)
+	elemType, ok := setType.ElementType.(tftypes.Object)
+	require.True(t, ok, "expected tftypes.Object element, got %T", setType.ElementType)
+
+	return tftypes.NewValue(setType, buildBlockElements(t, elemType, items))
+}
+
+func buildStringMap(t *testing.T, attrType tftypes.Type, entries map[string]string) tftypes.Value {
+	t.Helper()
+
+	mapType, ok := attrType.(tftypes.Map)
+	require.True(t, ok, "expected tftypes.Map, got %T", attrType)
+	require.True(t, mapType.ElementType.Is(tftypes.String), "expected map of strings, got %s", mapType.ElementType)
+
+	vals := make(map[string]tftypes.Value, len(entries))
+	for k, v := range entries {
+		vals[k] = tftypes.NewValue(tftypes.String, v)
+	}
+	return tftypes.NewValue(mapType, vals)
+}
+
+func requireObjectSchema(t *testing.T, schemas map[string]*tfprotov6.Schema, typeName string) tftypes.Object {
+	t.Helper()
+
+	s, ok := schemas[typeName]
+	require.True(t, ok, "missing schema for %s", typeName)
+	objType, ok := s.ValueType().(tftypes.Object)
+	require.True(t, ok, "expected tftypes.Object for %s, got %T", typeName, s.ValueType())
+	return objType
+}
+
+func extractAttr(t *testing.T, root tftypes.Value, name string) tftypes.Value {
+	t.Helper()
+
+	var attrs map[string]tftypes.Value
+	require.NoError(t, root.As(&attrs))
+	val, ok := attrs[name]
+	require.True(t, ok, "missing attribute %q", name)
+	return val
+}
+
+func requireRequiresReplaceAttr(t *testing.T, got []*tftypes.AttributePath, attrName string) {
+	t.Helper()
+
+	want := tftypes.NewAttributePath().WithAttributeName(attrName)
+	require.Len(t, got, 1, "expected exactly one RequiresReplace path (%s), got %v", want, got)
+	require.True(t, got[0].Equal(want), "expected RequiresReplace path %s, got %s", want, got[0])
 }
 
 func toTFValue(t *testing.T, typ tftypes.Type, raw any) tftypes.Value {
@@ -618,5 +677,307 @@ func TestServiceComputeAutoPlanPreservesDictionaryID(t *testing.T) {
 		require.Len(t, dicts, 2)
 		require.False(t, dicts[0]["dictionary_id"].IsKnown(), "write_only change must leave dictionary_id unknown")
 		requireKnownString(t, dicts[1]["dictionary_id"], "dict-2")
+	})
+}
+
+type downstreamContainerFixture struct {
+	serviceBlock string
+	typeName     string
+	idAttr       string
+	priorID      string
+	objType      tftypes.Object
+	prior        tftypes.Value
+	config       func(t *testing.T, serviceID, containerID tftypes.Value) tftypes.Value
+}
+
+func newDownstreamContainerFixtures(t *testing.T, schemas map[string]*tfprotov6.Schema) []downstreamContainerFixture {
+	t.Helper()
+
+	const serviceID = "svc-cdn-1"
+
+	aclEntriesType := requireObjectSchema(t, schemas, "fastly_service_cdn_acl_entries")
+	dictItemsType := requireObjectSchema(t, schemas, "fastly_service_dictionary_items")
+	snippetContentType := requireObjectSchema(t, schemas, "fastly_service_dynamic_snippet_content")
+
+	return []downstreamContainerFixture{
+		{
+			serviceBlock: "acl",
+			typeName:     "fastly_service_cdn_acl_entries",
+			idAttr:       "acl_id",
+			priorID:      "acl-1",
+			objType:      aclEntriesType,
+			prior: buildResourceValue(t, aclEntriesType, map[string]tftypes.Value{
+				"id":         tftypes.NewValue(tftypes.String, serviceID+"/acl-1"),
+				"service_id": tftypes.NewValue(tftypes.String, serviceID),
+				"acl_id":     tftypes.NewValue(tftypes.String, "acl-1"),
+				"entry": buildBlockSet(t, aclEntriesType.AttributeTypes["entry"], []map[string]any{
+					{"id": "entry-1", "ip": "192.0.2.1", "subnet": 32, "negated": false, "comment": "allow"},
+				}),
+			}),
+			config: func(t *testing.T, svcID, containerID tftypes.Value) tftypes.Value {
+				t.Helper()
+
+				return buildResourceValue(t, aclEntriesType, map[string]tftypes.Value{
+					"service_id": svcID,
+					"acl_id":     containerID,
+					"entry": buildBlockSet(t, aclEntriesType.AttributeTypes["entry"], []map[string]any{
+						{"ip": "192.0.2.1", "subnet": 32, "negated": false, "comment": "allow"},
+					}),
+				})
+			},
+		},
+		{
+			serviceBlock: "dictionary",
+			typeName:     "fastly_service_dictionary_items",
+			idAttr:       "dictionary_id",
+			priorID:      "dict-1",
+			objType:      dictItemsType,
+			prior: buildResourceValue(t, dictItemsType, map[string]tftypes.Value{
+				"id":            tftypes.NewValue(tftypes.String, serviceID+"/dict-1"),
+				"service_id":    tftypes.NewValue(tftypes.String, serviceID),
+				"dictionary_id": tftypes.NewValue(tftypes.String, "dict-1"),
+				"items":         buildStringMap(t, dictItemsType.AttributeTypes["items"], map[string]string{"env": "prod"}),
+			}),
+			config: func(t *testing.T, svcID, containerID tftypes.Value) tftypes.Value {
+				t.Helper()
+
+				return buildResourceValue(t, dictItemsType, map[string]tftypes.Value{
+					"service_id":    svcID,
+					"dictionary_id": containerID,
+					"items":         buildStringMap(t, dictItemsType.AttributeTypes["items"], map[string]string{"env": "prod"}),
+				})
+			},
+		},
+		{
+			serviceBlock: "dynamic_snippet",
+			typeName:     "fastly_service_dynamic_snippet_content",
+			idAttr:       "snippet_id",
+			priorID:      "snip-1",
+			objType:      snippetContentType,
+			prior: buildResourceValue(t, snippetContentType, map[string]tftypes.Value{
+				"id":              tftypes.NewValue(tftypes.String, serviceID+"/snip-1"),
+				"service_id":      tftypes.NewValue(tftypes.String, serviceID),
+				"snippet_id":      tftypes.NewValue(tftypes.String, "snip-1"),
+				"content":         tftypes.NewValue(tftypes.String, "# dynamic vcl"),
+				"manage_snippets": tftypes.NewValue(tftypes.Bool, false),
+			}),
+			config: func(t *testing.T, svcID, containerID tftypes.Value) tftypes.Value {
+				t.Helper()
+
+				return buildResourceValue(t, snippetContentType, map[string]tftypes.Value{
+					"service_id": svcID,
+					"snippet_id": containerID,
+					"content":    tftypes.NewValue(tftypes.String, "# dynamic vcl"),
+				})
+			},
+		},
+	}
+}
+
+func newCDNAutoContainerPrior(t *testing.T, objType tftypes.Object) tftypes.Value {
+	t.Helper()
+
+	return buildResourceValue(t, objType, map[string]tftypes.Value{
+		"id":              tftypes.NewValue(tftypes.String, "svc-cdn-1"),
+		"name":            tftypes.NewValue(tftypes.String, "cdn-auto-test"),
+		"comment":         tftypes.NewValue(tftypes.String, "Managed by Terraform"),
+		"force_destroy":   tftypes.NewValue(tftypes.Bool, false),
+		"reuse":           tftypes.NewValue(tftypes.Bool, false),
+		"active_version":  tftypes.NewValue(tftypes.Number, big.NewFloat(1)),
+		"managed_version": tftypes.NewValue(tftypes.Number, big.NewFloat(1)),
+		"domain": buildBlockList(t, objType.AttributeTypes["domain"], []map[string]any{
+			{"name": "example.com", "comment": "initial"},
+		}),
+		"acl": buildBlockList(t, objType.AttributeTypes["acl"], []map[string]any{
+			{"name": "allowlist", "acl_id": "acl-1", "force_destroy": false},
+		}),
+		"dictionary": buildBlockList(t, objType.AttributeTypes["dictionary"], []map[string]any{
+			{"name": "config", "dictionary_id": "dict-1", "write_only": false, "force_destroy": true},
+		}),
+		"dynamic_snippet": buildBlockList(t, objType.AttributeTypes["dynamic_snippet"], []map[string]any{
+			{"name": "dyn_recv", "type": "recv", "priority": 100, "snippet_id": "snip-1"},
+		}),
+	})
+}
+
+func newCDNAutoContainerConfig(
+	t *testing.T,
+	objType tftypes.Object,
+	domainComment string,
+	acl, dict, dynSnippet map[string]any,
+) tftypes.Value {
+	t.Helper()
+
+	return buildResourceValue(t, objType, map[string]tftypes.Value{
+		"name": tftypes.NewValue(tftypes.String, "cdn-auto-test"),
+		"domain": buildBlockList(t, objType.AttributeTypes["domain"], []map[string]any{
+			{"name": "example.com", "comment": domainComment},
+		}),
+		"acl":             buildBlockList(t, objType.AttributeTypes["acl"], []map[string]any{acl}),
+		"dictionary":      buildBlockList(t, objType.AttributeTypes["dictionary"], []map[string]any{dict}),
+		"dynamic_snippet": buildBlockList(t, objType.AttributeTypes["dynamic_snippet"], []map[string]any{dynSnippet}),
+	})
+}
+
+func TestServiceCDNAutoDomainCommentUpdatePlansDownstreamNoOp(t *testing.T) {
+	t.Parallel()
+
+	const serviceType = "fastly_service_cdn_auto"
+	server, schemas := newProtocol6Server(t)
+	serviceObjType := requireObjectSchema(t, schemas, serviceType)
+	fixtures := newDownstreamContainerFixtures(t, schemas)
+
+	servicePrior := newCDNAutoContainerPrior(t, serviceObjType)
+	serviceConfig := newCDNAutoContainerConfig(
+		t,
+		serviceObjType,
+		"updated",
+		map[string]any{"name": "allowlist"},
+		map[string]any{"name": "config", "force_destroy": true},
+		map[string]any{"name": "dyn_recv", "type": "recv"},
+	)
+
+	serviceResp, servicePlanned := planResource(
+		t, server, serviceType, serviceObjType,
+		servicePrior, serviceConfig, proposeNewValue(t, servicePrior, serviceConfig), nil,
+	)
+	requireNoDiagErrors(t, serviceResp.Diagnostics)
+	require.Empty(t, serviceResp.RequiresReplace, "domain comment edit must update service in place")
+	require.False(t, servicePlanned.Equal(servicePrior), "domain comment edit must plan a service update")
+	requireKnownString(t, extractBlockFields(t, servicePlanned, "domain")[0]["comment"], "updated")
+	require.False(t, extractAttr(t, servicePlanned, "active_version").IsKnown(), "service update must leave active_version unknown")
+	require.False(t, extractAttr(t, servicePlanned, "managed_version").IsKnown(), "service update must leave managed_version unknown")
+
+	plannedServiceID := extractAttr(t, servicePlanned, "id")
+	requireKnownString(t, plannedServiceID, "svc-cdn-1")
+
+	for _, fx := range fixtures {
+		t.Run(fx.typeName, func(t *testing.T) {
+			t.Parallel()
+
+			plannedContainerID := extractBlockFields(t, servicePlanned, fx.serviceBlock)[0][fx.idAttr]
+			requireKnownString(t, plannedContainerID, fx.priorID)
+
+			cfg := fx.config(t, plannedServiceID, plannedContainerID)
+			resp, planned := planResource(
+				t, server, fx.typeName, fx.objType,
+				fx.prior, cfg, proposeNewValue(t, fx.prior, cfg), nil,
+			)
+			requireNoDiagErrors(t, resp.Diagnostics)
+			require.Empty(t, resp.RequiresReplace, "%s must not require replacement on unrelated service update", fx.typeName)
+			require.True(t, planned.Equal(fx.prior), "%s must plan a no-op when %s is preserved", fx.typeName, fx.idAttr)
+		})
+	}
+}
+
+func TestServiceCDNAutoUnknownContainerIDRequiresDownstreamReplace(t *testing.T) {
+	t.Parallel()
+
+	const serviceType = "fastly_service_cdn_auto"
+	server, schemas := newProtocol6Server(t)
+	serviceObjType := requireObjectSchema(t, schemas, serviceType)
+	fixtures := newDownstreamContainerFixtures(t, schemas)
+
+	t.Run("service plan leaving container ID unknown forces downstream replace", func(t *testing.T) {
+		t.Parallel()
+
+		servicePrior := newCDNAutoContainerPrior(t, serviceObjType)
+
+		cases := []struct {
+			name         string
+			acl          map[string]any
+			dict         map[string]any
+			dynSnippet   map[string]any
+			replacedType string
+		}{
+			{
+				name:         "acl rename",
+				acl:          map[string]any{"name": "allowlist_v2"},
+				dict:         map[string]any{"name": "config", "force_destroy": true},
+				dynSnippet:   map[string]any{"name": "dyn_recv", "type": "recv"},
+				replacedType: "fastly_service_cdn_acl_entries",
+			},
+			{
+				name:         "dictionary rename",
+				acl:          map[string]any{"name": "allowlist"},
+				dict:         map[string]any{"name": "config_v2", "force_destroy": true},
+				dynSnippet:   map[string]any{"name": "dyn_recv", "type": "recv"},
+				replacedType: "fastly_service_dictionary_items",
+			},
+			{
+				name:         "dictionary write_only toggle",
+				acl:          map[string]any{"name": "allowlist"},
+				dict:         map[string]any{"name": "config", "write_only": true, "force_destroy": true},
+				dynSnippet:   map[string]any{"name": "dyn_recv", "type": "recv"},
+				replacedType: "fastly_service_dictionary_items",
+			},
+			{
+				name:         "dynamic_snippet rename",
+				acl:          map[string]any{"name": "allowlist"},
+				dict:         map[string]any{"name": "config", "force_destroy": true},
+				dynSnippet:   map[string]any{"name": "dyn_recv_v2", "type": "recv"},
+				replacedType: "fastly_service_dynamic_snippet_content",
+			},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+
+				serviceConfig := newCDNAutoContainerConfig(t, serviceObjType, "initial", tc.acl, tc.dict, tc.dynSnippet)
+				serviceResp, servicePlanned := planResource(
+					t, server, serviceType, serviceObjType,
+					servicePrior, serviceConfig, proposeNewValue(t, servicePrior, serviceConfig), nil,
+				)
+				requireNoDiagErrors(t, serviceResp.Diagnostics)
+				require.Empty(t, serviceResp.RequiresReplace)
+
+				plannedServiceID := extractAttr(t, servicePlanned, "id")
+				requireKnownString(t, plannedServiceID, "svc-cdn-1")
+
+				for _, fx := range fixtures {
+					plannedContainerID := extractBlockFields(t, servicePlanned, fx.serviceBlock)[0][fx.idAttr]
+					cfg := fx.config(t, plannedServiceID, plannedContainerID)
+					resp, planned := planResource(
+						t, server, fx.typeName, fx.objType,
+						fx.prior, cfg, proposeNewValue(t, fx.prior, cfg), nil,
+					)
+					requireNoDiagErrors(t, resp.Diagnostics)
+
+					if fx.typeName == tc.replacedType {
+						require.False(t, plannedContainerID.IsKnown(), "expected %s.%s to be planned unknown", fx.serviceBlock, fx.idAttr)
+						requireRequiresReplaceAttr(t, resp.RequiresReplace, fx.idAttr)
+						require.False(t, extractAttr(t, planned, fx.idAttr).IsKnown(), "planned %s.%s must remain unknown", fx.typeName, fx.idAttr)
+						continue
+					}
+
+					requireKnownString(t, plannedContainerID, fx.priorID)
+					require.Empty(t, resp.RequiresReplace, "unaffected %s must not require replacement", fx.typeName)
+					require.True(t, planned.Equal(fx.prior), "unaffected %s must plan a no-op", fx.typeName)
+				}
+			})
+		}
+	})
+
+	t.Run("direct unknown container ID forces downstream replace", func(t *testing.T) {
+		t.Parallel()
+
+		knownServiceID := tftypes.NewValue(tftypes.String, "svc-cdn-1")
+		unknownContainerID := tftypes.NewValue(tftypes.String, tftypes.UnknownValue)
+
+		for _, fx := range fixtures {
+			t.Run(fx.typeName, func(t *testing.T) {
+				t.Parallel()
+
+				cfg := fx.config(t, knownServiceID, unknownContainerID)
+				resp, planned := planResource(
+					t, server, fx.typeName, fx.objType,
+					fx.prior, cfg, proposeNewValue(t, fx.prior, cfg), nil,
+				)
+				requireNoDiagErrors(t, resp.Diagnostics)
+				requireRequiresReplaceAttr(t, resp.RequiresReplace, fx.idAttr)
+				require.False(t, extractAttr(t, planned, fx.idAttr).IsKnown(), "planned %s.%s must remain unknown", fx.typeName, fx.idAttr)
+			})
+		}
 	})
 }

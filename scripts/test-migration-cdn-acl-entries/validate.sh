@@ -92,8 +92,69 @@ for mode in true false omitted; do
             (.["fastly_service_cdn_acl_entries.members"].values |
                 .id=="SID123/A2" and (.entry|sort_by(.id))==($entries|sort_by(.id)))
          else length==1 end)' >/dev/null
+    if [[ "$mode" == true ]]; then
+        cp service.tf unchanged-service.hcl
+        cp entries.tf unchanged-entries.hcl
+        # Unrelated service updates must keep unchanged ACL IDs known so
+        # downstream entries plan no-op instead of replacement. Never apply.
+        awk '
+            { print }
+            /^[ \t]*domain [{][ \t]*$/ { in_domain = 1; next }
+            in_domain && /^[ \t]*[}][ \t]*$/ { in_domain = 0 }
+            in_domain && /^[ \t]*name[ \t]*=/ {
+                print "    comment = \"updated\""
+                in_domain = 0
+                edited = 1
+            }
+            END { exit !edited }
+        ' unchanged-service.hcl >service.tf
+        plan domain_comment
+        jq -e --arg acl A2 '
+            (.resource_changes | length) == 2 and
+            all(.output_changes[]?; .actions == ["no-op"]) and
+            (INDEX(.resource_changes[]; .address) |
+              (.["fastly_service_cdn_auto.demo"] |
+                .change.actions == ["update"] and
+                any(.change.after.domain[]; .name == "cdn-containers-migration.example.com" and .comment == "updated") and
+                any(.change.after.acl[]; .name == "z_blocked" and .acl_id == $acl) and
+                ((.change.after_unknown.acl // []) | type == "array" and all(.[]; .acl_id != true))) and
+              (.["fastly_service_cdn_acl_entries.members"] |
+                .change.actions == ["no-op"] and
+                (.change.replace_paths // []) == [] and
+                .change.before.acl_id == $acl and
+                .change.after.acl_id == $acl and
+                .change.after_unknown.acl_id != true))' domain_comment.json >/dev/null
+        # Renaming the referenced ACL must leave its acl_id unknown and force
+        # replacement on the downstream entries resource via RequiresReplace().
+        sed 's/"z_blocked"/"z_blocked_renamed"/g' unchanged-service.hcl >service.tf
+        sed 's/"z_blocked"/"z_blocked_renamed"/g' unchanged-entries.hcl >entries.tf
+        grep -Fq '"z_blocked_renamed"' service.tf
+        grep -Fq '"z_blocked_renamed"' entries.tf
+        plan acl_rename
+        jq -e --arg acl A2 '
+            (.resource_changes | length) == 2 and
+            (INDEX(.resource_changes[]; .address) |
+              (.["fastly_service_cdn_auto.demo"] |
+                .change.actions == ["update"] and
+                ((.change.after.acl | map(.name) | index("z_blocked_renamed")) as $renamed |
+                  $renamed != null and
+                  .change.after.acl[$renamed].acl_id == null and
+                  .change.after_unknown.acl[$renamed].acl_id == true) and
+                ((.change.after.acl | map(.name) | index("a_trusted")) as $kept |
+                  $kept != null and
+                  .change.after.acl[$kept].acl_id == "A1" and
+                  .change.after_unknown.acl[$kept].acl_id != true)) and
+              (.["fastly_service_cdn_acl_entries.members"] |
+                (.change.actions | sort) == ["create", "delete"] and
+                .change.before.acl_id == $acl and
+                .change.after.acl_id == null and
+                .change.after_unknown.acl_id == true and
+                any(.change.replace_paths[]?; . == ["acl_id"])))' acl_rename.json >/dev/null
+        mv -- unchanged-service.hcl service.tf
+        mv -- unchanged-entries.hcl entries.tf
+    fi
 done
 grep -Fxq 'GET /service/SID123/acl/A2/entries' "$work/requests.log"
 awk '$1!="GET" {exit 1}' "$work/requests.log"
 [[ ! -e "$work/terraform-invoked" ]]
-echo '[INFO] Verified all three CDN ACL ownership modes, preserved entry IDs, and zero writes to the local API.'
+echo '[INFO] Verified all three CDN ACL ownership modes, preserved ACL and entry IDs across updates, replacement on ACL rename, and zero writes to the local API.'
