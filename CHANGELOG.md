@@ -6,6 +6,7 @@
 
 ### ENHANCEMENTS:
 
+- feat(migration): rename data sources that changed type (such as `fastly_compute_acls` to `fastly_acls`) together with their references, rewrite renamed result fields, and block `fastly_datacenters` lookups that index `pops` by position and arguments the target no longer accepts, leaving the project unchanged ([#299](https://github.com/fastly/terraform-provider-fastly-beta/pull/299))
 - feat(migration): generate product imports using each Fastly service instance’s existing ID, including services using `count` or `for_each` and services in supported local modules ([#293](https://github.com/fastly/terraform-provider-fastly-beta/pull/293))
 - feat(migration): support `logging_newrelicotlp` when migrating `fastly_service_compute` to `fastly_service_compute_auto`, moving `token` into `authentication` and removing the fields that have no effect on Compute ([#294](https://github.com/fastly/terraform-provider-fastly-beta/pull/294))
 - feat(backend): add IAM authentication  to `fastly_service_backend`, `fastly_service_cdn_auto` and `fastly_service_compute_auto` backends and related migrators ([#289](https://github.com/fastly/terraform-provider-fastly-beta/pull/289))
