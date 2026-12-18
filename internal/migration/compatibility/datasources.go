@@ -48,7 +48,7 @@ func (m DataSourceMapping) Rewrites(legacy string) bool {
 	return false
 }
 
-// DataSourceEntry is one row of the SDKv2 data source inventory.
+// DataSourceEntry is one row of the data source inventory.
 type DataSourceEntry struct {
 	Legacy  string
 	Class   DataSourceClass
@@ -181,7 +181,7 @@ var dataSourceEntries = []DataSourceEntry{
 	compatible("fastly_vcl_snippets", "Each snippet also reports dynamic."),
 }
 
-// DataSources returns the classification of every SDKv2 data source, sorted by name.
+// DataSources returns the classification of every data source in the audited snapshot, sorted by name.
 func (r *Registry) DataSources() []DataSourceEntry {
 	entries := append([]DataSourceEntry(nil), dataSourceEntries...)
 	sort.Slice(entries, func(i, j int) bool { return entries[i].Legacy < entries[j].Legacy })

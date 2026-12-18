@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// SDKv2 data sources that are renamed in the target provider must
+// Data sources that are renamed in the target provider must
 // be rewritten together with every expression that consumes them.
 
 func TestPlanComputeACLsDataSourceRenamesDeclarationAndReferencesAcrossFiles(t *testing.T) {
@@ -337,5 +337,57 @@ func TestPlanNGWAFAccountDataSourcesRename(t *testing.T) {
 			}
 			requireStableAfterApply(t, dir, result)
 		})
+	}
+}
+
+func TestPlanDataSourceFixtureMatchesGolden(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	legacy, err := filepath.Glob(filepath.Join("testdata", "data_sources", "legacy", "*.tf"))
+	if err != nil || len(legacy) == 0 {
+		t.Fatalf("no legacy fixtures: %v", err)
+	}
+	for _, path := range legacy {
+		source, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeConfig(t, dir, filepath.Base(path), string(source))
+	}
+	result := newPlan(t, dir)
+	if result.Blocked() {
+		t.Fatalf("blocked: %#v %#v", result.Issues, result.Analysis.Findings)
+	}
+	files := changedFiles(result)
+	expected, err := filepath.Glob(filepath.Join("testdata", "data_sources", "expected", "*.tf"))
+	if err != nil || len(expected) != len(legacy) {
+		t.Fatalf("expected one golden file per fixture: %v %v", expected, err)
+	}
+	for _, path := range expected {
+		want, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := files[filepath.Base(path)]; got != string(want) {
+			t.Errorf("%s differs from golden:\n%s", filepath.Base(path), got)
+		}
+	}
+	requireStableAfterApply(t, dir, result)
+}
+
+func TestPlanDataSourceBlockedFixtureReportsEveryProblemAndWritesNothing(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	source, err := os.ReadFile(filepath.Join("testdata", "data_sources", "blocked", "main.tf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeConfig(t, dir, "main.tf", string(source))
+	result := newPlan(t, dir)
+	if !result.Blocked() || len(result.Changes) != 0 {
+		t.Fatalf("fixture must block without edits: %#v", result)
+	}
+	if len(result.Analysis.Findings) != 1 || result.Analysis.Findings[0].Range.Start.Line != 10 {
+		t.Fatalf("only the positional pops lookup on line 10 may block; the ACL splat is compatible: %#v", result.Analysis.Findings)
 	}
 }

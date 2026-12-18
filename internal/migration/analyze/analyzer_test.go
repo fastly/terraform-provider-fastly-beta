@@ -1006,7 +1006,7 @@ data "aws_caller_identity" "unrelated" {}
 	}
 }
 
-// fastly_datacenters.pops is a list in the SDKv2 provider and a
+// fastly_datacenters.pops is a list in the configuration being migrated and a
 // set in the target. A positional lookup silently changes meaning (or fails
 // validation), so it must block with the location, the reason and a remedy.
 func TestAnalyzeDatacentersPositionalPopLookupBlocks(t *testing.T) {

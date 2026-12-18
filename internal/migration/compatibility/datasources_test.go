@@ -2,7 +2,10 @@ package compatibility
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -11,10 +14,10 @@ import (
 	fastlyprovider "github.com/fastly/terraform-provider-fastly-beta/internal/provider"
 )
 
-// auditedLegacyDataSources is the audited SDKv2 data source snapshot. Every
+// auditedDataSources is the audited data source snapshot. Every
 // entry must be classified, so adding a data source to the snapshot without
 // deciding how to migrate it fails here.
-var auditedLegacyDataSources = []string{
+var auditedDataSources = []string{
 	"fastly_ai_runtime_control_provider_connections",
 	"fastly_ai_runtime_control_providers",
 	"fastly_ai_runtime_control_virtual_keys",
@@ -106,7 +109,7 @@ func TestDataSourceInventoryClassifiesEverySnapshotEntry(t *testing.T) {
 	for _, entry := range Default().DataSources() {
 		got = append(got, entry.Legacy)
 	}
-	want := slices.Clone(auditedLegacyDataSources)
+	want := slices.Clone(auditedDataSources)
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
 		t.Fatalf("inventory differs from the audited snapshot:\n got %v\nwant %v", got, want)
@@ -174,5 +177,19 @@ func TestDataSourceMappingsMatchTargetProviderSchemas(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestDataSourceClassificationDocumentListsEveryEntry(t *testing.T) {
+	t.Parallel()
+	doc, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "design", "migration-data-sources.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range Default().DataSources() {
+		row := "| `" + entry.Legacy + "` | " + strings.ToUpper(string(entry.Class)[:1]) + string(entry.Class)[1:] + " |"
+		if !strings.Contains(string(doc), row) {
+			t.Errorf("docs/design/migration-data-sources.md is missing or misclassifies %s; expected a row starting %q", entry.Legacy, row)
+		}
 	}
 }
