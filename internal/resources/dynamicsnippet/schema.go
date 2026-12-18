@@ -15,6 +15,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
@@ -87,6 +88,9 @@ func NestedBlockSchema() schema.ListNestedBlock {
 		Description: "Dynamic VCL snippet metadata attached to this service version. This block's own `content` attribute is optional: if set, it seeds the snippet's content on creation and keeps enforcing that same configured value on every subsequent apply; leave it unset to manage all content, including the initial value, externally and on an ongoing basis via `fastly_service_dynamic_snippet_content` instead.",
 		NestedObject: schema.NestedBlockObject{
 			Attributes: CommonAttributes(),
+		},
+		PlanModifiers: []planmodifier.List{
+			service.PreserveNestedIDByName("snippet_id", nil),
 		},
 	}
 }

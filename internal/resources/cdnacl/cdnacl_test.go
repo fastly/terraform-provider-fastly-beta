@@ -4,8 +4,11 @@ import (
 	"context"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	fastly "github.com/fastly/go-fastly/v19/fastly"
 )
@@ -413,6 +416,21 @@ func TestEqual(t *testing.T) {
 			},
 			expected: false,
 		},
+		{
+			// Regression test: unlike ops.Equal (used for live API comparison, where
+			// force_destroy is irrelevant since it is never sent to the API), the
+			// top-level Equal must treat a force_destroy-only difference as a change.
+			// Otherwise servicecdnauto's Update takes its no-op branch when acl_id is
+			// preserved in the plan, overwriting force_destroy from stale prior state.
+			name: "different force_destroy is a change",
+			a: []NestedModel{
+				{Name: types.StringValue("acl_a"), ACLID: types.StringValue("id_a"), ForceDestroy: types.BoolValue(false)},
+			},
+			b: []NestedModel{
+				{Name: types.StringValue("acl_a"), ACLID: types.StringValue("id_a"), ForceDestroy: types.BoolValue(true)},
+			},
+			expected: false,
+		},
 	}
 
 	for _, tt := range tests {
@@ -499,6 +517,93 @@ func TestMatchOrder(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			result := MatchOrder(tt.items, tt.order)
 			assert.Equal(t, tt.expected, result)
+		})
+	}
+}
+
+func TestNestedBlockSchemaPreservesACLID(t *testing.T) {
+	t.Parallel()
+
+	block := NestedBlockSchema()
+	require.NotEmpty(t, block.PlanModifiers)
+
+	attrTypes := map[string]attr.Type{
+		"name":          types.StringType,
+		"acl_id":        types.StringType,
+		"force_destroy": types.BoolType,
+	}
+	objType := types.ObjectType{AttrTypes: attrTypes}
+	makeObj := func(name, id types.String, forceDestroy bool) types.Object {
+		obj, diags := types.ObjectValue(attrTypes, map[string]attr.Value{
+			"name":          name,
+			"acl_id":        id,
+			"force_destroy": types.BoolValue(forceDestroy),
+		})
+		require.False(t, diags.HasError())
+		return obj
+	}
+	makeList := func(objs ...attr.Value) types.List {
+		list, diags := types.ListValue(objType, objs)
+		require.False(t, diags.HasError())
+		return list
+	}
+
+	state := makeList(
+		makeObj(types.StringValue("acl_a"), types.StringValue("id_a"), false),
+		makeObj(types.StringValue("acl_b"), types.StringValue("id_b"), true),
+	)
+
+	tests := []struct {
+		name    string
+		plan    types.List
+		wantIDs []types.String
+	}{
+		{
+			name: "update preserves IDs including force_destroy toggle",
+			plan: makeList(
+				makeObj(types.StringValue("acl_a"), types.StringUnknown(), true),
+				makeObj(types.StringValue("acl_b"), types.StringUnknown(), false),
+			),
+			wantIDs: []types.String{types.StringValue("id_a"), types.StringValue("id_b")},
+		},
+		{
+			name: "reorder and prepend match by name",
+			plan: makeList(
+				makeObj(types.StringValue("acl_new"), types.StringUnknown(), false),
+				makeObj(types.StringValue("acl_b"), types.StringUnknown(), true),
+				makeObj(types.StringValue("acl_a"), types.StringUnknown(), false),
+			),
+			wantIDs: []types.String{types.StringUnknown(), types.StringValue("id_b"), types.StringValue("id_a")},
+		},
+		{
+			name: "rename leaves renamed ACL unknown",
+			plan: makeList(
+				makeObj(types.StringValue("acl_renamed"), types.StringUnknown(), false),
+				makeObj(types.StringValue("acl_b"), types.StringUnknown(), true),
+			),
+			wantIDs: []types.String{types.StringUnknown(), types.StringValue("id_b")},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			resp := &planmodifier.ListResponse{PlanValue: tt.plan}
+			for _, m := range block.PlanModifiers {
+				m.PlanModifyList(t.Context(), planmodifier.ListRequest{
+					StateValue: state,
+					PlanValue:  resp.PlanValue,
+				}, resp)
+			}
+			require.False(t, resp.Diagnostics.HasError())
+
+			elems := resp.PlanValue.Elements()
+			require.Len(t, elems, len(tt.wantIDs))
+			for i, want := range tt.wantIDs {
+				got := elems[i].(types.Object).Attributes()["acl_id"].(types.String)
+				assert.True(t, got.Equal(want), "elem[%d].acl_id = %s, want %s", i, got, want)
+			}
 		})
 	}
 }

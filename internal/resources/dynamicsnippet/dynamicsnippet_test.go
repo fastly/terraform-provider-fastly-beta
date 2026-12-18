@@ -5,6 +5,8 @@ import (
 
 	regularsnippet "github.com/fastly/terraform-provider-fastly-beta/internal/resources/snippet"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	fastly "github.com/fastly/go-fastly/v19/fastly"
@@ -252,5 +254,108 @@ func TestValidateDuplicateWhitespace(t *testing.T) {
 
 	if err := Validate(items); err == nil {
 		t.Fatal("expected duplicate names differing only in whitespace to return an error")
+	}
+}
+
+func TestNestedBlockSchemaPreservesSnippetID(t *testing.T) {
+	t.Parallel()
+
+	block := NestedBlockSchema()
+	if len(block.PlanModifiers) == 0 {
+		t.Fatal("expected NestedBlockSchema to register PlanModifiers")
+	}
+
+	attrTypes := map[string]attr.Type{
+		"name":       types.StringType,
+		"type":       types.StringType,
+		"priority":   types.Int64Type,
+		"content":    types.StringType,
+		"snippet_id": types.StringType,
+	}
+	objType := types.ObjectType{AttrTypes: attrTypes}
+	makeObj := func(name, typ string, priority int64, content, id types.String) types.Object {
+		obj, diags := types.ObjectValue(attrTypes, map[string]attr.Value{
+			"name":       types.StringValue(name),
+			"type":       types.StringValue(typ),
+			"priority":   types.Int64Value(priority),
+			"content":    content,
+			"snippet_id": id,
+		})
+		if diags.HasError() {
+			t.Fatalf("types.ObjectValue() failed: %v", diags)
+		}
+		return obj
+	}
+	makeList := func(objs ...attr.Value) types.List {
+		list, diags := types.ListValue(objType, objs)
+		if diags.HasError() {
+			t.Fatalf("types.ListValue() failed: %v", diags)
+		}
+		return list
+	}
+
+	state := makeList(
+		makeObj("s1", "recv", 100, types.StringNull(), types.StringValue("snip-1")),
+		makeObj("s2", "deliver", 50, types.StringValue("log \"v1\";"), types.StringValue("snip-2")),
+	)
+
+	tests := []struct {
+		name    string
+		plan    types.List
+		wantIDs []types.String
+	}{
+		{
+			name: "metadata and content changes preserve snippet_id",
+			plan: makeList(
+				makeObj("s1", "deliver", 25, types.StringNull(), types.StringUnknown()),
+				makeObj("s2", "deliver", 50, types.StringValue("log \"v2\";"), types.StringUnknown()),
+			),
+			wantIDs: []types.String{types.StringValue("snip-1"), types.StringValue("snip-2")},
+		},
+		{
+			name: "reordering preserves snippet_id by name",
+			plan: makeList(
+				makeObj("s2", "deliver", 50, types.StringValue("log \"v1\";"), types.StringUnknown()),
+				makeObj("s1", "recv", 100, types.StringNull(), types.StringUnknown()),
+			),
+			wantIDs: []types.String{types.StringValue("snip-2"), types.StringValue("snip-1")},
+		},
+		{
+			name: "new and renamed snippets including whitespace-only rename stay unknown",
+			plan: makeList(
+				makeObj(" s1 ", "recv", 100, types.StringNull(), types.StringUnknown()),
+				makeObj("s_new", "recv", 100, types.StringNull(), types.StringUnknown()),
+				makeObj("s2", "deliver", 50, types.StringNull(), types.StringUnknown()),
+			),
+			wantIDs: []types.String{types.StringUnknown(), types.StringUnknown(), types.StringValue("snip-2")},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			resp := &planmodifier.ListResponse{PlanValue: tt.plan}
+			for _, m := range block.PlanModifiers {
+				m.PlanModifyList(t.Context(), planmodifier.ListRequest{
+					StateValue: state,
+					PlanValue:  resp.PlanValue,
+				}, resp)
+			}
+			if resp.Diagnostics.HasError() {
+				t.Fatalf("PlanModifyList() returned diagnostics: %v", resp.Diagnostics)
+			}
+
+			elems := resp.PlanValue.Elements()
+			if len(elems) != len(tt.wantIDs) {
+				t.Fatalf("len(elems) = %d, want %d", len(elems), len(tt.wantIDs))
+			}
+			for i, want := range tt.wantIDs {
+				got := elems[i].(types.Object).Attributes()["snippet_id"].(types.String)
+				if !got.Equal(want) {
+					t.Errorf("elem[%d].snippet_id = %s, want %s", i, got, want)
+				}
+			}
+		})
 	}
 }
