@@ -33,7 +33,11 @@ func upgradeV0Fields(fields legacystate.Fields) string {
 	}
 	// SDKv2 stores an omitted description as "", which Read would keep.
 	fields.EmptyToNull("description")
-	if secret, ok := fields.String("secret"); ok && secret != "" {
+	secret, ok := fields.OptionalString("secret")
+	if !ok {
+		return "has a secret that can't be read"
+	}
+	if secret != "" {
 		fields.Set("secret", map[string]string{"value": secret})
 	} else {
 		fields.Set("secret", nil)

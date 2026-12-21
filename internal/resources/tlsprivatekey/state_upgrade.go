@@ -32,7 +32,11 @@ func upgradeV0Fields(fields legacystate.Fields) string {
 	if fields.IsObject("private_key") {
 		return ""
 	}
-	if pem, ok := fields.String("key_pem"); ok && pem != "" {
+	pem, ok := fields.OptionalString("key_pem")
+	if !ok {
+		return "has a key_pem that can't be read"
+	}
+	if pem != "" {
 		fields.Set("private_key", map[string]string{"pem": pem})
 	} else {
 		fields.Set("private_key", nil)

@@ -127,6 +127,15 @@ func TestLegacyObjectStorageAccessKeyStateUpgrade(t *testing.T) {
 	}
 }
 
+func TestLegacyObjectStorageAccessKeyImportedStateHasNoSecret(t *testing.T) {
+	attrs := upgradeLegacyState(t, "fastly_object_storage_access_keys", `{
+		"id": "AKID", "access_key_id": "AKID", "description": "ci", "permission": "read-only-objects"
+	}`)
+	if !attrs["authentication"].IsNull() {
+		t.Fatal("an access key without a legacy secret must have a null authentication object")
+	}
+}
+
 func TestLegacyObjectStorageAccessKeyStateKeepsBuckets(t *testing.T) {
 	attrs := upgradeLegacyState(t, "fastly_object_storage_access_keys", `{
 		"id": "AKID", "access_key_id": "AKID", "buckets": ["a", "b"],
@@ -352,6 +361,13 @@ func TestSameNameUpgradeErrorsDoNotExposeSecrets(t *testing.T) {
 		"private key without an ID":           {"fastly_tls_private_key", `{"key_pem": "PEMSECRET"}`, "PEMSECRET"},
 		"integration with a malformed config": {"fastly_integration", `{"id": "int-id", "type": "datadog", "config": "APIKEYSECRET"}`, "APIKEYSECRET"},
 		"tsig key with a mistyped attribute":  {"fastly_tsig_key", `{"id": "tsig-id", "name": ["TSIGNAME"], "secret": "TSIGSECRET"}`, "TSIGSECRET"},
+		"access key with an undecodable secret": {"fastly_object_storage_access_keys", `{
+			"id": "AKID", "access_key_id": "AKID", "description": "ci", "permission": "read-only-objects",
+			"secret_key": {"value": "S3SECRET"}}`, "S3SECRET"},
+		"tsig key with an undecodable secret": {"fastly_tsig_key", `{
+			"id": "tsig-id", "name": "transfer", "algorithm": "hmac-sha256", "secret": ["TSIGSECRET"]}`, "TSIGSECRET"},
+		"private key with an undecodable key_pem": {"fastly_tls_private_key", `{
+			"id": "key-id", "name": "example", "key_pem": ["PEMSECRET"]}`, "PEMSECRET"},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {

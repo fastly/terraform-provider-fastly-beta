@@ -34,8 +34,13 @@ func upgradeV0Fields(fields legacystate.Fields) string {
 	}
 
 	// The secret is only returned on create, so losing it here is permanent.
+	// An imported key has none.
+	secret, ok := fields.OptionalString("secret_key")
+	if !ok {
+		return "has a secret_key that can't be read"
+	}
 	var auth map[string]string
-	if secret, ok := fields.String("secret_key"); ok && secret != "" {
+	if secret != "" {
 		auth = map[string]string{"secret_key": secret}
 	}
 	fields.Set("authentication", auth)

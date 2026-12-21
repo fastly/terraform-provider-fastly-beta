@@ -1,6 +1,7 @@
 package legacystate
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 
@@ -63,6 +64,19 @@ func (f Fields) String(name string) (value string, ok bool) {
 		return "", false
 	}
 	return *s, true
+}
+
+// OptionalString returns the string stored under name, or "" when the key is
+// missing or null. ok is false when the value is present but isn't a string.
+func (f Fields) OptionalString(name string) (value string, ok bool) {
+	raw, present := f[name]
+	if !present || string(bytes.TrimSpace(raw)) == "null" {
+		return "", true
+	}
+	if json.Unmarshal(raw, &value) != nil {
+		return "", false
+	}
+	return value, true
 }
 
 // IsObject reports whether name holds a JSON object.
