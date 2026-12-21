@@ -21,7 +21,8 @@ type Fields map[string]json.RawMessage
 func UpgradeV0JSON(ctx context.Context, req resource.UpgradeStateRequest, resp *resource.UpgradeStateResponse, typeName, importWith string, reshape func(Fields) string) {
 	fail := func(problem string) {
 		resp.Diagnostics.AddError("Cannot upgrade "+typeName+" state", "This `"+typeName+"` state "+problem+
-			". Remove it from state with a `removed` block (`lifecycle { destroy = false }`) or `terraform state rm`, then import it with "+
+			". Back up the state first: secrets in it can't be read back after import. "+
+			"Then remove it from state with a `removed` block (`lifecycle { destroy = false }`) or `terraform state rm`, and import it with "+
 			importWith+".")
 	}
 

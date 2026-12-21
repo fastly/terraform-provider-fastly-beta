@@ -67,3 +67,73 @@ output "secret_key" {
 		t.Fatalf("findings do not mention secret_key:\n%s", joined)
 	}
 }
+
+// The SDKv2 provider can't upgrade this state, so a legacy pin must move to
+// the target provider even when the module has no service.
+func TestPlanSameNameUpgradeMigratesLegacyProvider(t *testing.T) {
+	t.Parallel()
+	const legacyProvider = `terraform {
+  required_providers {
+    fastly = {
+      source  = "fastly/fastly"
+      version = "~> 10.0"
+    }
+  }
+}
+
+provider "fastly" {
+  api_key = var.token
+}
+`
+	for name, resource := range map[string]string{
+		"object storage access key": `resource "fastly_object_storage_access_keys" "ci" {
+  description = "ci"
+  permission  = "read-only-objects"
+}
+`,
+		"AI Runtime Control provider connection": `resource "fastly_ai_runtime_control_provider_connection" "openai" {
+  name     = "openai"
+  api_key  = var.openai_key
+  base_url = "https://api.openai.com"
+  models   = ["gpt-4o"]
+}
+`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			writeConfig(t, dir, ".terraform.lock.hcl", lock106)
+			writeConfig(t, dir, "main.tf", legacyProvider+"\n"+resource)
+
+			result := newPlan(t, dir)
+			if result.Blocked() {
+				t.Fatalf("preview blocked: %#v (preflight: %#v)", result.Issues, result.Analysis.Findings)
+			}
+			got := changedFile(t, result, "main.tf")
+			for _, want := range []string{`version = ">= 20.0.0"`, "api_token = var.token"} {
+				if !strings.Contains(got, want) {
+					t.Errorf("main.tf is missing %q:\n%s", want, got)
+				}
+			}
+			if strings.Contains(got, "~> 10.0") {
+				t.Errorf("main.tf kept the legacy provider pin:\n%s", got)
+			}
+		})
+	}
+}
+
+func TestPlanSameNameUpgradeAddsNoProviderRequirement(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeConfig(t, dir, ".terraform.lock.hcl", lock106)
+	writeConfig(t, dir, "main.tf", `resource "fastly_object_storage_access_keys" "ci" {
+  description = "ci"
+  permission  = "read-only-objects"
+}
+`)
+
+	result := newPlan(t, dir)
+	if result.Blocked() || len(result.Changes) != 0 {
+		t.Fatalf("a module that may already use the target provider changed: %#v", result)
+	}
+}

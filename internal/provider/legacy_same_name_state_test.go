@@ -248,7 +248,7 @@ func TestLegacyCustomDashboardStateUpgrade(t *testing.T) {
 
 func TestFrameworkCustomDashboardV0StateKeepsKeys(t *testing.T) {
 	attrs := upgradeLegacyState(t, "fastly_custom_dashboard", `{
-		"id": "dash-id", "name": "Overview", "description": null,
+		"id": "dash-id", "name": "Overview", "description": "",
 		"dashboard_item": [{
 			"key": "my-key", "id": "api-id", "title": "Requests", "subtitle": "All", "span": 4,
 			"data_source": [{"type": "stats.edge", "config": [{"metrics": ["requests"]}]}],
@@ -265,6 +265,9 @@ func TestFrameworkCustomDashboardV0StateKeepsKeys(t *testing.T) {
 	}
 	if got, _ := stringAttr(t, item, "key"); got != "my-key" {
 		t.Fatalf("key = %q, want the Framework key unchanged", got)
+	}
+	if got, ok := stringAttr(t, attrs, "description"); !ok || got != "" {
+		t.Fatal("an explicit empty Framework description must stay empty")
 	}
 }
 
@@ -342,7 +345,8 @@ func TestSameNameUpgradeErrorsDoNotExposeSecrets(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			diags := upgradeLegacyStateDiagnostics(t, tt.typeName, tt.raw)
 			assertNoSecretInDiagnostics(t, diags, tt.secret)
-			if !strings.Contains(diags[0].Detail, "terraform state rm") || !strings.Contains(diags[0].Detail, "import") {
+			if !strings.Contains(diags[0].Detail, "Back up the state first") ||
+				!strings.Contains(diags[0].Detail, "terraform state rm") || !strings.Contains(diags[0].Detail, "import") {
 				t.Fatalf("diagnostic has no recovery steps: %s", diags[0].Detail)
 			}
 		})

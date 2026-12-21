@@ -31,7 +31,6 @@ func upgradeV0Fields(fields legacystate.Fields) string {
 	if id, _ := fields.String("id"); id == "" {
 		return "has no dashboard ID"
 	}
-	fields.EmptyToNull("description")
 
 	raw, ok := fields["dashboard_item"]
 	if !ok || string(raw) == "null" {
@@ -43,10 +42,12 @@ func upgradeV0Fields(fields legacystate.Fields) string {
 	if dec.Decode(&items) != nil {
 		return "has dashboard items that can't be read"
 	}
+	sdkv2 := false
 	for _, item := range items {
 		if _, framework := item["key"]; framework {
 			continue
 		}
+		sdkv2 = true
 		id, _ := item["id"].(string)
 		if id == "" {
 			return "has a dashboard item without an ID"
@@ -61,6 +62,11 @@ func upgradeV0Fields(fields legacystate.Fields) string {
 				}
 			}
 		}
+	}
+	// SDKv2 stores an omitted description as "". Only items without a key
+	// identify SDKv2 state, so Framework state keeps an explicit "".
+	if sdkv2 {
+		fields.EmptyToNull("description")
 	}
 	fields.Set("dashboard_item", items)
 	return ""
