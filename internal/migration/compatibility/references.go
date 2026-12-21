@@ -87,12 +87,25 @@ func (r *Registry) ReferenceAttribute(sourceType, targetType, name string) (stri
 	return path, path != "" && !strings.Contains(path, ".")
 }
 
+// reshapedComputedOutputs lists computed outputs that a state upgrade moves
+// into a nested object on a resource that keeps its type name. They never
+// appear in configuration, so no attribute rule covers them.
+var reshapedComputedOutputs = map[string][]string{
+	"fastly_object_storage_access_keys": {"authentication.secret_key"},
+}
+
 // ReshapedOutput reports whether path is the target of a verified automatic
 // object reshape on a resource that keeps its type name, such as
 // authentication.access_token. References already written in that target
 // shape need no further rewriting.
 func (r *Registry) ReshapedOutput(sourceType, targetType, path string) bool {
-	if sourceType != targetType || !strings.HasPrefix(sourceType, "fastly_ai_runtime_control_") {
+	if sourceType != targetType {
+		return false
+	}
+	if slices.Contains(reshapedComputedOutputs[sourceType], path) {
+		return true
+	}
+	if !strings.HasPrefix(sourceType, "fastly_ai_runtime_control_") {
 		return false
 	}
 	for _, rule := range r.All() {

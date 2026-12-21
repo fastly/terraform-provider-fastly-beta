@@ -68,6 +68,33 @@ output "secret_key" {
 	}
 }
 
+func TestPlanObjectStorageAccessKeysKeepsCorrectedSecretReference(t *testing.T) {
+	t.Parallel()
+	const reference = "fastly_object_storage_access_keys.ci.authentication.secret_key"
+	dir := t.TempDir()
+	writeConfig(t, dir, ".terraform.lock.hcl", lock106)
+	writeConfig(t, dir, "main.tf", `resource "fastly_object_storage_access_keys" "ci" {
+  description = "ci"
+  permission  = "read-only-objects"
+}
+
+output "secret_key" {
+  value     = `+reference+`
+  sensitive = true
+}
+`)
+
+	result := newPlan(t, dir)
+	if result.Blocked() {
+		t.Fatalf("preview blocked: %#v (preflight: %#v)", result.Issues, result.Analysis.Findings)
+	}
+	for _, change := range result.Changes {
+		if change.Path == "main.tf" && !strings.Contains(string(change.After), "value     = "+reference) {
+			t.Fatalf("the corrected reference was rewritten:\n%s", change.After)
+		}
+	}
+}
+
 // The SDKv2 provider can't upgrade this state, so a legacy pin must move to
 // the target provider even when the module has no service.
 func TestPlanSameNameUpgradeMigratesLegacyProvider(t *testing.T) {
