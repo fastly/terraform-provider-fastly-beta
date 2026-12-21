@@ -251,7 +251,10 @@ edits them in place and adds no `moved` block. The provider upgrades the
 legacy state on the next plan, keeping the virtual key access token, which
 can't be retrieved again.
 
-- `api_key` moves into `authentication = { api_key = ... }`.
+- `api_key` moves into `authentication = { api_key = ... }`. The IAM credential
+  fields added in 10.6.0 (`customer_role_arn`, `pool_id`, `workload_provider_id`,
+  `service_account_email`, `project_id`, `project_number`) move into the same
+  object. `auth_type` and `region` stay at the top level.
 - `model` is removed from virtual keys.
 - References to `access_token` become `authentication.access_token`.
 
@@ -259,6 +262,29 @@ References to `model`, `rpm_limit`, or `tpm_limit` block the plan: `model` no
 longer exists, and an unset legacy limit is `0` but reads as null. A
 `fastly_ai_runtime_control_virtual_keys` data source that sets `model` also
 blocks the plan, because dropping the filter would return more keys.
+
+## Other resources that keep their type names
+
+The provider upgrades SDKv2 state for these resources in place on the next
+plan, keeping values that can't be read back from the API:
+
+| Resource | State upgrade | Configuration |
+| --- | --- | --- |
+| `fastly_object_storage_access_keys` | `secret_key` moves into `authentication` | Unchanged. References to `secret_key` block the plan. |
+| `fastly_tsig_key` | `secret` becomes `secret = { value = ... }` | Manual: the plan stops with the change to make. |
+| `fastly_tls_private_key` | `key_pem` becomes `private_key = { pem = ... }` | Manual |
+| `fastly_custom_dashboard` | Each item's `id` also becomes its `key` | Manual: rename item `id` to `key` and remove `visualization.type`. |
+| `fastly_integration` | Secret `config` entries move into `authentication` | Manual |
+
+For `fastly_integration`, only the known non-secret entries stay in `config`:
+`site` (Datadog), `baseurl`, `username`, `projectkey` and `issuetype` (Jira),
+`address` (mailing list) and `account` (New Relic). Every other entry moves to
+`authentication`, so an unrecognized secret is never shown in plan output.
+
+The explicit `fastly_service_compute` resource rejects SDKv2
+`fastly_service_compute` state, because the SDKv2 resource managed the whole
+service configuration. Migrate it to `fastly_service_compute_auto`, or remove
+it from state and import it by service ID to manage only the service.
 
 ## Logging TLS and mixed authentication migration
 
