@@ -21,10 +21,11 @@ so a mapping can't be enabled unless the target data source and every mapped att
 - A `data` block that sets an argument the target does not accept is blocked.
 - A read of a result attribute that is not verified on a renamed data source is blocked.
 - Order-changing lists: `fastly_datacenters` `pops` is a set in the target, so it has no stable order,
-  and `fastly_ngwaf_account_signals` and `fastly_ngwaf_workspace_signals` return `signals` sorted by ID
-  instead of in API order. Anything that depends on the order of these lists is blocked, whether the list
-  is read directly, through a local that is exactly the attribute (or `tolist(...)` of it), or through
-  `self` in a postcondition. Only these uses are accepted:
+  and `fastly_ngwaf_account_signals`, `fastly_ngwaf_workspace_signals`, `fastly_ngwaf_account_rules`
+  (`rules`) and `fastly_ngwaf_account_lists` (`lists`) return their list sorted by ID instead of in API
+  order. Anything that depends on the order of these lists is blocked, whether the list is read directly,
+  through a local that is exactly the attribute (or `tolist(...)` of it, with or without a `count` or
+  `for_each` instance selector), or through `self` in a postcondition. Only these uses are accepted:
   - passing the list on unchanged, as a value or an argument;
   - `length`, `toset`, `contains`, `one` and `sort`;
   - a splat (`pops[*].code`) and `tolist`;
@@ -55,7 +56,8 @@ so a mapping can't be enabled unless the target data source and every mapped att
   depends on its value needs a manual review.
 - Fields renamed inside a result (`tag_name` to `reference_id`) are rewritten when they are read
   directly (`signals[*].tag_name`), through a `for` expression iterator, through the iterator of a
-  `dynamic` block (`rule.value.tag_name`), or through `self` inside the data block's own conditions. A
+  `dynamic` block (`rule.value.tag_name`), through `self` inside the data block's own conditions, or
+  through a local that is exactly the attribute (`[for s in local.signals : s.tag_name]`). A
   value that is first passed through a local, a variable or a module output and read later is not
   detected; `terraform validate` reports it as an unsupported attribute.
 

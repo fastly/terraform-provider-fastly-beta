@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
@@ -536,6 +537,7 @@ func dataSourceRenames(registry *compatibility.Registry, snapshots map[string][]
 	}
 	sort.Strings(files)
 	forEach := make(map[string]map[string]bool)
+	aliases := make(map[string]map[string]rewrite.DataSourceReference)
 	for _, file := range files {
 		if !strings.HasSuffix(file, ".tf") {
 			continue
@@ -552,11 +554,25 @@ func dataSourceRenames(registry *compatibility.Registry, snapshots map[string][]
 			forEach[dir][name] = true
 		}
 	}
+	for _, file := range files {
+		if !strings.HasSuffix(file, ".tf") {
+			continue
+		}
+		body, diags := hclsyntax.ParseConfig(snapshots[file], file, hcl.InitialPos)
+		if diags.HasErrors() {
+			continue
+		}
+		dir := filepath.Dir(file)
+		if aliases[dir] == nil {
+			aliases[dir] = make(map[string]rewrite.DataSourceReference)
+		}
+		maps.Copy(aliases[dir], rewrite.DataSourceLocalAliases(body.Body.(*hclsyntax.Body), forEach[dir]))
+	}
 	var edits []rewrite.Edit
 	for _, file := range files {
 		for legacy := range mappings {
 			if bytes.Contains(snapshots[file], []byte(legacy)) {
-				edits = append(edits, rewrite.RenameDataSources{File: file, Mappings: mappings, ForEach: forEach[filepath.Dir(file)]})
+				edits = append(edits, rewrite.RenameDataSources{File: file, Mappings: mappings, ForEach: forEach[filepath.Dir(file)], Aliases: aliases[filepath.Dir(file)]})
 				break
 			}
 		}

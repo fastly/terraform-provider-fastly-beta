@@ -429,6 +429,14 @@ var orderChangingLists = map[string]orderChangingList{
 		attribute: "signals", change: "the target provider returns signals sorted by ID, not in API order",
 		selectedBy: "ID", lookup: "signal if signal.id == \"<signal id>\"", keyVariable: "signal",
 	},
+	"fastly_ngwaf_account_rules": {
+		attribute: "rules", change: "the target provider returns rules sorted by ID, not in API order",
+		selectedBy: "ID", lookup: "rule if rule.id == \"<rule id>\"", keyVariable: "rule",
+	},
+	"fastly_ngwaf_account_lists": {
+		attribute: "lists", change: "the target provider returns lists sorted by ID, not in API order",
+		selectedBy: "ID", lookup: "list if list.id == \"<list id>\"", keyVariable: "list",
+	},
 	"fastly_ngwaf_workspace_signals": {
 		attribute: "signals", change: "the target provider returns signals sorted by ID, not in API order",
 		selectedBy: "ID", lookup: "signal if signal.id == \"<signal id>\"", keyVariable: "signal",
@@ -453,8 +461,7 @@ func (o orderChangingList) finding(address string, ref rewrite.DataSourceReferen
 }
 
 func (a *Analyzer) analyzeDataSourceReferences(state *analysisState, body *hclsyntax.Body, forEach map[string]bool, aliases map[string]rewrite.DataSourceReference) {
-	refs := append(rewrite.DataSourceReferences(body, forEach), rewrite.DataSourceCallReads(body, forEach)...)
-	refs = append(refs, rewrite.DataSourceLocalReads(body, aliases)...)
+	refs := append(rewrite.DataSourceReferences(body, forEach, aliases), rewrite.DataSourceCallReads(body, forEach, aliases)...)
 	first := len(state.result.Findings)
 	defer func() { a.analyzeOrderDependentUses(state, body, forEach, aliases, first) }()
 	for _, ref := range refs {
@@ -464,6 +471,9 @@ func (a *Analyzer) analyzeDataSourceReferences(state *analysisState, body *hclsy
 			continue
 		}
 		mapping, ok := a.registry.DataSourceMapping(ref.Type)
+		if ok && ref.Alias && ref.Attribute != "" {
+			ok = len(mapping.RemovedFields[ref.Attribute]) != 0
+		}
 		if ok && ref.Attribute != "" {
 			if removed := mapping.RemovedFields[ref.Attribute]; len(removed) != 0 {
 				if field, read := removedFieldRead(ref, removed); read {

@@ -1117,3 +1117,211 @@ output "used" {
 		})
 	}
 }
+
+func TestPlanAccountRulesAndListsOrderDependentReadsBlock(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct{ declaration, attribute, expr string }{
+		"rules index":      {"fastly_ngwaf_account_rules", "rules", "data.fastly_ngwaf_account_rules.all.rules[0].id"},
+		"rules element":    {"fastly_ngwaf_account_rules", "rules", "element(data.fastly_ngwaf_account_rules.all.rules, 0).id"},
+		"rules slice":      {"fastly_ngwaf_account_rules", "rules", "slice(data.fastly_ngwaf_account_rules.all.rules, 0, 1)"},
+		"rules key":        {"fastly_ngwaf_account_rules", "rules", "[for i, r in data.fastly_ngwaf_account_rules.all.rules : r.id if i == 0]"},
+		"lists index":      {"fastly_ngwaf_account_lists", "lists", "data.fastly_ngwaf_account_lists.all.lists[0].id"},
+		"lists tolist":     {"fastly_ngwaf_account_lists", "lists", "tolist(data.fastly_ngwaf_account_lists.all.lists)[0].id"},
+		"lists reverse":    {"fastly_ngwaf_account_lists", "lists", "reverse(data.fastly_ngwaf_account_lists.all.lists)"},
+		"lists whole item": {"fastly_ngwaf_account_lists", "lists", "data.fastly_ngwaf_account_lists.all.lists[0]"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			writeConfig(t, dir, "main.tf", `data "`+tc.declaration+`" "all" {}
+
+output "first" {
+  value = `+tc.expr+`
+}
+`)
+			before := readConfigFiles(t, dir)
+			result := newPlan(t, dir)
+			if !result.Blocked() || len(result.Changes) != 0 {
+				t.Fatalf("must block: %#v", result)
+			}
+			var found bool
+			for _, finding := range result.Analysis.Findings {
+				if finding.Range.Start.Line == 4 && strings.Contains(finding.Message, "sorted by ID") {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("no ID-order finding at main.tf:4: %#v", result.Analysis.Findings)
+			}
+			if after := readConfigFiles(t, dir); !mapsEqual(before, after) {
+				t.Fatalf("planning modified the project:\n%v\n%v", before, after)
+			}
+		})
+	}
+}
+
+func TestPlanAccountRulesAndListsOrderIndependentReadsMigrate(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeConfig(t, dir, "main.tf", `data "fastly_ngwaf_account_rules" "all" {}
+
+data "fastly_ngwaf_account_lists" "all" {}
+
+output "ids" {
+  value = [for r in data.fastly_ngwaf_account_rules.all.rules : r.id]
+}
+
+output "count" {
+  value = length(data.fastly_ngwaf_account_lists.all.lists)
+}
+
+output "named" {
+  value = one([for l in data.fastly_ngwaf_account_lists.all.lists : l if l.name == "allow"])
+}
+`)
+	result := newPlan(t, dir)
+	if result.Blocked() {
+		t.Fatalf("blocked: %#v %#v", result.Issues, result.Analysis.Findings)
+	}
+	got := changedFiles(result)["main.tf"]
+	for _, want := range []string{`data "fastly_ngwaf_rules" "all"`, `data "fastly_ngwaf_lists" "all"`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	requireStableAfterApply(t, dir, result)
+}
+
+func TestPlanLocalAliasOfInstancedDataSourceBlocksPositionalReads(t *testing.T) {
+	t.Parallel()
+	for name, instance := range map[string]struct{ arguments, selector string }{
+		"count":    {"count = 1", "[0]"},
+		"for_each": {`for_each = toset(["a"])`, `["a"]`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			writeConfig(t, dir, "main.tf", `data "fastly_datacenters" "all" {
+  `+instance.arguments+`
+}
+
+locals {
+  pops = data.fastly_datacenters.all`+instance.selector+`.pops
+}
+
+output "count" {
+  value = length(local.pops)
+}
+
+output "first_code" {
+  value = local.pops[0].code
+}
+
+output "sliced" {
+  value = slice(data.fastly_datacenters.all`+instance.selector+`.pops, 0, 3)
+}
+`)
+			before := readConfigFiles(t, dir)
+			result := newPlan(t, dir)
+			if !result.Blocked() || len(result.Changes) != 0 {
+				t.Fatalf("must block: %#v", result)
+			}
+			lines := make(map[int]bool)
+			for _, finding := range result.Analysis.Findings {
+				lines[finding.Range.Start.Line] = true
+			}
+			if !lines[14] || !lines[18] || lines[10] {
+				t.Fatalf("want findings at lines 14 and 18 only (not the length at line 10): %#v", result.Analysis.Findings)
+			}
+			if after := readConfigFiles(t, dir); !mapsEqual(before, after) {
+				t.Fatalf("planning modified the project:\n%v\n%v", before, after)
+			}
+		})
+	}
+}
+
+func TestPlanLocalAliasOfSignalsRenamesFieldReads(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct{ declaration, ref, target string }{
+		"account":   {"fastly_ngwaf_account_signals", "data.fastly_ngwaf_account_signals.all.signals", "data.fastly_ngwaf_signals.all.signals"},
+		"workspace": {"fastly_ngwaf_workspace_signals", "data.fastly_ngwaf_workspace_signals.all.signals", "data.fastly_ngwaf_workspace_signals.all.signals"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			writeConfig(t, dir, "main.tf", `data "`+tc.declaration+`" "all" {}
+
+locals {
+  signals = `+tc.ref+`
+  listed  = tolist(`+tc.ref+`)
+}
+
+output "iterator" {
+  value = [for s in local.signals : s.tag_name]
+}
+
+output "object" {
+  value = { for s in local.signals : s.tag_name => s.id if s.tag_name != "" }
+}
+
+output "splat" {
+  value = local.signals[*].tag_name
+}
+
+output "quoted" {
+  value = [for s in local.signals : s["tag_name"]]
+}
+
+output "one" {
+  value = one(local.signals).tag_name
+}
+
+output "listed" {
+  value = [for s in local.listed : s.tag_name]
+}
+
+output "kept" {
+  value = [for s in local.signals : s.name]
+}
+
+output "unrelated" {
+  value = [for s in var.other : s.tag_name]
+}
+
+resource "null_resource" "rules" {
+  dynamic "rule" {
+    for_each = local.signals
+    content {
+      name = rule.value.tag_name
+    }
+  }
+}
+`)
+			result := newPlan(t, dir)
+			if result.Blocked() {
+				t.Fatalf("blocked: %#v %#v", result.Issues, result.Analysis.Findings)
+			}
+			got := changedFiles(result)["main.tf"]
+			for _, want := range []string{
+				"signals = " + tc.target,
+				"[for s in local.signals : s.reference_id]",
+				"{ for s in local.signals : s.reference_id => s.id if s.reference_id != \"\" }",
+				"local.signals[*].reference_id",
+				`s["reference_id"]]`,
+				"one(local.signals).reference_id",
+				"[for s in local.listed : s.reference_id]",
+				"[for s in local.signals : s.name]",
+				"[for s in var.other : s.tag_name]",
+				"name = rule.value.reference_id",
+			} {
+				if !strings.Contains(got, want) {
+					t.Errorf("missing %q in:\n%s", want, got)
+				}
+			}
+			if count := strings.Count(got, "tag_name"); count != 1 {
+				t.Errorf("only the unrelated tag_name may remain, found %d:\n%s", count, got)
+			}
+			requireStableAfterApply(t, dir, result)
+		})
+	}
+}
