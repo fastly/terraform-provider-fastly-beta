@@ -119,8 +119,11 @@ func TestLegacyObjectStorageAccessKeyStateUpgrade(t *testing.T) {
 	if got := nestedString(t, attrs, "authentication", "secret_key"); got != "s3cr3t" {
 		t.Fatalf("authentication.secret_key = %q", got)
 	}
-	if !attrs["buckets"].IsNull() {
-		t.Fatal("an empty legacy bucket list must become null, or the next plan replaces the key")
+	// SDKv2 stores [] only for an explicit empty list, which must match the
+	// configuration, or the next plan replaces the key.
+	var buckets []tftypes.Value
+	if err := attrs["buckets"].As(&buckets); err != nil || buckets == nil || len(buckets) != 0 {
+		t.Fatal("an empty legacy bucket list must stay an empty list")
 	}
 }
 

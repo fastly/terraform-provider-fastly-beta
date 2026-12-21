@@ -24,7 +24,8 @@ func FlattenToModel(ctx context.Context, i *fastly.Integration, prior Model) (Mo
 		Description:    prior.Description,
 		Authentication: prior.Authentication,
 	}
-	if i.Description != nil {
+	// The API returns "" for an unset description, which must stay null.
+	if i.Description != nil && (*i.Description != "" || !prior.Description.IsNull()) {
 		m.Description = types.StringValue(*i.Description)
 	}
 

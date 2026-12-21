@@ -2,7 +2,6 @@ package objectstorageaccesskey
 
 import (
 	"context"
-	"encoding/json"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 
@@ -43,13 +42,6 @@ func upgradeV0Fields(fields legacystate.Fields) string {
 
 	if accessKeyID, _ := fields.String("access_key_id"); accessKeyID == "" {
 		fields.Set("access_key_id", id)
-	}
-
-	// SDKv2 treats an empty list like an omitted one. A stored [] would
-	// otherwise plan a replacement, which issues a new secret.
-	var buckets []string
-	if json.Unmarshal(fields["buckets"], &buckets) == nil && buckets != nil && len(buckets) == 0 {
-		fields.Set("buckets", nil)
 	}
 	return ""
 }

@@ -150,6 +150,23 @@ func TestFlattenToModel_descriptionReturnedByAPIOverridesPrior(t *testing.T) {
 	assert.Equal(t, "fresh from API", m.Description.ValueString())
 }
 
+func TestFlattenToModel_emptyDescriptionFromAPI(t *testing.T) {
+	i := &fastly.Integration{
+		ID:          new("int-id"),
+		Name:        new("my integration"),
+		Type:        new(fastly.IntegrationTypeOpsGenie),
+		Description: new(""),
+	}
+
+	m, diags := FlattenToModel(context.Background(), i, Model{Description: types.StringNull()})
+	require.False(t, diags.HasError())
+	assert.True(t, m.Description.IsNull(), "an unset description must stay null")
+
+	m, diags = FlattenToModel(context.Background(), i, Model{Description: types.StringValue("")})
+	require.False(t, diags.HasError())
+	assert.Equal(t, types.StringValue(""), m.Description, "an explicit empty description must stay empty")
+}
+
 func TestFlattenToModel_nilRemoteConfigKeepsPrior(t *testing.T) {
 	prior := Model{Config: mustMap(t, "apikey", "still-here")}
 

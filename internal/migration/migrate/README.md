@@ -266,7 +266,10 @@ blocks the plan, because dropping the filter would return more keys.
 ## Other resources that keep their type names
 
 The provider upgrades SDKv2 state for these resources in place on the next
-plan, keeping values that can't be read back from the API:
+plan, keeping values that can't be read back from the API. The first plan can
+show an in-place update with no attribute changes for `fastly_tsig_key` and
+`fastly_integration`: it only changes which values are marked sensitive and
+changes nothing in Fastly.
 
 | Resource | State upgrade | Configuration |
 | --- | --- | --- |

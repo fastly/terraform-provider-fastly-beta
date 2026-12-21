@@ -1,9 +1,12 @@
 package acceptancetests
 
 import (
+	"context"
 	"encoding/base64"
 	"fmt"
 	"os"
+	"reflect"
+	"sort"
 	"strings"
 	"testing"
 
@@ -24,6 +27,86 @@ func configSameNameUpgrade(blockPath, name, tsigSecret, keyPEM, datadogKey, jira
 		"DATADOG_KEY": datadogKey,
 		"JIRA_TOKEN":  jiraToken,
 	})
+}
+
+// expectNoPlannedAttributeChanges fails with every changed attribute path, so
+// a failure shows what would change. Strings are reported only as null, empty,
+// or their length, so secrets never appear in test output.
+//
+// An update that changes no values and only which values are marked sensitive
+// is allowed: SDKv2 marked a whole attribute, such as the TSIG key secret, where
+// the target marks a nested value. Terraform records that in state without
+// calling the provider.
+type expectNoPlannedAttributeChanges struct{}
+
+func (expectNoPlannedAttributeChanges) CheckPlan(_ context.Context, req plancheck.CheckPlanRequest, resp *plancheck.CheckPlanResponse) {
+	var problems []string
+	for _, rc := range req.Plan.ResourceChanges {
+		if rc.Change == nil || rc.Change.Actions.NoOp() {
+			continue
+		}
+		var diffs []string
+		diffPlannedValues("", rc.Change.Before, rc.Change.After, &diffs)
+		if len(diffs) == 0 && rc.Change.Actions.Update() {
+			if !reflect.DeepEqual(rc.Change.BeforeSensitive, rc.Change.AfterSensitive) {
+				continue
+			}
+			diffs = append(diffs, "update with no value or sensitivity changes")
+		}
+		sort.Strings(diffs)
+		problems = append(problems, fmt.Sprintf("%s %v (replace paths %v):\n    %s",
+			rc.Address, rc.Change.Actions, rc.Change.ReplacePaths, strings.Join(diffs, "\n    ")))
+	}
+	if len(problems) > 0 {
+		resp.Error = fmt.Errorf("unexpected planned changes:\n%s", strings.Join(problems, "\n"))
+	}
+}
+
+func diffPlannedValues(path string, before, after any, out *[]string) {
+	beforeMap, beforeIsMap := before.(map[string]any)
+	afterMap, afterIsMap := after.(map[string]any)
+	if beforeIsMap && afterIsMap {
+		keys := map[string]bool{}
+		for k := range beforeMap {
+			keys[k] = true
+		}
+		for k := range afterMap {
+			keys[k] = true
+		}
+		for k := range keys {
+			diffPlannedValues(strings.TrimPrefix(path+"."+k, "."), beforeMap[k], afterMap[k], out)
+		}
+		return
+	}
+	beforeList, beforeIsList := before.([]any)
+	afterList, afterIsList := after.([]any)
+	if beforeIsList && afterIsList && len(beforeList) == len(afterList) {
+		for i := range beforeList {
+			diffPlannedValues(fmt.Sprintf("%s.%d", path, i), beforeList[i], afterList[i], out)
+		}
+		return
+	}
+	if !reflect.DeepEqual(before, after) {
+		*out = append(*out, fmt.Sprintf("%s: %s -> %s", path, describePlannedValue(before), describePlannedValue(after)))
+	}
+}
+
+func describePlannedValue(v any) string {
+	switch v := v.(type) {
+	case nil:
+		return "null (or unknown)"
+	case string:
+		if v == "" {
+			return `""`
+		}
+		return fmt.Sprintf("string(len %d)", len(v))
+	case []any:
+		return fmt.Sprintf("list(len %d)", len(v))
+	case map[string]any:
+		return fmt.Sprintf("object(%d keys)", len(v))
+	default:
+		return fmt.Sprintf("%v", v)
+	}
 }
 
 // TestAccFastlySameNameStateUpgrade_fromSDKv2 creates resources with the
@@ -69,7 +152,7 @@ func TestAccFastlySameNameStateUpgrade_fromSDKv2(t *testing.T) {
 				ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
 				Config:                   configSameNameUpgrade("internal/acceptance_tests/blocks/same_name_upgrade_migrated.tf", name, tsigSecret, keyPEM, datadogKey, jiraToken),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+					PreApply: []plancheck.PlanCheck{expectNoPlannedAttributeChanges{}},
 				},
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("fastly_tsig_key.test", "secret.value", tsigSecret),
