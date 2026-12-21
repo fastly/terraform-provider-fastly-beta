@@ -138,7 +138,8 @@ func TestAccFastlyIntegration_microsoftteams(t *testing.T) {
 }
 
 func TestAccFastlyIntegration_newrelic(t *testing.T) {
-	testAccFastlyIntegrationBasic(t, "newrelic", map[string]string{"key": acctest.RandString(10), "account": acctest.RandString(6)})
+	// The API doesn't return account, so import can't recover it.
+	testAccFastlyIntegrationBasic(t, "newrelic", map[string]string{"key": acctest.RandString(10), "account": acctest.RandString(6)}, "config")
 }
 
 func TestAccFastlyIntegration_opsgenie(t *testing.T) {
@@ -162,7 +163,7 @@ func TestAccFastlyIntegration_splunkoncall(t *testing.T) {
 }
 
 // testAccFastlyIntegrationBasic creates one integration of typ and verifies it against the live API.
-func testAccFastlyIntegrationBasic(t *testing.T, typ string, config map[string]string) {
+func testAccFastlyIntegrationBasic(t *testing.T, typ string, config map[string]string, importIgnore ...string) {
 	t.Helper()
 	t.Parallel()
 
@@ -178,6 +179,14 @@ func testAccFastlyIntegrationBasic(t *testing.T, typ string, config map[string]s
 				Check: resource.ComposeTestCheckFunc(
 					CheckIntegrationRemoteState("fastly_integration.test", name, "created by acceptance test", typ),
 				),
+			},
+			{
+				// Import reads config back from the API, so this verifies that
+				// the API returns exactly the non-secret keys kept in config.
+				ResourceName:            "fastly_integration.test",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: append([]string{"authentication"}, importIgnore...),
 			},
 		},
 	})
