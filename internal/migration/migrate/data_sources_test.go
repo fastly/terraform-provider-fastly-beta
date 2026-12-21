@@ -259,6 +259,7 @@ locals {
   by_element  = element(`+tc.ref+`.signals, 0).tag_name
   by_one      = one(`+tc.ref+`.signals).tag_name
   by_tolist   = tolist(`+tc.ref+`.signals)[0]["tag_name"]
+  by_identity = [for s in `+tc.ref+`.signals : s][0].tag_name
   shadowed    = [for data in var.objects : [for s in data.fastly_ngwaf_workspace_signals.all.signals : s.tag_name]]
 }
 `)
@@ -280,6 +281,7 @@ locals {
 				"element(" + target + ".signals, 0).reference_id",
 				"one(" + target + ".signals).reference_id",
 				"tolist(" + target + `.signals)[0]["reference_id"]`,
+				"[for s in " + target + ".signals : s][0].reference_id",
 				"in data.fastly_ngwaf_workspace_signals.all.signals : s.tag_name]]",
 				"[for s in " + target + ".signals : s.name]",
 				"[for s in var.other : s.tag_name]",

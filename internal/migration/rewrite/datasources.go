@@ -270,7 +270,9 @@ func positionalCollection(expr hclsyntax.Expression) (collection hclsyntax.Expre
 		return e, valid && each.root == "" && len(each.steps) == 0, true
 	case *hclsyntax.ForExpr:
 		if e.KeyExpr == nil {
-			return e.CollExpr, false, true
+			value, isTraversal := unparen(e.ValExpr).(*hclsyntax.ScopeTraversalExpr)
+			identity := isTraversal && len(value.Traversal) == 1 && value.Traversal.RootName() == e.ValVar
+			return e.CollExpr, identity, true
 		}
 	}
 	return nil, false, false
