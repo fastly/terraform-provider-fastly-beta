@@ -374,7 +374,8 @@ func TestSameNameUpgradeErrorsDoNotExposeSecrets(t *testing.T) {
 			diags := upgradeLegacyStateDiagnostics(t, tt.typeName, tt.raw)
 			assertNoSecretInDiagnostics(t, diags, tt.secret)
 			if !strings.Contains(diags[0].Detail, "Back up the state first") ||
-				!strings.Contains(diags[0].Detail, "terraform state rm") || !strings.Contains(diags[0].Detail, "import") {
+				!strings.Contains(diags[0].Detail, "terraform state rm") || !strings.Contains(diags[0].Detail, "import") ||
+				strings.Contains(diags[0].Detail, "removed") {
 				t.Fatalf("diagnostic has no recovery steps: %s", diags[0].Detail)
 			}
 		})
@@ -387,10 +388,15 @@ func TestLegacyServiceComputeStateIsRejectedByExplicitResource(t *testing.T) {
 		"active_version": 3, "cloned_version": 3, "force_destroy": false, "reuse": false,
 		"package": [{"filename": "pkg.tar.gz", "source_code_hash": "abc"}]
 	}`)
-	for _, want := range []string{"fastly_service_compute_auto", "`moved` block", "terraform state rm", "service ID"} {
+	for _, want := range []string{"fastly_service_compute_auto", "`moved` block", "manual migration"} {
 		if !strings.Contains(diags[0].Detail, want) {
 			t.Fatalf("diagnostic does not mention %q: %s", want, diags[0].Detail)
 		}
+	}
+	// Terraform upgrades state before it processes a removed block, so this
+	// same error would stop one.
+	if strings.Contains(diags[0].Detail, "removed") {
+		t.Fatalf("diagnostic suggests a removed block: %s", diags[0].Detail)
 	}
 }
 

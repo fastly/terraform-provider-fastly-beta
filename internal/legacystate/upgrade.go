@@ -23,8 +23,7 @@ func UpgradeV0JSON(ctx context.Context, req resource.UpgradeStateRequest, resp *
 	fail := func(problem string) {
 		resp.Diagnostics.AddError("Cannot upgrade "+typeName+" state", "This `"+typeName+"` state "+problem+
 			". Back up the state first: secrets in it can't be read back after import. "+
-			"Then remove it from state with a `removed` block (`lifecycle { destroy = false }`) or `terraform state rm`, and import it with "+
-			importWith+".")
+			"Then remove it with `terraform state rm` and import it with "+importWith+".")
 	}
 
 	var fields Fields

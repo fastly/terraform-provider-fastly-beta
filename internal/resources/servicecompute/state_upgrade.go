@@ -36,9 +36,8 @@ func upgradeV0(ctx context.Context, req resource.UpgradeStateRequest, resp *reso
 				resp.Diagnostics.AddError(
 					"Cannot upgrade fastly_service_compute state",
 					"This `fastly_service_compute` state was written by the SDKv2 provider, which managed the service's full configuration. "+
-						"To keep managing that configuration, migrate the resource to `fastly_service_compute_auto` with a `moved` block. "+
-						"To manage only the service with this resource, remove it from state with a `removed` block (`lifecycle { destroy = false }`) "+
-						"or `terraform state rm`, then import it with the service ID.",
+						"Migrate it to `fastly_service_compute_auto` with a `moved` block. "+
+						"Adopting the service into the explicit resource family requires manual migration.",
 				)
 				return
 			}
