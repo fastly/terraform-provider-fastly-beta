@@ -363,6 +363,44 @@ var dataSourceMetaArguments = map[string]struct{}{
 	"count": {}, "for_each": {}, "provider": {}, "depends_on": {},
 }
 
+// analyzeOrderDependentUses blocks any use of an order-changing list that is
+// not on the short list of order-independent forms. A use that an earlier
+// finding in the same file already covers is not reported twice.
+func (a *Analyzer) analyzeOrderDependentUses(state *analysisState, body *hclsyntax.Body, forEach map[string]bool, aliases map[string]rewrite.DataSourceReference, first int) {
+	lists := make(map[string]string, len(orderChangingLists))
+	for typ, list := range orderChangingLists {
+		lists[typ] = list.attribute
+	}
+	for _, use := range rewrite.OrderDependentUses(body, forEach, aliases, lists) {
+		covered := false
+		for _, existing := range state.result.Findings[first:] {
+			if existing.Range.Filename == use.Range.Filename && existing.Range.Start.Byte <= use.Range.Start.Byte && use.Range.Start.Byte < existing.Range.End.Byte {
+				covered = true
+			}
+		}
+		if covered {
+			continue
+		}
+		address := fmt.Sprintf("data.%s.%s", use.Type, use.Name)
+		state.result.Findings = append(state.result.Findings, orderChangingLists[use.Type].useFinding(address, use))
+	}
+}
+
+func (o orderChangingList) useFinding(address string, ref rewrite.DataSourceReference) Finding {
+	return Finding{
+		Address:  address,
+		Severity: SeverityError,
+		Code:     FindingCodeUnsupportedDataSourceReference,
+		Range:    ref.Range,
+		Message: fmt.Sprintf("%s.%s is used by %s, which depends on the order of the list, but %s.",
+			address, ref.Attribute, ref.OrderUse, o.change),
+		Remediation: fmt.Sprintf("Select the intended elements by %s instead, for example one([for %s in %s.%s : %s]). "+
+			"These uses do not depend on order and are accepted: length, toset, contains, one, a splat, "+
+			"and a for expression that does not use its key variable. Then run the migration again.",
+			o.selectedBy, o.keyVariable, address, o.attribute, o.lookup),
+	}
+}
+
 func removedFieldRead(ref rewrite.DataSourceReference, removed []string) (string, bool) {
 	for _, field := range ref.NestedReads {
 		if slices.Contains(removed, field.Name) {
@@ -417,6 +455,8 @@ func (o orderChangingList) finding(address string, ref rewrite.DataSourceReferen
 func (a *Analyzer) analyzeDataSourceReferences(state *analysisState, body *hclsyntax.Body, forEach map[string]bool, aliases map[string]rewrite.DataSourceReference) {
 	refs := append(rewrite.DataSourceReferences(body, forEach), rewrite.DataSourceCallReads(body, forEach)...)
 	refs = append(refs, rewrite.DataSourceLocalReads(body, aliases)...)
+	first := len(state.result.Findings)
+	defer func() { a.analyzeOrderDependentUses(state, body, forEach, aliases, first) }()
 	for _, ref := range refs {
 		address := fmt.Sprintf("data.%s.%s", ref.Type, ref.Name)
 		if order, ok := orderChangingLists[ref.Type]; ok && (ref.KeyVariableRead || ref.PositionalIndex) {

@@ -854,3 +854,266 @@ data "fastly_acls" "all" {}
 		t.Fatalf("data source not renamed:\n%s", got)
 	}
 }
+
+func TestPlanSelfReadsInsideDataBlockAreRewritten(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeConfig(t, dir, "main.tf", `data "fastly_ngwaf_alert_slack_integration" "slack" {
+  workspace_id = var.workspace_id
+
+  lifecycle {
+    postcondition {
+      condition     = length(self.slack_alerts) > 0
+      error_message = "no alerts"
+    }
+    postcondition {
+      condition     = alltrue([for alert in self.slack_alerts : alert.id != ""])
+      error_message = "missing id"
+    }
+  }
+}
+
+data "fastly_ngwaf_workspace_signals" "all" {
+  lifecycle {
+    postcondition {
+      condition     = alltrue([for s in self.signals : s.tag_name != ""])
+      error_message = "missing tag"
+    }
+  }
+}
+`)
+	result := newPlan(t, dir)
+	if result.Blocked() {
+		t.Fatalf("blocked: %#v %#v", result.Issues, result.Analysis.Findings)
+	}
+	got := changedFiles(result)["main.tf"]
+	for _, want := range []string{
+		`data "fastly_ngwaf_workspace_alert_slack_integrations" "slack"`,
+		"length(self.alerts) > 0",
+		"alert in self.alerts : alert.id",
+		"s in self.signals : s.reference_id",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "slack_alerts") || strings.Contains(got, "tag_name") {
+		t.Errorf("a legacy attribute was left behind:\n%s", got)
+	}
+	requireStableAfterApply(t, dir, result)
+}
+
+func TestPlanSelfReadOfUnverifiedAttributeBlocks(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeConfig(t, dir, "main.tf", `data "fastly_ngwaf_account_lists" "all" {
+  lifecycle {
+    postcondition {
+      condition     = self.total > 0
+      error_message = "empty"
+    }
+  }
+}
+`)
+	if result := newPlan(t, dir); !result.Blocked() || len(result.Changes) != 0 {
+		t.Fatalf("an unverified attribute read through self must block: %#v", result)
+	}
+}
+
+func TestPlanDynamicBlockOverSignalsRenamesIteratorFields(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeConfig(t, dir, "main.tf", `data "fastly_ngwaf_account_signals" "all" {}
+
+resource "null_resource" "rules" {
+  dynamic "rule" {
+    for_each = data.fastly_ngwaf_account_signals.all.signals
+    content {
+      name = rule.value.tag_name
+      alt  = rule.value["tag_name"]
+      keep = rule.value.name
+
+      dynamic "inner" {
+        for_each = rule.value.tags
+        content {
+          tag = inner.value.tag_name
+        }
+      }
+    }
+  }
+
+  dynamic "named" {
+    for_each = tolist(data.fastly_ngwaf_account_signals.all.signals)
+    iterator = sig
+    content {
+      name = sig.value.tag_name
+    }
+  }
+}
+`)
+	result := newPlan(t, dir)
+	if result.Blocked() {
+		t.Fatalf("blocked: %#v %#v", result.Issues, result.Analysis.Findings)
+	}
+	got := changedFiles(result)["main.tf"]
+	for _, want := range []string{
+		"name = rule.value.reference_id",
+		`alt  = rule.value["reference_id"]`,
+		"keep = rule.value.name",
+		"tag = inner.value.tag_name",
+		"name = sig.value.reference_id",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	requireStableAfterApply(t, dir, result)
+}
+
+func TestPlanOrderDependentLoopFormsBlock(t *testing.T) {
+	t.Parallel()
+	for name, config := range map[string]string{
+		"tolist key variable": `data "fastly_datacenters" "all" {}
+
+output "first" {
+  value = [for i, pop in tolist(data.fastly_datacenters.all.pops) : pop.code if i == 0]
+}
+`,
+		"dynamic key": `data "fastly_datacenters" "all" {}
+
+resource "null_resource" "x" {
+  dynamic "rule" {
+    for_each = data.fastly_datacenters.all.pops
+    content {
+      name = rule.key
+    }
+  }
+}
+`,
+		"dynamic key with iterator": `data "fastly_ngwaf_account_signals" "all" {}
+
+resource "null_resource" "x" {
+  dynamic "rule" {
+    for_each = data.fastly_ngwaf_account_signals.all.signals
+    iterator = sig
+    content {
+      name = sig.key
+    }
+  }
+}
+`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			writeConfig(t, dir, "main.tf", config)
+			before := readConfigFiles(t, dir)
+			result := newPlan(t, dir)
+			if !result.Blocked() || len(result.Changes) != 0 {
+				t.Fatalf("must block: %#v", result)
+			}
+			if after := readConfigFiles(t, dir); !mapsEqual(before, after) {
+				t.Fatalf("planning modified the project:\n%v\n%v", before, after)
+			}
+		})
+	}
+}
+
+func TestPlanOrderDependentFunctionsBlockOnlyOutsideTheAllowlist(t *testing.T) {
+	t.Parallel()
+	const pops = "data.fastly_datacenters.all.pops"
+	const signals = "data.fastly_ngwaf_workspace_signals.all.signals"
+	blocked := map[string]string{
+		"slice":              "slice(" + pops + ", 0, 3)",
+		"reverse":            "reverse(" + pops + ")",
+		"chunklist":          "chunklist(" + pops + ", 2)",
+		"concat index":       "concat(" + pops + ", [])[0]",
+		"concat":             "concat(" + pops + ", [])",
+		"slice of loop":      "slice([for pop in " + pops + " : pop.code], 0, 3)",
+		"slice of splat":     "slice(" + pops + "[*].code, 0, 3)",
+		"slice of tolist":    "slice(tolist(" + pops + "), 0, 3)",
+		"join":               `join(",", ` + pops + `[*].code)`,
+		"conditional":        "var.enabled ? slice(" + pops + ", 0, 1) : []",
+		"signals slice":      "slice(" + signals + ", 0, 3)",
+		"signals reverse":    "reverse(" + signals + ")",
+		"local slice":        "slice(local.pops, 0, 3)",
+		"local reverse":      "reverse(local.pops)",
+		"loop result as arg": "reverse([for pop in " + pops + " : pop.code])",
+	}
+	for name, expr := range blocked {
+		t.Run("blocks "+name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			writeConfig(t, dir, "main.tf", `data "fastly_datacenters" "all" {}
+
+data "fastly_ngwaf_workspace_signals" "all" {}
+
+locals {
+  pops = `+pops+`
+}
+
+output "used" {
+  value = `+expr+`
+}
+`)
+			before := readConfigFiles(t, dir)
+			result := newPlan(t, dir)
+			if !result.Blocked() || len(result.Changes) != 0 {
+				t.Fatalf("must block: %#v", result)
+			}
+			var found bool
+			for _, finding := range result.Analysis.Findings {
+				if finding.Range.Start.Line == 10 {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("no finding at main.tf:10: %#v", result.Analysis.Findings)
+			}
+			if after := readConfigFiles(t, dir); !mapsEqual(before, after) {
+				t.Fatalf("planning modified the project:\n%v\n%v", before, after)
+			}
+		})
+	}
+	allowed := map[string]string{
+		"pass through":      pops,
+		"length":            "length(" + pops + ")",
+		"toset":             "toset(" + pops + ")",
+		"contains":          "contains(" + pops + ", var.pop)",
+		"one of filter":     `one([for pop in ` + pops + ` : pop if pop.code == "SJC"])`,
+		"loop":              "[for pop in " + pops + " : pop.code]",
+		"loop unused key":   "[for i, pop in " + pops + " : pop.code]",
+		"object loop":       "{ for pop in " + pops + " : pop.code => pop }",
+		"splat":             pops + "[*].code",
+		"sorted loop":       "sort([for pop in " + pops + " : pop.code])",
+		"length of tolist":  "length(tolist(" + pops + "))",
+		"length of splat":   "length(" + pops + "[*].code)",
+		"toset of loop":     "toset([for pop in " + pops + " : pop.code])",
+		"local length":      "length(local.pops)",
+		"local loop":        "[for pop in local.pops : pop.code]",
+		"signals loop":      "[for s in " + signals + " : s.id]",
+		"signals length":    "length(" + signals + ")",
+		"conditional value": "var.enabled ? " + pops + " : []",
+	}
+	for name, expr := range allowed {
+		t.Run("allows "+name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			writeConfig(t, dir, "main.tf", `data "fastly_datacenters" "all" {}
+
+data "fastly_ngwaf_workspace_signals" "all" {}
+
+locals {
+  pops = `+pops+`
+}
+
+output "used" {
+  value = `+expr+`
+}
+`)
+			if result := newPlan(t, dir); result.Blocked() {
+				t.Fatalf("must pass: %#v %#v", result.Issues, result.Analysis.Findings)
+			}
+		})
+	}
+}

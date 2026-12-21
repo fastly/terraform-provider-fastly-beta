@@ -44,28 +44,53 @@ type DataSourceReference struct {
 	KeyVariableRead bool
 	// Call reports that the reference describes reads of the result of
 	// element(...) or one(...) rather than the data source expression itself.
-	Call      bool
+	Call bool
+	// Self reports that the data source is read through self inside its own
+	// block, so the type has no label to rename at this location.
+	Self bool
+	// OrderUse describes the expression that consumes the attribute in a way
+	// that depends on its order, for example "slice(...)".
+	OrderUse  string
 	TypeRange hcl.Range
 	Range     hcl.Range
+}
+
+// resolveSelf rewrites a chain rooted at self, which is only valid inside the
+// data block it names, as the equivalent data.<type>.<name> chain.
+func resolveSelf(c referenceChain, self [2]string) (referenceChain, bool) {
+	if c.root != "self" || self[0] == "" {
+		return c, false
+	}
+	c.root = "data"
+	c.steps = append([]referenceStep{{name: self[0]}, {name: self[1]}}, c.steps...)
+	return c, true
+}
+
+func markSelf(ref DataSourceReference, isSelf bool) DataSourceReference {
+	if isSelf {
+		ref.Self, ref.TypeRange = true, hcl.Range{}
+	}
+	return ref
 }
 
 // DataSourceReferences returns every data source reference in a file. It
 // follows lexical scope, so iterator variables never match the data root.
 func DataSourceReferences(body *hclsyntax.Body, forEach map[string]bool) []DataSourceReference {
 	var refs []DataSourceReference
-	var walk func(*hclsyntax.Body)
-	walk = func(b *hclsyntax.Body) {
+	var walk func(*hclsyntax.Body, [2]string)
+	walk = func(b *hclsyntax.Body, self [2]string) {
 		for _, attr := range b.Attributes {
 			free := make(map[int]bool)
 			for _, c := range freeChains(attr.Expr) {
 				free[c.rng.Start.Byte] = true
-				if ref, ok := dataSourceReference(c, forEach); ok {
-					refs = append(refs, ref)
+				resolved, isSelf := resolveSelf(c, self)
+				if ref, ok := dataSourceReference(resolved, forEach); ok {
+					refs = append(refs, markSelf(ref, isSelf))
 				}
 			}
 			_ = hclsyntax.VisitAll(attr.Expr, func(node hclsyntax.Node) hcl.Diagnostics {
 				if loop, ok := node.(*hclsyntax.ForExpr); ok {
-					if ref, ok := iteratedReads(loop, free, forEach); ok {
+					if ref, ok := iteratedReads(loop, free, forEach, self); ok {
 						refs = append(refs, ref)
 					}
 				}
@@ -73,10 +98,17 @@ func DataSourceReferences(body *hclsyntax.Body, forEach map[string]bool) []DataS
 			})
 		}
 		for _, block := range b.Blocks {
-			walk(block.Body)
+			if ref, ok := dynamicReads(block, forEach); ok {
+				refs = append(refs, ref)
+			}
+			inner := self
+			if block.Type == "data" && len(block.Labels) == 2 {
+				inner = [2]string{block.Labels[0], block.Labels[1]}
+			}
+			walk(block.Body, inner)
 		}
 	}
-	walk(body)
+	walk(body, [2]string{})
 	sort.SliceStable(refs, func(i, j int) bool { return refs[i].Range.Start.Byte < refs[j].Range.Start.Byte })
 	return refs
 }
@@ -144,15 +176,17 @@ func dataSourceReference(c referenceChain, forEach map[string]bool) (DataSourceR
 // whose collection is an attribute of a data source. The collection must be
 // a free reference of the enclosing expression, so a collection rooted at an
 // outer iterator named data is not mistaken for a data source.
-func iteratedReads(loop *hclsyntax.ForExpr, free map[int]bool, forEach map[string]bool) (DataSourceReference, bool) {
+func iteratedReads(loop *hclsyntax.ForExpr, free map[int]bool, forEach map[string]bool, self [2]string) (DataSourceReference, bool) {
 	chain, ok := expressionChain(loop.CollExpr, nil)
 	if !ok || !free[chain.rng.Start.Byte] {
 		return DataSourceReference{}, false
 	}
+	chain, isSelf := resolveSelf(chain, self)
 	ref, ok := dataSourceReference(chain, forEach)
 	if !ok || ref.Attribute == "" {
 		return DataSourceReference{}, false
 	}
+	ref = markSelf(ref, isSelf)
 	ref.NestedReads, ref.PositionalIndex, ref.Iterated = nil, false, true
 	var exprs []hclsyntax.Expression
 	for _, e := range []hclsyntax.Expression{loop.KeyExpr, loop.ValExpr, loop.CondExpr} {
@@ -180,8 +214,8 @@ func iteratedReads(loop *hclsyntax.ForExpr, free map[int]bool, forEach map[strin
 // are reported as NestedReads. These references only ever need field edits.
 func DataSourceCallReads(body *hclsyntax.Body, forEach map[string]bool) []DataSourceReference {
 	var refs []DataSourceReference
-	var walk func(*hclsyntax.Body)
-	walk = func(b *hclsyntax.Body) {
+	var walk func(*hclsyntax.Body, [2]string)
+	walk = func(b *hclsyntax.Body, self [2]string) {
 		for _, attr := range b.Attributes {
 			free := make(map[int]bool)
 			for _, c := range freeChains(attr.Expr) {
@@ -192,10 +226,12 @@ func DataSourceCallReads(body *hclsyntax.Body, forEach map[string]bool) []DataSo
 				if !ok || !free[chain.rng.Start.Byte] {
 					return
 				}
+				chain, isSelf := resolveSelf(chain, self)
 				ref, ok := dataSourceReference(chain, forEach)
 				if !ok || ref.Attribute == "" {
 					return
 				}
+				ref = markSelf(ref, isSelf)
 				ref.PositionalIndex, ref.NestedReads, ref.Range, ref.Call = positional, nil, whole, true
 				for _, step := range fields {
 					if step.isField() {
@@ -236,10 +272,14 @@ func DataSourceCallReads(body *hclsyntax.Body, forEach map[string]bool) []DataSo
 			})
 		}
 		for _, block := range b.Blocks {
-			walk(block.Body)
+			inner := self
+			if block.Type == "data" && len(block.Labels) == 2 {
+				inner = [2]string{block.Labels[0], block.Labels[1]}
+			}
+			walk(block.Body, inner)
 		}
 	}
-	walk(body)
+	walk(body, [2]string{})
 	sort.SliceStable(refs, func(i, j int) bool { return refs[i].Range.Start.Byte < refs[j].Range.Start.Byte })
 	return refs
 }
@@ -428,7 +468,7 @@ func (e RenameDataSources) apply(source []byte, filename string) ([]byte, error)
 		if !ok {
 			continue
 		}
-		if !ref.Iterated && !ref.Call && mapping.To != ref.Type {
+		if !ref.Iterated && !ref.Call && !ref.Self && mapping.To != ref.Type {
 			edits = append(edits, replacement{ref.TypeRange.Start.Byte, ref.TypeRange.End.Byte, []byte(mapping.To)})
 		}
 		if target, ok := mapping.Attributes[ref.Attribute]; ok && target != ref.Attribute && !ref.Iterated && !ref.Call {
@@ -489,4 +529,200 @@ func findDataSource(body *hclsyntax.Body, typ, name string) *hclsyntax.Block {
 		}
 	}
 	return nil
+}
+
+// dynamicReads reports fields read from the iterator of a dynamic block whose
+// for_each is an attribute of a data source, like a for expression does for
+// its iterator: <iterator>.value.<field> and <iterator>.key.
+func dynamicReads(block *hclsyntax.Block, forEach map[string]bool) (DataSourceReference, bool) {
+	if block.Type != "dynamic" || len(block.Labels) != 1 {
+		return DataSourceReference{}, false
+	}
+	each := block.Body.Attributes["for_each"]
+	if each == nil {
+		return DataSourceReference{}, false
+	}
+	chain, ok := expressionChain(unwrapToList(unparen(each.Expr)), nil)
+	if !ok {
+		return DataSourceReference{}, false
+	}
+	free := false
+	for _, c := range freeChains(each.Expr) {
+		free = free || c.rng.Start.Byte == chain.rng.Start.Byte
+	}
+	if !free {
+		return DataSourceReference{}, false
+	}
+	ref, ok := dataSourceReference(chain, forEach)
+	if !ok || ref.Attribute == "" {
+		return DataSourceReference{}, false
+	}
+	iterator := block.Labels[0]
+	if named := block.Body.Attributes["iterator"]; named != nil {
+		if traversal, diags := hcl.AbsTraversalForExpr(named.Expr); !diags.HasErrors() {
+			iterator = traversal.RootName()
+		}
+	}
+	ref.NestedReads, ref.PositionalIndex, ref.Iterated = nil, false, true
+	var scan func(*hclsyntax.Body)
+	scan = func(b *hclsyntax.Body) {
+		for _, attr := range b.Attributes {
+			for _, c := range freeChains(attr.Expr) {
+				if c.root != iterator || len(c.steps) == 0 {
+					continue
+				}
+				switch {
+				case c.steps[0].name == "key":
+					ref.KeyVariableRead = true
+				case c.steps[0].name == "value" && len(c.steps) > 1 && c.steps[1].isField():
+					ref.NestedReads = append(ref.NestedReads, stepField(c.steps[1]))
+				}
+			}
+		}
+		for _, inner := range b.Blocks {
+			scan(inner.Body)
+		}
+	}
+	for _, inner := range block.Body.Blocks {
+		if inner.Type == "content" {
+			scan(inner.Body)
+		}
+	}
+	return ref, len(ref.NestedReads) != 0 || ref.KeyVariableRead
+}
+
+// orderSafeFunctions return a result that does not depend on the order of
+// their list argument.
+var orderSafeFunctions = map[string]bool{"length": true, "toset": true, "contains": true, "one": true, "sort": true}
+
+// OrderDependentUses returns the uses of the listed data source attributes,
+// directly or through a local alias, whose result depends on the order of the
+// list. lists maps a data source type to the attribute whose order changes.
+//
+// Only these uses are accepted: passing the list on unchanged (as a value or
+// argument), length, toset, contains, one, sort, a splat, tolist, and a for
+// expression that does not use its key variable. A splat, tolist or tuple for
+// expression keeps the order, so what consumes it is checked the same way.
+// Everything else, such as slice, reverse, concat or an index, is reported.
+func OrderDependentUses(body *hclsyntax.Body, forEach map[string]bool, aliases map[string]DataSourceReference, lists map[string]string) []DataSourceReference {
+	var refs []DataSourceReference
+	var walk func(*hclsyntax.Body)
+	walk = func(b *hclsyntax.Body) {
+		for _, attr := range b.Attributes {
+			free := make(map[int]bool)
+			for _, c := range freeChains(attr.Expr) {
+				free[c.rng.Start.Byte] = true
+			}
+			var stack []hclsyntax.Node
+			_ = hclsyntax.Walk(attr.Expr, orderWalker{
+				enter: func(node hclsyntax.Node) {
+					stack = append(stack, node)
+					ref, ok := orderSource(node, free, forEach, aliases, lists)
+					if !ok {
+						return
+					}
+					if use, safe := orderUse(stack, len(stack)-1); !safe {
+						ref.PositionalIndex, ref.OrderUse = true, use
+						refs = append(refs, ref)
+					}
+				},
+				exit: func() { stack = stack[:len(stack)-1] },
+			})
+		}
+		for _, block := range b.Blocks {
+			walk(block.Body)
+		}
+	}
+	walk(body)
+	sort.SliceStable(refs, func(i, j int) bool { return refs[i].Range.Start.Byte < refs[j].Range.Start.Byte })
+	return refs
+}
+
+type orderWalker struct {
+	enter func(hclsyntax.Node)
+	exit  func()
+}
+
+func (w orderWalker) Enter(node hclsyntax.Node) hcl.Diagnostics { w.enter(node); return nil }
+func (w orderWalker) Exit(hclsyntax.Node) hcl.Diagnostics       { w.exit(); return nil }
+
+// orderSource recognizes data.<type>.<name>.<attribute> or a local alias of
+// it, where the attribute is a list whose order changes.
+func orderSource(node hclsyntax.Node, free map[int]bool, forEach map[string]bool, aliases map[string]DataSourceReference, lists map[string]string) (DataSourceReference, bool) {
+	traversal, ok := node.(*hclsyntax.ScopeTraversalExpr)
+	if !ok || !free[traversal.Traversal.SourceRange().Start.Byte] {
+		return DataSourceReference{}, false
+	}
+	chain, ok := appendTraversal(referenceChain{}, traversal.Traversal)
+	if !ok {
+		return DataSourceReference{}, false
+	}
+	var ref DataSourceReference
+	switch {
+	case chain.root == "data" && len(chain.steps) == 3:
+		ref, ok = dataSourceReference(chain, forEach)
+	case chain.root == "local" && len(chain.steps) == 1:
+		ref, ok = aliases[chain.steps[0].name]
+	default:
+		return DataSourceReference{}, false
+	}
+	if !ok || ref.Attribute == "" || lists[ref.Type] != ref.Attribute {
+		return DataSourceReference{}, false
+	}
+	ref.Range, ref.Call, ref.Iterated, ref.NestedReads = traversal.Range(), false, false, nil
+	return ref, true
+}
+
+// orderUse reports whether the expression at stack[i] is consumed in a way
+// that does not depend on list order. When it is not, use names the consumer.
+func orderUse(stack []hclsyntax.Node, i int) (use string, safe bool) {
+	if i == 0 {
+		return "", true
+	}
+	node := stack[i]
+	switch p := stack[i-1].(type) {
+	case *hclsyntax.ParenthesesExpr, *hclsyntax.TemplateWrapExpr:
+		return orderUse(stack, i-1)
+	case *hclsyntax.TupleConsExpr, *hclsyntax.ObjectConsExpr, *hclsyntax.ObjectConsKeyExpr:
+		return "", true
+	case *hclsyntax.FunctionCallExpr:
+		switch {
+		case orderSafeFunctions[p.Name]:
+			return "", true
+		case p.Name == "tolist":
+			return orderUse(stack, i-1)
+		}
+		return p.Name + "(...)", false
+	case *hclsyntax.SplatExpr:
+		if p.Source == node {
+			return orderUse(stack, i-1)
+		}
+	case *hclsyntax.ConditionalExpr:
+		if p.Condition != node {
+			return orderUse(stack, i-1)
+		}
+	case *hclsyntax.ForExpr:
+		if p.CollExpr != node {
+			return "a for expression result", false
+		}
+		if p.KeyExpr != nil {
+			return "", true
+		}
+		if p.KeyVar != "" {
+			for _, e := range []hclsyntax.Expression{p.ValExpr, p.CondExpr} {
+				if e == nil {
+					continue
+				}
+				for _, c := range freeChains(e) {
+					if c.root == p.KeyVar {
+						return "the key variable of a for expression", false
+					}
+				}
+			}
+		}
+		return orderUse(stack, i-1)
+	case *hclsyntax.IndexExpr:
+		return "an index", false
+	}
+	return "an expression", false
 }
