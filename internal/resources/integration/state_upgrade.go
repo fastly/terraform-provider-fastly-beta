@@ -44,7 +44,6 @@ func upgradeV0Fields(fields legacystate.Fields) string {
 	if _, framework := fields["authentication"]; framework {
 		return ""
 	}
-	fields.EmptyToNull("description")
 
 	var legacy map[string]string
 	if json.Unmarshal(fields["config"], &legacy) != nil {

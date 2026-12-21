@@ -73,3 +73,15 @@ resource "fastly_integration" "jira" {
     token = "{{.JIRA_TOKEN}}"
   }
 }
+
+resource "fastly_integration" "empty_description" {
+  name        = "{{.NAME}} empty description"
+  description = ""
+  type        = "datadog"
+  config = {
+    site = "datadoghq.eu"
+  }
+  authentication = {
+    apikey = "{{.DATADOG_KEY}}"
+  }
+}

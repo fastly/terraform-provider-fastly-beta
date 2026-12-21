@@ -111,8 +111,9 @@ func describePlannedValue(v any) string {
 
 // TestAccFastlySameNameStateUpgrade_fromSDKv2 creates resources with the
 // published SDKv2 provider, then plans the same state with this provider and
-// the manually migrated configuration. The plan must be empty: no resource is
-// replaced or updated, and secrets that can't be read back stay in state.
+// the manually migrated configuration. No resource may be replaced or
+// updated, so applying makes no write requests, and secrets that can't be read
+// back stay in state.
 //
 // It can't run in parallel: TF_ACC_PROVIDER_NAMESPACE is process-wide, and it
 // registers this provider as fastly/fastly so both steps share one address.
@@ -168,6 +169,10 @@ func TestAccFastlySameNameStateUpgrade_fromSDKv2(t *testing.T) {
 					resource.TestCheckResourceAttr("fastly_integration.jira", "config.%", "4"),
 					resource.TestCheckResourceAttr("fastly_integration.jira", "authentication.%", "1"),
 					resource.TestCheckResourceAttr("fastly_integration.jira", "authentication.token", jiraToken),
+					// An omitted and an explicit empty description both keep the stored "".
+					resource.TestCheckResourceAttr("fastly_integration.datadog", "description", ""),
+					resource.TestCheckResourceAttr("fastly_integration.empty_description", "description", ""),
+					resource.TestCheckResourceAttr("fastly_integration.empty_description", "authentication.apikey", datadogKey),
 				),
 			},
 		},

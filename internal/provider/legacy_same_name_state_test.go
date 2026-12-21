@@ -322,6 +322,18 @@ func TestLegacyIntegrationStateSplitsSecrets(t *testing.T) {
 	}
 }
 
+// SDKv2 stores the API's "" whether description was omitted or set to "".
+// The upgrade keeps it, and the provider plans an omitted description as "".
+func TestLegacyIntegrationStateKeepsEmptyDescription(t *testing.T) {
+	attrs := upgradeLegacyState(t, "fastly_integration", `{
+		"id": "int-id", "name": "dd", "description": "", "type": "datadog",
+		"config": {"site": "datadoghq.eu", "apikey": "DDKEY"}
+	}`)
+	if got, ok := stringAttr(t, attrs, "description"); !ok || got != "" {
+		t.Fatal("an empty legacy description must stay empty")
+	}
+}
+
 func TestFrameworkIntegrationV0StateIsUnchanged(t *testing.T) {
 	attrs := upgradeLegacyState(t, "fastly_integration", `{
 		"id": "int-id", "name": "dd", "description": null, "type": "datadog",

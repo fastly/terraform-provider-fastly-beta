@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -209,6 +210,28 @@ func TestWarnIfMailingListUnconfirmed(t *testing.T) {
 			var diags diag.Diagnostics
 			warnIfMailingListUnconfirmed(&diags, c.i)
 			assert.Equal(t, c.wantWarn, diags.WarningsCount() > 0)
+		})
+	}
+}
+
+func TestOmittedDescriptionKeepsEmpty(t *testing.T) {
+	for name, tc := range map[string]struct {
+		config, state, want types.String
+	}{
+		"configured value is planned as is":   {types.StringValue("x"), types.StringValue(""), types.StringValue("x")},
+		"configured empty is planned as is":   {types.StringValue(""), types.StringNull(), types.StringValue("")},
+		"omitted keeps a stored empty":        {types.StringNull(), types.StringValue(""), types.StringValue("")},
+		"omitted clears a stored description": {types.StringNull(), types.StringValue("old"), types.StringNull()},
+		"omitted on create stays null":        {types.StringNull(), types.StringNull(), types.StringNull()},
+	} {
+		t.Run(name, func(t *testing.T) {
+			req := planmodifier.StringRequest{ConfigValue: tc.config, StateValue: tc.state, PlanValue: types.StringUnknown()}
+			if !tc.config.IsNull() {
+				req.PlanValue = tc.config
+			}
+			resp := &planmodifier.StringResponse{PlanValue: req.PlanValue}
+			omittedDescriptionKeepsEmpty{}.PlanModifyString(context.Background(), req, resp)
+			assert.Equal(t, tc.want, resp.PlanValue)
 		})
 	}
 }
