@@ -19,6 +19,14 @@
 - fix(migration): verify the source provider for standalone domain moves, reject conflicting generated addresses, and identify services that require explicit activation or staging ([#292](https://github.com/fastly/terraform-provider-fastly-beta/pull/292))
 
 ### Dependencies:
+- build(deps): `github.com/hashicorp/hcl/v2` from 2.25.0 to 2.26.0 ([#301](https://github.com/fastly/terraform-provider-fastly-beta/pull/301))
+- build(deps): `github.com/urfave/cli/v3` from 3.14.0 to 3.15.2 ([#301](https://github.com/fastly/terraform-provider-fastly-beta/pull/301))
+- build(deps): `golang.org/x/crypto` from 0.60.0 to 0.61.0 ([#301](https://github.com/fastly/terraform-provider-fastly-beta/pull/301))
+- build(deps): `golang.org/x/mod` from 0.43.0 to 0.44.0 ([#301](https://github.com/fastly/terraform-provider-fastly-beta/pull/301))
+- build(deps): `golang.org/x/net` from 0.63.0 to 0.64.0 ([#301](https://github.com/fastly/terraform-provider-fastly-beta/pull/301))
+- build(deps): `golang.org/x/text` from 0.44.0 to 0.45.0 ([#301](https://github.com/fastly/terraform-provider-fastly-beta/pull/301))
+- build(deps): `golang.org/x/tools` from 0.53.0 to 0.54.0 ([#301](https://github.com/fastly/terraform-provider-fastly-beta/pull/301))
+- build(deps): `google.golang.org/grpc` from 1.85.0 to 1.86.0 ([#301](https://github.com/fastly/terraform-provider-fastly-beta/pull/301))
 
 ## 0.3.1 (December 15, 2026)
 
