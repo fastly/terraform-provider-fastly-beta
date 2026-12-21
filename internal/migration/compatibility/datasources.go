@@ -29,6 +29,9 @@ type DataSourceMapping struct {
 	// NestedAttributes maps a legacy result attribute to the renamed fields of
 	// its elements, for example signals to {tag_name: reference_id}.
 	NestedAttributes map[string]map[string]string
+	// RemovedFields maps a result attribute to the fields of its elements that
+	// the target no longer returns. Reading one blocks the migration.
+	RemovedFields map[string][]string
 	// Arguments lists the arguments a renamed data source still accepts.
 	Arguments []string
 	// RejectedArguments lists arguments that the target no longer accepts.
@@ -100,8 +103,14 @@ var dataSourceTagName = map[string]map[string]string{"signals": {"tag_name": "re
 var dataSourceEntries = []DataSourceEntry{
 	compatible("fastly_ai_runtime_control_provider_connections", ""),
 	compatible("fastly_ai_runtime_control_providers", ""),
-	compatible("fastly_ai_runtime_control_virtual_keys",
-		"The model filter and the model field of each key are not available; a data block that sets model blocks the migration."),
+	{
+		Legacy: "fastly_ai_runtime_control_virtual_keys", Class: DataSourceCompatible,
+		Mapping: DataSourceMapping{
+			To:            "fastly_ai_runtime_control_virtual_keys",
+			RemovedFields: map[string][]string{"virtual_keys": {"model"}},
+		},
+		Note: "The model filter and the model field of each key are not available; a data block that sets model, or an expression that reads the model of a key, blocks the migration.",
+	},
 	compatible("fastly_api_security_discovered_operations", "operations becomes a list; nothing that worked on a set stops working."),
 	compatible("fastly_api_security_operation_tags", "tags becomes a list; nothing that worked on a set stops working."),
 	compatible("fastly_api_security_operations", "operations becomes a list; nothing that worked on a set stops working."),

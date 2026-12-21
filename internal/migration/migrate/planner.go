@@ -172,7 +172,7 @@ func (p *Planner) Plan(ctx context.Context, path string) (Result, error) {
 
 	// Provider requirements and credentials are part of the same immutable
 	// rewrite plan as service conversion. Never offer a partial preview.
-	providerEdits, providerIssues := compileProviderMigration(analysis, index)
+	providerEdits, providerIssues := compileProviderMigration(analysis, index, p.registry.DataSourceRewrites())
 	result.Issues = append(result.Issues, providerIssues...)
 	var edits []rewrite.Edit
 	edits = append(edits, providerEdits...)

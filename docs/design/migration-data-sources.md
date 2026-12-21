@@ -22,14 +22,35 @@ so a mapping can't be enabled unless the target data source and every mapped att
 - A read of a result attribute that is not verified on a renamed data source is blocked.
 - `fastly_datacenters`: `pops` is a set in the target, so an element selected by position
   (`pops[0]`, `pops.0`, `pops[var.index]`) is blocked. Select the POP by a meaningful key instead, for
-  example `one([for pop in data.fastly_datacenters.all.pops : pop if pop.code == "SJC"])`.
+  example `one([for pop in data.fastly_datacenters.all.pops : pop if pop.code == "SJC"])`. A `for`
+  expression that uses its key variable is blocked for the same reason. A local that is exactly
+  `data.fastly_datacenters.all.pops` (or `tolist(...)` of it) is followed across the module, so
+  `local.pops[0]` is blocked too, while `length(local.pops)` and iteration pass.
+- `fastly_ngwaf_account_signals` and `fastly_ngwaf_workspace_signals`: the target returns signals sorted
+  by ID, not in API order, so selecting a signal by position (`signals[0]`, `element(...)`,
+  `tolist(...)[0]`, the key variable of a `for` expression, or a local alias of `signals`) is blocked.
+  Select the signal by ID instead, for example
+  `one([for signal in data.fastly_ngwaf_workspace_signals.all.signals : signal if signal.id == "<id>"])`.
+- A read of the lookup `id` of a renamed data source (for example
+  `triggers_replace = data.fastly_compute_acls.all.id`) is blocked, because the two providers return
+  different lookup IDs for the same result and the dependent resource would be replaced. The `id` of an
+  individual element inside the result, such as `acls[*].id`, migrates normally.
+- `fastly_ai_runtime_control_virtual_keys`: the target no longer returns `model` for each key, so any
+  read of it (`virtual_keys[*].model`, `k.model` in a `for` expression, `virtual_keys[0].model`) is
+  blocked.
+- A data source rename that would produce the same address as a data source the module already
+  declares, in any of its files, is blocked. A declaration of the target type in another module does
+  not collide.
+- A module that declares a data source with a renamed type or renamed result fields moves to the
+  target provider constraint (`>= 20.0.0`), even when it declares no resource that needs it.
 
 ## Known limits
 
 - The computed `id` of a data source is a hash of its result and is not stable across providers.
-  Configuration that depends on its value needs a manual review.
+  A direct read of it on a renamed data source is blocked; on other data sources, configuration that
+  depends on its value needs a manual review.
 - Fields renamed inside a result (`tag_name` to `reference_id`) are rewritten when they are read
-  directly (`signals[0].tag_name`, `signals[*].tag_name`) or through a `for` expression iterator. A
+  directly (`signals[*].tag_name`) or through a `for` expression iterator. A
   value that is first passed through a local, a variable or a module output and read later is not
   detected; `terraform validate` reports it as an unsupported attribute.
 
@@ -39,7 +60,7 @@ so a mapping can't be enabled unless the target data source and every mapped att
 | --- | --- | --- | --- |
 | `fastly_ai_runtime_control_provider_connections` | Compatible | same name | |
 | `fastly_ai_runtime_control_providers` | Compatible | same name | |
-| `fastly_ai_runtime_control_virtual_keys` | Compatible | same name | The model filter and the model field of each key are not available; a data block that sets model blocks the migration. |
+| `fastly_ai_runtime_control_virtual_keys` | Compatible | same name | The model filter and the model field of each key are not available; a data block that sets model, or an expression that reads the model of a key, blocks the migration. |
 | `fastly_api_security_discovered_operations` | Compatible | same name | operations becomes a list; nothing that worked on a set stops working. |
 | `fastly_api_security_operation_tags` | Compatible | same name | tags becomes a list; nothing that worked on a set stops working. |
 | `fastly_api_security_operations` | Compatible | same name | operations becomes a list; nothing that worked on a set stops working. |

@@ -165,6 +165,18 @@ func TestDataSourceMappingsMatchTargetProviderSchemas(t *testing.T) {
 					}
 				}
 			}
+			for parent, fields := range mapping.RemovedFields {
+				attr, ok := target.Attributes[parent]
+				if !ok {
+					t.Errorf("%s has no attribute %s", mapping.To, parent)
+					continue
+				}
+				for _, name := range fields {
+					if _, still := nestedAttributes(attr)[name]; still {
+						t.Errorf("%s.%s still has field %s, so reading it must not be blocked", mapping.To, parent, name)
+					}
+				}
+			}
 			for _, name := range mapping.Arguments {
 				attr, ok := target.Attributes[name]
 				if !ok || (!attr.IsRequired() && !attr.IsOptional()) {

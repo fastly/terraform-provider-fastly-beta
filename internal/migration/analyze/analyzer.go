@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -307,7 +308,7 @@ func (a *Analyzer) analyzeFile(state *analysisState, parsed parsedFile) {
 		case "resource":
 			a.analyzeResource(state, parsed.moduleDir, block)
 		case "data":
-			a.analyzeDataSource(state, block)
+			a.analyzeDataSource(state, parsed.moduleDir, block)
 		}
 		for i := start; i < len(state.result.Findings); i++ {
 			if state.result.Findings[i].Severity == SeverityError {
@@ -319,7 +320,20 @@ func (a *Analyzer) analyzeFile(state *analysisState, parsed parsedFile) {
 			}
 		}
 	}
-	a.analyzeDataSourceReferences(state, body, state.forEachDataSources(parsed.moduleDir))
+	forEach := state.forEachDataSources(parsed.moduleDir)
+	a.analyzeDataSourceReferences(state, body, forEach, state.dataSourceLocalAliases(parsed.moduleDir, forEach))
+}
+
+// dataSourceLocalAliases returns the locals of a module, across all of its
+// files, that are exactly one data source attribute.
+func (s *analysisState) dataSourceLocalAliases(moduleDir string, forEach map[string]bool) map[string]rewrite.DataSourceReference {
+	aliases := make(map[string]rewrite.DataSourceReference)
+	for _, file := range s.files {
+		if file.moduleDir == moduleDir {
+			maps.Copy(aliases, rewrite.DataSourceLocalAliases(file.body, forEach))
+		}
+	}
+	return aliases
 }
 
 // forEachDataSources returns the data blocks that use for_each in a module,
@@ -349,38 +363,97 @@ var dataSourceMetaArguments = map[string]struct{}{
 	"count": {}, "for_each": {}, "provider": {}, "depends_on": {},
 }
 
-func (a *Analyzer) analyzeDataSourceReferences(state *analysisState, body *hclsyntax.Body, forEach map[string]bool) {
+func removedFieldRead(ref rewrite.DataSourceReference, removed []string) (string, bool) {
+	for _, field := range ref.NestedReads {
+		if slices.Contains(removed, field.Name) {
+			return field.Name, true
+		}
+	}
+	return "", false
+}
+
+// orderChangingLists are result lists whose order differs in the target
+// provider, so selecting an element by position can pick a different one.
+type orderChangingList struct {
+	attribute   string
+	change      string
+	selectedBy  string
+	lookup      string
+	keyVariable string
+}
+
+var orderChangingLists = map[string]orderChangingList{
+	"fastly_datacenters": {
+		attribute: "pops", change: "pops is a set in the target provider and a set has no stable order",
+		selectedBy: "a meaningful key", lookup: "pop if pop.code == \"SJC\"", keyVariable: "pop",
+	},
+	"fastly_ngwaf_account_signals": {
+		attribute: "signals", change: "the target provider returns signals sorted by ID, not in API order",
+		selectedBy: "ID", lookup: "signal if signal.id == \"<signal id>\"", keyVariable: "signal",
+	},
+	"fastly_ngwaf_workspace_signals": {
+		attribute: "signals", change: "the target provider returns signals sorted by ID, not in API order",
+		selectedBy: "ID", lookup: "signal if signal.id == \"<signal id>\"", keyVariable: "signal",
+	},
+}
+
+func (o orderChangingList) finding(address string, ref rewrite.DataSourceReference) Finding {
+	message := fmt.Sprintf("%s.%s is read by position, but %s.", address, ref.Attribute, o.change)
+	if ref.KeyVariableRead {
+		message = fmt.Sprintf("A for expression over %s.%s uses its key variable, which is the list position today, "+
+			"but %s.", address, ref.Attribute, o.change)
+	}
+	return Finding{
+		Address:  address,
+		Severity: SeverityError,
+		Code:     FindingCodeUnsupportedDataSourceReference,
+		Range:    ref.Range,
+		Message:  message,
+		Remediation: fmt.Sprintf("Select the intended element by %s instead, for example one([for %s in %s.%s : %s]), "+
+			"without using the loop key. Then run the migration again.", o.selectedBy, o.keyVariable, address, o.attribute, o.lookup),
+	}
+}
+
+func (a *Analyzer) analyzeDataSourceReferences(state *analysisState, body *hclsyntax.Body, forEach map[string]bool, aliases map[string]rewrite.DataSourceReference) {
 	refs := append(rewrite.DataSourceReferences(body, forEach), rewrite.DataSourceCallReads(body, forEach)...)
+	refs = append(refs, rewrite.DataSourceLocalReads(body, aliases)...)
 	for _, ref := range refs {
 		address := fmt.Sprintf("data.%s.%s", ref.Type, ref.Name)
-		if ref.Type == "fastly_datacenters" && ref.KeyVariableRead {
-			state.result.Findings = append(state.result.Findings, Finding{
-				Address:  address,
-				Severity: SeverityError,
-				Code:     FindingCodeUnsupportedDataSourceReference,
-				Range:    ref.Range,
-				Message: fmt.Sprintf("A for expression over %s.%s uses its key variable, which is the list position today "+
-					"but the element itself once pops is a set in the target provider.", address, ref.Attribute),
-				Remediation: "Select the intended POP by a meaningful key instead, for example " +
-					"filter on pop.code without using the loop key. Then run the migration again.",
-			})
-			continue
-		}
-		if ref.Type == "fastly_datacenters" && ref.PositionalIndex {
-			state.result.Findings = append(state.result.Findings, Finding{
-				Address:  address,
-				Severity: SeverityError,
-				Code:     FindingCodeUnsupportedDataSourceReference,
-				Range:    ref.Range,
-				Message: fmt.Sprintf("%s.%s indexes the pops attribute by position, but pops is a set in the target provider "+
-					"and a set has no stable order.", address, ref.Attribute),
-				Remediation: "Select the intended POP by a meaningful key instead, for example " +
-					"one([for pop in " + address + ".pops : pop if pop.code == \"SJC\"]). Then run the migration again.",
-			})
+		if order, ok := orderChangingLists[ref.Type]; ok && (ref.KeyVariableRead || ref.PositionalIndex) {
+			state.result.Findings = append(state.result.Findings, order.finding(address, ref))
 			continue
 		}
 		mapping, ok := a.registry.DataSourceMapping(ref.Type)
+		if ok && ref.Attribute != "" {
+			if removed := mapping.RemovedFields[ref.Attribute]; len(removed) != 0 {
+				if field, read := removedFieldRead(ref, removed); read {
+					state.result.Findings = append(state.result.Findings, Finding{
+						Address:  address,
+						Severity: SeverityError,
+						Code:     FindingCodeUnsupportedDataSourceReference,
+						Range:    ref.Range,
+						Message: fmt.Sprintf("%s.%s reads %s of each element, which the target data source %q no longer returns.",
+							address, ref.Attribute, field, mapping.To),
+						Remediation: "Remove this read or take the value from another source, then run the migration again.",
+					})
+					continue
+				}
+			}
+		}
 		if !ok || ref.Attribute == "" || mapping.Attributes == nil || ref.Iterated {
+			continue
+		}
+		if ref.Attribute == "id" && mapping.To != ref.Type && !ref.Call {
+			state.result.Findings = append(state.result.Findings, Finding{
+				Address:  address,
+				Severity: SeverityError,
+				Code:     FindingCodeUnsupportedDataSourceReference,
+				Range:    ref.Range,
+				Message: fmt.Sprintf("%s.id is a lookup ID that differs between the original provider and the target data source %q, "+
+					"so anything that depends on it, such as triggers_replace, changes on the next apply.", address, mapping.To),
+				Remediation: "Depend on a value from the result instead, for example an individual element's id, or remove " +
+					"this reference. Then run the migration again.",
+			})
 			continue
 		}
 		if _, verified := mapping.Attributes[ref.Attribute]; verified || ref.Attribute == "id" {
@@ -406,8 +479,35 @@ var unsupportedLegacyDataSources = map[string]string{
 	"fastly_domains_v1": "fastly_domains",
 }
 
-func (a *Analyzer) analyzeDataSource(state *analysisState, block *hclsyntax.Block) {
+// declaresDataSource reports whether any file of the module declares the data source.
+func (s *analysisState) declaresDataSource(moduleDir, typ, name string) bool {
+	for _, file := range s.files {
+		if file.moduleDir != moduleDir {
+			continue
+		}
+		for _, block := range file.body.Blocks {
+			if block.Type == "data" && len(block.Labels) == 2 && block.Labels[0] == typ && block.Labels[1] == name {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (a *Analyzer) analyzeDataSource(state *analysisState, moduleDir string, block *hclsyntax.Block) {
 	dataType := block.Labels[0]
+	if mapping, ok := a.registry.DataSourceMapping(dataType); ok && mapping.To != dataType &&
+		state.declaresDataSource(moduleDir, mapping.To, block.Labels[1]) {
+		state.result.Findings = append(state.result.Findings, Finding{
+			Severity: SeverityError,
+			Range:    block.TypeRange,
+			Message: fmt.Sprintf("Renaming data.%s.%s would duplicate data.%s.%s, which this module already declares.",
+				dataType, block.Labels[1], mapping.To, block.Labels[1]),
+			Remediation: fmt.Sprintf("Remove one of the two declarations, or give one a different name and update its references, "+
+				"then run the migration again. Both would be %q once migrated.", mapping.To+"."+block.Labels[1]),
+		})
+		return
+	}
 	// The target virtual keys data source has no model filter, and dropping
 	// the filter would silently return more keys.
 	if dataType == "fastly_ai_runtime_control_virtual_keys" {

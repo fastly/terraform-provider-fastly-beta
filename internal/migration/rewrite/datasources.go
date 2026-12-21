@@ -244,6 +244,94 @@ func DataSourceCallReads(body *hclsyntax.Body, forEach map[string]bool) []DataSo
 	return refs
 }
 
+// DataSourceLocalAliases returns the local values that are exactly one data
+// source attribute, such as local.pops = data.fastly_datacenters.all.pops or
+// its tolist(...) form, keyed by local name. Reads of such a local select
+// elements of the data source list, in the same order.
+func DataSourceLocalAliases(body *hclsyntax.Body, forEach map[string]bool) map[string]DataSourceReference {
+	aliases := make(map[string]DataSourceReference)
+	for _, block := range body.Blocks {
+		if block.Type != "locals" {
+			continue
+		}
+		for name, attr := range block.Body.Attributes {
+			expr := unparen(attr.Expr)
+			if call, ok := expr.(*hclsyntax.FunctionCallExpr); ok && call.Name == "tolist" && len(call.Args) == 1 {
+				expr = unparen(call.Args[0])
+			}
+			chain, ok := expressionChain(expr, nil)
+			if !ok || chain.root != "data" || len(chain.steps) != 3 {
+				continue
+			}
+			if ref, ok := dataSourceReference(chain, forEach); ok && ref.Attribute != "" {
+				aliases[name] = ref
+			}
+		}
+	}
+	return aliases
+}
+
+// DataSourceLocalReads returns the reads of local aliases that select an
+// element by position or use the key variable of a for expression, reported
+// against the data source the alias points to.
+func DataSourceLocalReads(body *hclsyntax.Body, aliases map[string]DataSourceReference) []DataSourceReference {
+	if len(aliases) == 0 {
+		return nil
+	}
+	var refs []DataSourceReference
+	var walk func(*hclsyntax.Body)
+	walk = func(b *hclsyntax.Body) {
+		for _, attr := range b.Attributes {
+			free := make(map[int]bool)
+			for _, c := range freeChains(attr.Expr) {
+				free[c.rng.Start.Byte] = true
+				if c.root != "local" || len(c.steps) < 2 || c.steps[0].name == "" {
+					continue
+				}
+				alias, ok := aliases[c.steps[0].name]
+				if !ok || c.steps[1].name != "" || c.steps[1].splat {
+					continue
+				}
+				alias.PositionalIndex, alias.NestedReads, alias.Range = true, nil, c.rng
+				refs = append(refs, alias)
+			}
+			_ = hclsyntax.VisitAll(attr.Expr, func(node hclsyntax.Node) hcl.Diagnostics {
+				loop, ok := node.(*hclsyntax.ForExpr)
+				if !ok || loop.KeyVar == "" {
+					return nil
+				}
+				chain, ok := expressionChain(loop.CollExpr, nil)
+				if !ok || chain.root != "local" || len(chain.steps) != 1 || !free[chain.rng.Start.Byte] {
+					return nil
+				}
+				alias, ok := aliases[chain.steps[0].name]
+				if !ok {
+					return nil
+				}
+				for _, e := range []hclsyntax.Expression{loop.KeyExpr, loop.ValExpr, loop.CondExpr} {
+					if e == nil {
+						continue
+					}
+					for _, c := range freeChains(e) {
+						if c.root == loop.KeyVar {
+							alias.KeyVariableRead, alias.NestedReads, alias.Range = true, nil, loop.CollExpr.Range()
+							refs = append(refs, alias)
+							return nil
+						}
+					}
+				}
+				return nil
+			})
+		}
+		for _, block := range b.Blocks {
+			walk(block.Body)
+		}
+	}
+	walk(body)
+	sort.SliceStable(refs, func(i, j int) bool { return refs[i].Range.Start.Byte < refs[j].Range.Start.Byte })
+	return refs
+}
+
 func unparen(expr hclsyntax.Expression) hclsyntax.Expression {
 	for {
 		p, ok := expr.(*hclsyntax.ParenthesesExpr)
