@@ -42,6 +42,40 @@ func isVersionlessDomainAddress(address string) bool {
 	return strings.HasPrefix(address, "fastly_domain.")
 }
 
+// modulesWithRewrittenDataSources returns the modules that declare a data
+// source whose rewritten name or result fields exist only in the target
+// provider, so the module cannot keep a legacy provider constraint.
+func modulesWithRewrittenDataSources(index moduleIndex, rewrites map[string]compatibility.DataSourceMapping) []string {
+	found := make(map[string]bool)
+	for filename, source := range index.snapshots {
+		if !strings.HasSuffix(filename, ".tf") {
+			continue
+		}
+		parsed, diags := hclsyntax.ParseConfig(source, filename, hcl.InitialPos)
+		if diags.HasErrors() || parsed == nil {
+			continue
+		}
+		body, ok := parsed.Body.(*hclsyntax.Body)
+		if !ok {
+			continue
+		}
+		for _, block := range body.Blocks {
+			if block.Type != "data" || len(block.Labels) != 2 {
+				continue
+			}
+			if _, rewritten := rewrites[block.Labels[0]]; rewritten {
+				found[filepath.ToSlash(filepath.Dir(filename))] = true
+			}
+		}
+	}
+	modules := make([]string, 0, len(found))
+	for module := range found {
+		modules = append(modules, module)
+	}
+	sort.Strings(modules)
+	return modules
+}
+
 // upgradesStateInPlace reports a resource that keeps its type name, such as
 // fastly_object_storage_access_keys, whose state only the target provider can
 // upgrade.
@@ -52,8 +86,9 @@ func upgradesStateInPlace(action analyze.Action) bool {
 // compileProviderMigration handles only the original SDKv2 provider address.
 // The original state address remains fastly/fastly: neither -legacy nor -beta
 // is a valid target for the GA source-preserving transition.
-func compileProviderMigration(analysis analyze.Result, index moduleIndex) ([]rewrite.Edit, []Issue) {
-	if len(analysis.Actions) == 0 && len(analysis.CollectionForgets) == 0 {
+func compileProviderMigration(analysis analyze.Result, index moduleIndex, dataSourceRewrites map[string]compatibility.DataSourceMapping) ([]rewrite.Edit, []Issue) {
+	dataSourceModules := modulesWithRewrittenDataSources(index, dataSourceRewrites)
+	if len(analysis.Actions) == 0 && len(analysis.CollectionForgets) == 0 && len(dataSourceModules) == 0 {
 		return nil, nil
 	}
 	type fileBlock struct {
@@ -80,7 +115,10 @@ func compileProviderMigration(analysis analyze.Result, index moduleIndex) ([]rew
 	// The legacy provider cannot run the state movers and upgraders, so every
 	// module that declares a resource needing one must move to the target
 	// provider, not only modules with services.
-	requiresTargetProvider := len(analysis.CollectionForgets) > 0
+	requiresTargetProvider := len(analysis.CollectionForgets) > 0 || len(dataSourceModules) > 0
+	for _, module := range dataSourceModules {
+		infoFor(module).active = true
+	}
 	for _, step := range analysis.CollectionForgets {
 		infoFor(filepath.ToSlash(filepath.Dir(step.File))).active = true
 	}
