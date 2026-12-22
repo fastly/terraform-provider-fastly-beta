@@ -215,7 +215,7 @@ func dataSourceReference(c referenceChain, forEach map[string]bool) (DataSourceR
 // a free reference of the enclosing expression, so a collection rooted at an
 // outer iterator named data is not mistaken for a data source.
 func iteratedReads(loop *hclsyntax.ForExpr, free map[int]bool, forEach map[string]bool, res resolver) (DataSourceReference, bool) {
-	chain, ok := expressionChain(loop.CollExpr, nil)
+	chain, ok := expressionChain(elementSource(loop.CollExpr), nil)
 	if !ok || !free[chain.rng.Start.Byte] {
 		return DataSourceReference{}, false
 	}
@@ -260,7 +260,7 @@ func DataSourceCallReads(body *hclsyntax.Body, forEach map[string]bool, aliases 
 				free[c.rng.Start.Byte] = true
 			}
 			add := func(collection hclsyntax.Expression, whole hcl.Range, positional bool, fields []referenceStep) {
-				chain, ok := expressionChain(collection, nil)
+				chain, ok := expressionChain(elementSource(collection), nil)
 				if !ok || !free[chain.rng.Start.Byte] {
 					return
 				}
@@ -285,7 +285,7 @@ func DataSourceCallReads(body *hclsyntax.Body, forEach map[string]bool, aliases 
 				switch e := node.(type) {
 				case *hclsyntax.FunctionCallExpr:
 					if (e.Name == "element" || e.Name == "one") && len(e.Args) > 0 {
-						add(unwrapToList(e.Args[0]), e.Range(), e.Name == "element", nil)
+						add(e.Args[0], e.Range(), e.Name == "element", nil)
 					}
 				case *hclsyntax.IndexExpr:
 					if collection, _, ok := positionalCollection(e.Collection); ok {
@@ -294,7 +294,7 @@ func DataSourceCallReads(body *hclsyntax.Body, forEach map[string]bool, aliases 
 				case *hclsyntax.RelativeTraversalExpr:
 					steps, _ := appendTraversal(referenceChain{}, e.Traversal)
 					if call, ok := unparen(e.Source).(*hclsyntax.FunctionCallExpr); ok && (call.Name == "element" || call.Name == "one") && len(call.Args) > 0 {
-						add(unwrapToList(call.Args[0]), call.Range(), false, steps.steps)
+						add(call.Args[0], call.Range(), false, steps.steps)
 					} else if _, isIndex := e.Traversal[0].(hcl.TraverseIndex); isIndex {
 						if collection, identity, ok := positionalCollection(e.Source); ok {
 							// Fields of a projected element are not fields of the data source.
@@ -394,11 +394,26 @@ func positionalCollection(expr hclsyntax.Expression) (collection hclsyntax.Expre
 	return nil, false, false
 }
 
-func unwrapToList(expr hclsyntax.Expression) hclsyntax.Expression {
-	if call, ok := expr.(*hclsyntax.FunctionCallExpr); ok && call.Name == "tolist" && len(call.Args) == 1 {
-		return call.Args[0]
+// elementSource strips the wrappers that pass elements through unchanged:
+// parentheses, tolist and identity for expressions, filtered or not. Fields
+// read from an element of the result are fields of the inner collection.
+func elementSource(expr hclsyntax.Expression) hclsyntax.Expression {
+	for {
+		expr = unparen(expr)
+		switch e := expr.(type) {
+		case *hclsyntax.FunctionCallExpr:
+			if e.Name == "tolist" && len(e.Args) == 1 {
+				expr = e.Args[0]
+				continue
+			}
+		case *hclsyntax.ForExpr:
+			if collection, identity, ok := positionalCollection(e); ok && identity {
+				expr = collection
+				continue
+			}
+		}
+		return expr
 	}
-	return expr
 }
 
 // RenameDataSources renames data source declarations, renamed result fields
@@ -533,7 +548,7 @@ func dynamicReads(block *hclsyntax.Block, forEach map[string]bool, res resolver)
 	if each == nil {
 		return DataSourceReference{}, false
 	}
-	chain, ok := expressionChain(unwrapToList(unparen(each.Expr)), nil)
+	chain, ok := expressionChain(elementSource(each.Expr), nil)
 	if !ok {
 		return DataSourceReference{}, false
 	}

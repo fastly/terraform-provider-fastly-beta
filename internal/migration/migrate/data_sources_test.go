@@ -1280,6 +1280,26 @@ output "listed" {
   value = [for s in local.listed : s.tag_name]
 }
 
+output "selected" {
+  value = one([for s in local.signals : s if s.id == "z"]).tag_name
+}
+
+output "selected_direct" {
+  value = one([for s in `+tc.ref+` : s if s.id == "z"]).tag_name
+}
+
+output "converted" {
+  value = [for s in tolist(local.signals) : s.tag_name]
+}
+
+output "converted_direct" {
+  value = [for s in tolist(`+tc.ref+`) : s.tag_name]
+}
+
+output "filtered" {
+  value = [for s in [for x in local.signals : x if x.id != ""] : s.tag_name]
+}
+
 output "kept" {
   value = [for s in local.signals : s.name]
 }
@@ -1310,6 +1330,11 @@ resource "null_resource" "rules" {
 				`s["reference_id"]]`,
 				"one(local.signals).reference_id",
 				"[for s in local.listed : s.reference_id]",
+				`one([for s in local.signals : s if s.id == "z"]).reference_id`,
+				`one([for s in ` + tc.target + ` : s if s.id == "z"]).reference_id`,
+				"[for s in tolist(local.signals) : s.reference_id]",
+				"[for s in tolist(" + tc.target + ") : s.reference_id]",
+				`[for s in [for x in local.signals : x if x.id != ""] : s.reference_id]`,
 				"[for s in local.signals : s.name]",
 				"[for s in var.other : s.tag_name]",
 				"name = rule.value.reference_id",
