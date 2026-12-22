@@ -24,7 +24,7 @@ func TestConfigStoreManagedGolden(t *testing.T) {
 	writeConfig(t, dir, "outputs.tf", `output "values" { value = fastly_configstore_entries.example.entries }`)
 	p := newPlan(t, dir)
 	files := changedFiles(p)
-	if p.Blocked() || len(p.Moves) != 1 || files["main.tf"] != configStoreFixture(t, "after.tf") || files["migration.tf"] != configStoreFixture(t, "moved.tf") || !strings.Contains(files["outputs.tf"], "fastly_configstore_items.example.items") {
+	if p.Blocked() || len(p.Moves) != 1 || files["main.tf"] != configStoreFixture(t, "after.tf") || files["migration.tf"] != configStoreFixture(t, "moved.tf") || files["outputs.tf"] != `output "values" { value = fastly_configstore_items.example.items }` {
 		t.Fatalf("unexpected managed migration: %v, %v", p.Issues, p.Analysis.Findings)
 	}
 	requireStableAfterApply(t, dir, p)

@@ -1,0 +1,2 @@
+  ERROR main.tf:4:3 (fastly_service_vcl.demo) Dynamic service block has an invalid label shape.
+    Use statically declared service blocks before running fastly-tf-migrate.

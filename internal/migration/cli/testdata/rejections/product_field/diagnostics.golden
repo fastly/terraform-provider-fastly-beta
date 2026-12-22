@@ -1,0 +1,2 @@
+  ERROR main.tf:5:5 (fastly_service_vcl.demo) No compatibility rule exists for product enablement field "fastly_service_vcl.product_enablement.bogus_product".
+    Remove or migrate this product setting manually before automatic migration.

@@ -1,0 +1,2 @@
+  ERROR main.tf:8:5 (fastly_service_vcl.demo) Nested legacy construct "fastly_service_vcl.backend.bogus" has no service-block compatibility rule.
+    Flatten, remove, or migrate this nested construct manually before automatic migration.

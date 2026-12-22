@@ -1,0 +1,2 @@
+  BLOCKED main.tf: multiple import blocks target "fastly_kvstore.cache" (also in main.tf)
+    Keep only one import block per resource address.

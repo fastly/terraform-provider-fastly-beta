@@ -1,0 +1,2 @@
+  ERROR main.tf:3:3 (fastly_service_vcl.demo) No compatibility rule exists for legacy service attribute "fastly_service_vcl.bogus_setting".
+    Remove or replace this attribute, or add a reviewed compatibility rule before automatic migration.

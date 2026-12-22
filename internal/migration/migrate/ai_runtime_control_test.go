@@ -41,6 +41,8 @@ func TestPlanAIRuntimeControlGolden(t *testing.T) {
 	if strings.Join(paths, ",") != "main.tf,outputs.tf" {
 		t.Fatalf("changed files = %v", paths)
 	}
+	requireTargetSchemaShape(t, string(aiRuntimeControlFixture(t, "after/main.tf")))
+	requireStableAfterApply(t, dir, result)
 }
 
 func TestPlanAIRuntimeControlBlocksUnsupportedConfiguration(t *testing.T) {
@@ -151,18 +153,45 @@ output "region" {
 	if len(result.Changes) != 1 || result.Changes[0].Path != "main.tf" {
 		t.Fatalf("changes = %#v, want main.tf only", result.Changes)
 	}
-	after := string(result.Changes[0].After)
-	for _, want := range []string{
-		"authentication = {\n    customer_role_arn = var.role_arn\n  }",
-		"authentication = {\n    pool_id               = \"my-pool\"\n    workload_provider_id  = \"my-provider\"\n    service_account_email = \"sa@project.iam.gserviceaccount.com\"\n    project_id            = \"my-project\"\n    project_number        = \"123456789012\"\n  }",
-		"fastly_ai_runtime_control_provider_connection.bedrock.authentication.customer_role_arn",
-		"fastly_ai_runtime_control_provider_connection.vertex.auth_type",
-		"fastly_ai_runtime_control_provider_connection.vertex.region",
-		`auth_type         = "aws-iam"`,
-		`region            = "us-east-1"`,
-	} {
-		if !strings.Contains(after, want) {
-			t.Errorf("rewritten main.tf is missing %q:\n%s", want, after)
-		}
+	want := `resource "fastly_ai_runtime_control_provider_connection" "bedrock" {
+  name              = "bedrock"
+  auth_type         = "aws-iam"
+  region            = "us-east-1"
+  authentication = {
+    customer_role_arn = var.role_arn
+  }
+  models            = ["anthropic.claude-sonnet-4"]
+}
+
+resource "fastly_ai_runtime_control_provider_connection" "vertex" {
+  name                  = "vertex"
+  auth_type             = "gcp-iam"
+  region                = "us-central1"
+  authentication = {
+    pool_id               = "my-pool"
+    workload_provider_id  = "my-provider"
+    service_account_email = "sa@project.iam.gserviceaccount.com"
+    project_id            = "my-project"
+    project_number        = "123456789012"
+  }
+  models                = ["gemini-2.5-pro"]
+}
+
+output "role_arn" {
+  value = fastly_ai_runtime_control_provider_connection.bedrock.authentication.customer_role_arn
+}
+
+output "auth_type" {
+  value = fastly_ai_runtime_control_provider_connection.vertex.auth_type
+}
+
+output "region" {
+  value = fastly_ai_runtime_control_provider_connection.vertex.region
+}
+`
+	if got := string(result.Changes[0].After); got != want {
+		t.Errorf("rewritten main.tf differs from the golden:\n%s", got)
 	}
+	requireTargetSchemaShape(t, want)
+	requireStableAfterApply(t, dir, result)
 }

@@ -1,0 +1,2 @@
+  ERROR main.tf:5:1 (fastly_service_cdn_auto.demo) [resource-service-vcl] target resource fastly_service_cdn_auto.demo already exists; fastly_service_vcl.demo would generate the same address.
+    Reconcile the existing declaration and its state before migrating.

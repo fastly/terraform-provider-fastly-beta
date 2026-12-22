@@ -1,0 +1,2 @@
+  ERROR override.tf:1:1 Terraform override files cannot be resolved safely by the migration analyzer.
+    Consolidate override files into ordinary Terraform configuration before migration.

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -22,11 +23,37 @@ func TestNonAutomaticCompatibilityRules(t *testing.T) {
 	writeConfig(t, dir, "eligible.tf", `resource "fastly_service_vcl" "eligible" { name = "eligible" }`)
 	before := readConfigFiles(t, dir)
 	result := newPlan(t, dir)
+	var rendered strings.Builder
+	if err := WriteText(&rendered, result); err != nil {
+		t.Fatal(err)
+	}
 	found := map[string]bool{}
+	rules := map[string]compatibility.Rule{}
+	for _, rule := range compatibility.Default().All() {
+		rules[rule.ID] = rule
+	}
 	for _, f := range result.Analysis.Findings {
-		if f.Severity == "error" && f.Range.Start.Line > 0 && f.Address != "" && f.Remediation != "" {
-			found[f.RuleID] = true
+		if f.Severity != "error" || f.Range.Start.Line == 0 || f.Address == "" || f.Remediation == "" {
+			continue
 		}
+		// The rendered diagnostic must locate the construct, name the rule
+		// and carry the rule's remediation, not only populate the fields.
+		file, err := filepath.Rel(result.Analysis.Root, f.Range.Filename)
+		if err != nil {
+			file = f.Range.Filename
+		}
+		header := fmt.Sprintf("  ERROR %s:%d:%d (%s) ", filepath.ToSlash(file), f.Range.Start.Line, f.Range.Start.Column, f.Address)
+		if f.RuleID != "" {
+			header += "[" + f.RuleID + "] "
+		}
+		header += f.Message + "\n"
+		if !strings.Contains(rendered.String(), header+"    "+f.Remediation+"\n") {
+			t.Errorf("diagnostic for %s is not rendered with its location and remediation", f.RuleID)
+		}
+		if rule, ok := rules[f.RuleID]; ok && rule.Notes != "" && !strings.Contains(f.Remediation, rule.Notes) {
+			t.Errorf("diagnostic for %s does not carry the rule's remediation:\n got: %s\nwant: %s", f.RuleID, f.Remediation, rule.Notes)
+		}
+		found[f.RuleID] = true
 	}
 	for _, rule := range compatibility.Default().All() {
 		if rule.Support == compatibility.SupportAutomatic {

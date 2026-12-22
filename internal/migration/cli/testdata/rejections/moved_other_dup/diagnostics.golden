@@ -1,0 +1,2 @@
+  BLOCKED main.tf: multiple moved blocks use "fastly_kvstore.old" (previous target "fastly_kvstore.cache")
+    Keep exactly one moved block for each original resource address.

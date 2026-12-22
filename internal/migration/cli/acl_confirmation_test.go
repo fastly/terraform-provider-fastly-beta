@@ -16,20 +16,32 @@ func TestMixedCollectionForgetPromptListsOnlyUnmanagedAddresses(t *testing.T) {
 	}
 
 	cdn := make(map[string][]byte)
-	for dst, path := range map[string]string{"service.tf": "traffic/cdn_containers/legacy.tf", "cdn.tf": "cdn_acl_entries/managed.tf", "dict.tf": "dictionary_items/managed.tf"} {
+	for dst, path := range map[string]string{
+		"service.tf":      "traffic/cdn_containers/legacy.tf",
+		"cdn.tf":          "cdn_acl_entries/managed.tf",
+		"managed-cdn.tf":  "cdn_acl_entries/managed.tf",
+		"dict.tf":         "dictionary_items/managed.tf",
+		"managed-dict.tf": "dictionary_items/managed.tf",
+	} {
 		data, err := os.ReadFile(filepath.Join("..", "migrate", "testdata", path))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if dst == "cdn.tf" {
-			data = bytes.Replace(data, []byte("manage_entries = true"), []byte("manage_entries = false"), 1)
-		}
-		if dst == "dict.tf" {
+		switch dst {
+		case "service.tf":
+			data = bytes.Replace(data, []byte("    write_only = false\n  }\n"), []byte("    write_only = false\n  }\n\n  dictionary {\n    name = \"b_settings\"\n  }\n"), 1)
+		case "cdn.tf":
+			data = bytes.Replace(data, []byte("  manage_entries = true\n"), nil, 1)
+		case "managed-cdn.tf":
+			data = []byte(strings.NewReplacer(`"members"`, `"trusted"`, "z_blocked", "a_trusted").Replace(string(data)))
+		case "dict.tf":
 			data = bytes.Replace(data, []byte("manage_items = true"), []byte("manage_items = false"), 1)
+		case "managed-dict.tf":
+			data = []byte(strings.NewReplacer(`"members"`, `"settings"`, "a_config", "b_settings", "fixture-private-value", "private-test-settings").Replace(string(data)))
 		}
 		cdn[dst] = data
 	}
-	aclWorkspace(t, "true")
+	calls := aclWorkspace(t, "true")
 	for name, data := range cdn {
 		if err := writeConfigFile(name, data); err != nil {
 			t.Fatal(err)
@@ -59,7 +71,7 @@ resource "fastly_configstore_entries" "first" {
 		t.Fatal(err)
 	}
 	before := make(map[string]string)
-	for _, file := range []string{"main.tf", "first.tf", "second.tf", "store.tf", "managed-store.tf", "service.tf", "cdn.tf", "dict.tf", ".terraform.lock.hcl", "terraform.tfstate"} {
+	for _, file := range []string{"main.tf", "first.tf", "second.tf", "store.tf", "managed-store.tf", "service.tf", "cdn.tf", "managed-cdn.tf", "dict.tf", "managed-dict.tf", ".terraform.lock.hcl", "terraform.tfstate"} {
 		data, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)
@@ -68,7 +80,12 @@ resource "fastly_configstore_entries" "first" {
 	}
 	for _, args := range [][]string{{"analyze", "."}, {"migrate", "--dry-run", "."}, {"migrate", "--write", "."}} {
 		_, err := runACLCommand(t, "decline\n", args...)
-		if (err != nil) != (args[1] == "--write") {
+		var code interface{ ExitCode() int }
+		if args[1] == "--write" {
+			if !errors.As(err, &code) || code.ExitCode() != exitCodeAnalysisBlocked {
+				t.Fatalf("%v: declined confirmation did not block: %v", args, err)
+			}
+		} else if err != nil {
 			t.Fatalf("%v: %v", args, err)
 		}
 		for file, want := range before {
@@ -77,8 +94,10 @@ resource "fastly_configstore_entries" "first" {
 				t.Fatalf("modified %s", file)
 			}
 		}
-		if _, err := os.Stat("migration.tf"); !os.IsNotExist(err) {
-			t.Fatal("unexpected migration.tf")
+		for _, name := range []string{"migration.tf", calls, filepath.Join(filepath.Dir(calls), ".fastly-tf-migrate")} {
+			if _, err := os.Stat(name); !os.IsNotExist(err) {
+				t.Fatalf("unexpected write to %s", name)
+			}
 		}
 	}
 	// A redirected preview must not hide the addresses being confirmed.
@@ -106,12 +125,51 @@ Type 'forget' to confirm:
 	if prompt.String() != want || strings.Contains(preview.String(), "Type 'forget' to confirm:") {
 		t.Fatalf("unexpected confirmation: %q", prompt.String())
 	}
-	if strings.Contains(preview.String(), "private-test-value") {
+	if strings.Contains(preview.String(), "private-test-") {
 		t.Fatal("value leaked in write preview")
+	}
+	// Managed CDN ACL entries move; managed dictionary items keep their
+	// address; every unmanaged collection is forgotten.
+	for file, original := range before {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, err := os.ReadFile(filepath.Join(testdataDir(t), "mixed_collections", file))
+		if os.IsNotExist(err) {
+			want = []byte(original)
+		} else if err != nil {
+			t.Fatal(err)
+		}
+		if string(data) != string(want) {
+			t.Errorf("unexpected %s after write:\n%s", file, data)
+		}
+	}
+	migration, err := os.ReadFile("migration.tf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want, err := os.ReadFile(filepath.Join(testdataDir(t), "mixed_collections", "migration.tf")); err != nil || string(migration) != string(want) {
+		t.Errorf("unexpected migration.tf:\n%s", migration)
+	}
+	if _, err := os.Stat(calls); !os.IsNotExist(err) {
+		t.Fatal("the migrator ran Terraform")
 	}
 	if out, err := runACLCommand(t, "", "migrate", "--write", "."); err != nil || !strings.Contains(out, "no changes necessary") {
 		t.Fatalf("retry: %v", err)
 	}
+}
+
+// testdataDir resolves this package's testdata after aclWorkspace changes
+// the working directory.
+var cliTestdata, cliTestdataErr = filepath.Abs("testdata")
+
+func testdataDir(t *testing.T) string {
+	t.Helper()
+	if cliTestdataErr != nil {
+		t.Fatal(cliTestdataErr)
+	}
+	return cliTestdata
 }
 
 // Accept the prompt heading but truncate the first collection address.

@@ -2,8 +2,10 @@ package migrate
 
 import (
 	"bytes"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -41,6 +43,37 @@ func TestPlanNGWAFGolden(t *testing.T) {
 	if strings.Join(paths, ",") != "main.tf,migration.tf,outputs.tf" {
 		t.Fatalf("changed files = %v", paths)
 	}
+	requireTargetSchemaShape(t, string(ngwafFixture(t, "after/main.tf")))
+	requireStableAfterApply(t, dir, result)
+}
+
+// Covers every NGWAF resource and list or rule split that the main golden
+// does not.
+func TestPlanNGWAFExtendedGolden(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	for _, file := range []string{"main.tf", "outputs.tf"} {
+		writeConfig(t, dir, file, string(ngwafFixture(t, "../ngwaf_extended/before/"+file)))
+	}
+	result := newPlan(t, dir)
+	if result.Blocked() {
+		t.Fatalf("preview blocked: %#v (preflight: %#v)", result.Issues, result.Analysis.Findings)
+	}
+	if got := len(result.Moves); got != 20 {
+		t.Fatalf("moves = %d, want 20", got)
+	}
+	files := changedFiles(result)
+	if len(files) != 3 {
+		t.Fatalf("changed files = %v, want main.tf, migration.tf and outputs.tf", slices.Sorted(maps.Keys(files)))
+	}
+	for _, file := range []string{"main.tf", "migration.tf", "outputs.tf"} {
+		want := string(ngwafFixture(t, "../ngwaf_extended/after/"+file))
+		if files[file] != want {
+			t.Errorf("unexpected %s after:\n%s", file, files[file])
+		}
+	}
+	requireTargetSchemaShape(t, files["main.tf"])
+	requireStableAfterApply(t, dir, result)
 }
 
 func TestPlanNGWAFInChildModule(t *testing.T) {

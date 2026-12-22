@@ -19,12 +19,13 @@ func trafficFixture(t *testing.T, name, file string) string {
 
 func TestPlanTrafficBlocksGolden(t *testing.T) {
 	t.Parallel()
-	for _, name := range []string{"published_header_gzip", "published_director", "multi_block", "cdn_containers"} {
+	for _, name := range []string{"published_header_gzip", "published_director", "multi_block", "cdn_containers", "compute_blocks", "cdn_settings"} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			dir := t.TempDir()
 			source := trafficFixture(t, name, "legacy.tf")
 			want := trafficFixture(t, name, "expected.tf")
+			requireTargetSchemaShape(t, want)
 			writeConfig(t, dir, "main.tf", source)
 			result := newPlan(t, dir)
 			if result.Blocked() || len(result.Moves) == 0 {

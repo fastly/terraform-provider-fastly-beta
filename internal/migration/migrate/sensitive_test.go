@@ -56,18 +56,33 @@ output "id" {
 			if result.Blocked() || len(result.Moves) != 1 || len(result.Changes) != 3 {
 				t.Fatalf("sensitive migration blocked: %v %v", result.Issues, result.Analysis.Findings)
 			}
-			after := changedFile(t, result, "main.tf")
-			for _, want := range []string{
-				`resource "` + family.target + `" "demo"`,
-				"ssl_client_cert = file(var.cert)",
-				"ssl_client_secrets = {\n      ssl_client_key = local.secret\n    }",
-				"ssl_client_secrets = {\n      ssl_client_key = \"SYNTHETIC_LITERAL_KEY\"\n    }",
-				"    name = \"third\"\n    address = \"example.org\"\n  }",
-			} {
-				if !strings.Contains(after, want) {
-					t.Fatal("missing expected sensitive object structure")
-				}
+			want := fmt.Sprintf(`resource %q "demo" {
+  name = "demo"
+  backend {
+    name = "first"
+    address = "example.com"
+    ssl_client_cert = file(var.cert)
+    ssl_client_secrets = {
+      ssl_client_key = local.secret
+    }
+  }
+  backend {
+    name = "second"
+    address = "example.net"
+    ssl_client_secrets = {
+      ssl_client_key = "SYNTHETIC_LITERAL_KEY"
+    }
+  }
+  backend {
+    name = "third"
+    address = "example.org"
+  }
+}
+`, family.target)
+			if changedFile(t, result, "main.tf") != want {
+				t.Fatal("sensitive backend output differs from the golden")
 			}
+			requireTargetSchemaShape(t, want)
 			wantRefs := strings.ReplaceAll(references, family.legacy+".demo", family.target+".demo")
 			if changedFile(t, result, "references.tf") != wantRefs {
 				t.Fatal("reference transformation changed unrelated source")
@@ -92,7 +107,7 @@ output "id" {
 				t.Fatal(err)
 			}
 			got, err := os.ReadFile(filepath.Join(dir, "main.tf"))
-			if err != nil || string(got) != after {
+			if err != nil || string(got) != want {
 				t.Fatal("write did not use original unredacted plan")
 			}
 			backup, err := os.ReadFile(filepath.Join(applied.BackupDir, "originals", "main.tf"))

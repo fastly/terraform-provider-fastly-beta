@@ -122,7 +122,7 @@ check-linter-version:
 
 test-unit:
 	@echo "==> Running unit tests..."
-	@$(GO_BIN) test ./internal/...
+	@$(GO_BIN) test ./internal/... ./cmd/...
 
 test-migrator:
 	@echo "==> Running migration CLI unit tests..."

@@ -426,10 +426,9 @@ func TestPlanRemainingCDNLoggingSFTPPasswordAlternative(t *testing.T) {
 	if plan.Blocked() {
 		t.Fatalf("valid SFTP password authentication blocked: %v %v", plan.Issues, plan.Analysis.Findings)
 	}
-	got := changedFile(t, plan, "main.tf")
-	if !strings.Contains(got, "authentication = {") ||
-		!strings.Contains(got, `password = "password"`) ||
-		strings.Contains(got, "secret_key = var.credential") {
+	want := oneRemainingCDNFixture(t, remainingCDNFixture(t, "expected.tf"), "logging_sftp")
+	want = strings.Replace(want, "secret_key = var.credential", `password = "password"`, 1)
+	if changedFile(t, plan, "main.tf") != want {
 		t.Fatal("SFTP password was not moved to the authentication object")
 	}
 	requireStableAfterApply(t, dir, plan)
@@ -552,10 +551,19 @@ func TestPlanRemainingComputeSumologicPreservesLegacyMessageType(t *testing.T) {
 	if plan.Blocked() {
 		t.Fatalf("Compute Sumo Logic migration blocked: %v %v", plan.Issues, plan.Analysis.Findings)
 	}
-	got := changedFile(t, plan, "main.tf")
-	if !strings.Contains(got, `message_type = "classic"`) {
+	want := `resource "fastly_service_compute_auto" "demo" {
+  name = "compute-sumologic-default"
+  logging_sumologic {
+    name = "s"
+    url  = "https://logs.example.invalid/receiver"
+    message_type = "classic"
+  }
+}
+`
+	if changedFile(t, plan, "main.tf") != want {
 		t.Fatal("Compute Sumo Logic did not preserve SDKv2 message_type default")
 	}
+	requireTargetSchemaShape(t, want)
 	requireStableAfterApply(t, dir, plan)
 }
 
