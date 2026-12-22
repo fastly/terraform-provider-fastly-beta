@@ -17,6 +17,10 @@
 #      still link the original ACL under the original link ID
 #   8. terraform destroy
 #
+# MIGRATION_RESUME=true also resumes an interrupted migration twice: it
+# re-runs every migrator step after --write, then discards the saved plan and
+# plans again before applying.
+#
 # Requires FASTLY_API_TOKEN. Creates a real service and Compute ACL; both are
 # destroyed at the end, or deleted through the API if the run fails.
 
@@ -44,6 +48,7 @@ API_BASE="${FASTLY_API_URL:-https://api.fastly.com}"
 LEGACY_PROVIDER_VERSION="${LEGACY_PROVIDER_VERSION:-9.5.0}"
 PROJECT_DIR="$WORK_DIR/project"
 KEEP_WORK_DIR="${KEEP_WORK_DIR:-}"
+MIGRATION_RESUME="${MIGRATION_RESUME:-false}"
 PHASE="setup"
 LEGACY_ID=""
 LEGACY_LIFECYCLE_JSON=""
@@ -101,6 +106,10 @@ check_prerequisites() {
     PHASE="prerequisites"
     if [ -z "${FASTLY_API_TOKEN:-}" ]; then
         log_error "FASTLY_API_TOKEN is not set"
+        exit 1
+    fi
+    if [ "$MIGRATION_RESUME" != true ] && [ "$MIGRATION_RESUME" != false ]; then
+        log_error "MIGRATION_RESUME must be true or false"
         exit 1
     fi
     local cmd
@@ -302,6 +311,49 @@ run_migrator() {
     log_success "Migration written"
 }
 
+manifest_count() {
+    find "$BACKUP_DIR" -type f -name manifest.json | wc -l | tr -d ' '
+}
+
+# Stopped after --write, before any Terraform run: the state still holds the
+# legacy addresses. Re-running every migrator step must change nothing.
+resume_after_write() {
+    PHASE="resume-after-write"
+    log_step "Resuming after migrate --write"
+    cd "$PROJECT_DIR"
+    local files manifests
+    files="$(cksum main.tf migration.tf)"
+    manifests="$(manifest_count)"
+    "$MIGRATOR" analyze . > "$WORK_DIR/analyze-resume.txt"
+    "$MIGRATOR" migrate --dry-run . > "$WORK_DIR/dry-run-resume.txt"
+    if ! grep -Fxq 'Resources to move: 0' "$WORK_DIR/dry-run-resume.txt" \
+        || ! grep -Fxq 'Files to change: 0' "$WORK_DIR/dry-run-resume.txt"; then
+        log_error "Resumed dry-run proposes further moves or HCL changes"
+        cat "$WORK_DIR/dry-run-resume.txt"
+        exit 1
+    fi
+    "$MIGRATOR" migrate --write --backup-dir "$BACKUP_DIR" . > "$WORK_DIR/write-resume.txt"
+    if ! grep -Fq 'Migration complete: no changes necessary.' "$WORK_DIR/write-resume.txt"; then
+        log_error "Resumed migrate --write was not a no-op"
+        cat "$WORK_DIR/write-resume.txt"
+        exit 1
+    fi
+    if [ "$files" != "$(cksum main.tf migration.tf)" ]; then
+        log_error "Resumed migrate --write modified the migrated configuration"
+        exit 1
+    fi
+    if [ "$manifests" != "$(manifest_count)" ]; then
+        log_error "Resumed migrate --write created another recovery backup"
+        exit 1
+    fi
+    log_success "Resumed after --write: analyze, dry-run and write are no-ops"
+}
+
+plan_summary() {
+    jq -S '[.resource_changes[]? | {address, previous_address, actions: .change.actions,
+        importing: (.change.importing != null)}] | sort_by(.address)' "$1"
+}
+
 plan_and_apply_ga() {
     PHASE="ga-plan"
     log_step "Switching to the dual-model provider"
@@ -342,6 +394,21 @@ plan_and_apply_ga() {
         "$WORK_DIR/migrate.plan.json" > /dev/null \
         || { log_error "Plan changes the service's resource_link"; exit 1; }
     log_success "Plan moves the service and ACL without create, delete or replace, and keeps the link"
+
+    if [ "$MIGRATION_RESUME" = true ]; then
+        # Stopped after saving the plan: discard it and plan again.
+        PHASE="resume-replan"
+        log_step "Resuming after a discarded plan"
+        plan_summary "$WORK_DIR/migrate.plan.json" > "$WORK_DIR/plan-summary.json"
+        rm -f -- "$WORK_DIR/migrate.plan"
+        terraform plan -out="$WORK_DIR/migrate.plan" -input=false
+        terraform show -json "$WORK_DIR/migrate.plan" > "$WORK_DIR/migrate-resumed.plan.json"
+        if ! plan_summary "$WORK_DIR/migrate-resumed.plan.json" | diff -u "$WORK_DIR/plan-summary.json" -; then
+            log_error "Replanning after an interruption changed the planned moves or actions"
+            exit 1
+        fi
+        log_success "The new plan has the same moves and actions"
+    fi
 
     PHASE="ga-apply"
     terraform apply -input=false "$WORK_DIR/migrate.plan"
@@ -439,6 +506,9 @@ main() {
     write_legacy_config
     apply_legacy
     run_migrator
+    if [ "$MIGRATION_RESUME" = true ]; then
+        resume_after_write
+    fi
     plan_and_apply_ga
 
     PHASE="destroy"

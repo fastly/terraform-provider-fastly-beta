@@ -28,6 +28,9 @@ KEEP_WORK_DIR="${KEEP_WORK_DIR:-}"
 VCL_MIGRATION_SCENARIO="${VCL_MIGRATION_SCENARIO:-basic}"
 # Adds http3 = true to the settings scenario; needs the HTTP/3 entitlement.
 VCL_MIGRATION_HTTP3="${VCL_MIGRATION_HTTP3:-}"
+# true re-runs the migrator after --write and replans before apply, as a
+# customer resuming an interrupted migration would.
+MIGRATION_RESUME="${MIGRATION_RESUME:-false}"
 TRAFFIC_FIXTURE="$REPO_ROOT/internal/migration/migrate/testdata/traffic/multi_block/legacy.tf"
 # Shared unit-test fixtures use example.com service domains, which the test
 # account cannot claim; rewrite them to fastly-example.com on copy.
@@ -97,6 +100,8 @@ check_prerequisites() {
         basic|traffic|snippets|rate_limiter|cdn_containers|settings|settings_defaults|iam) ;;
         *) fail "VCL_MIGRATION_SCENARIO must be basic, traffic, snippets, rate_limiter, cdn_containers, settings, settings_defaults or iam" ;;
     esac
+    [[ "$MIGRATION_RESUME" == true || "$MIGRATION_RESUME" == false ]] ||
+        fail "MIGRATION_RESUME must be true or false"
     local cmd
     for cmd in terraform go jq curl cksum; do
         command -v "$cmd" >/dev/null 2>&1 || fail "Missing prerequisite: $cmd"
@@ -528,6 +533,39 @@ run_migrator() {
     info "Wrote migrated HCL with a recovery backup"
 }
 
+manifest_count() {
+    find "$BACKUP_ROOT" -type f -name manifest.json | wc -l | tr -d ' '
+}
+
+# Stopped after --write, before any Terraform run: the state still holds the
+# legacy address. Re-running every migrator step must change nothing.
+resume_after_write() {
+    PHASE="resume-after-write"
+    cd "$PROJECT_DIR"
+    local files manifests
+    files="$(cksum main.tf migration.tf)"
+    manifests="$(manifest_count)"
+    "$MIGRATOR" analyze . > "$WORK_DIR/analyze-resume.txt"
+    "$MIGRATOR" migrate --dry-run . > "$WORK_DIR/dry-run-resume.txt"
+    grep -Fxq 'Resources to move: 0' "$WORK_DIR/dry-run-resume.txt" ||
+        fail "Resumed dry-run proposes another state move"
+    grep -Fxq 'Files to change: 0' "$WORK_DIR/dry-run-resume.txt" ||
+        fail "Resumed dry-run proposes further HCL changes"
+    "$MIGRATOR" migrate --write --backup-dir "$BACKUP_ROOT" . > "$WORK_DIR/write-resume.txt"
+    grep -Fq 'Migration complete: no changes necessary.' "$WORK_DIR/write-resume.txt" ||
+        fail "Resumed migrate --write was not a no-op"
+    [[ "$files" == "$(cksum main.tf migration.tf)" ]] ||
+        fail "Resumed migrate --write modified the migrated configuration"
+    [[ "$manifests" == "$(manifest_count)" ]] ||
+        fail "Resumed migrate --write created another recovery backup"
+    info "Resumed after --write: analyze, dry-run and write are no-ops"
+}
+
+plan_summary() {
+    jq -S '[.resource_changes[]? | {address, previous_address, actions: .change.actions,
+        importing: (.change.importing != null)}] | sort_by(.address)' "$1"
+}
+
 # Parse go-fastly HTTP dumps from the Terraform provider's debug trace.
 provider_calls() {
     grep -a -E -o 'http\.Request \(dump\): \\?"[A-Z]+ [^ ]+' "$1" |
@@ -643,6 +681,19 @@ plan_apply_and_verify() {
     fi
     info "Migration plan: VCL state move, zero imports, no infrastructure changes"
 
+    if [[ "$MIGRATION_RESUME" == true ]]; then
+        # Stopped after saving the plan: discard it and plan again.
+        PHASE="resume-replan"
+        plan_summary "$WORK_DIR/migration-plan.json" > "$WORK_DIR/plan-summary.json"
+        rm -f -- "$WORK_DIR/migration.tfplan"
+        terraform plan -input=false -out="$WORK_DIR/migration.tfplan"
+        terraform show -json "$WORK_DIR/migration.tfplan" > "$WORK_DIR/migration-plan-resumed.json"
+        plan_summary "$WORK_DIR/migration-plan-resumed.json" |
+            diff -u "$WORK_DIR/plan-summary.json" - ||
+            fail "Replanning after an interruption changed the planned moves or actions"
+        info "Resumed after a discarded plan: the new plan has the same moves and actions"
+    fi
+
     PHASE="new-apply"
     terraform apply -input=false "$WORK_DIR/migration.tfplan"
 
@@ -715,6 +766,7 @@ main() {
     snapshot_live_service "$WORK_DIR/service-before.json" seed
 
     run_migrator
+    [[ "$MIGRATION_RESUME" == false ]] || resume_after_write
     plan_apply_and_verify
 
     PHASE="verify-live"
@@ -735,7 +787,7 @@ main() {
     PHASE="destroy"
     cd "$PROJECT_DIR"
     terraform destroy -auto-approve -input=false
-    info "VCL -> CDN Auto state-migration acceptance test PASSED"
+    info "VCL -> CDN Auto state-migration acceptance test PASSED$([[ "$MIGRATION_RESUME" == false ]] || echo " (resumed)")"
 }
 
 main "$@"
