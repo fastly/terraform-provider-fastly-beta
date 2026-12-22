@@ -46,3 +46,5 @@ resource "fastly_service_authorization" "authorization" {}
 resource "fastly_user" "user" {}
 resource "fastly_integration" "integration" { config = var.settings }
 resource "fastly_tls_private_key" "key" { key_pem = var.private_key }
+resource "fastly_tsig_key" "tsig" { secret = var.tsig_secret }
+resource "fastly_custom_dashboard" "dashboard" { name = "dashboard" }

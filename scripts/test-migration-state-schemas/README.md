@@ -14,6 +14,7 @@ version bump. It does **not** implement new HCL migration features.
 | 10.3.0 | Yes | Yes |
 | 10.4.0 | Yes | Yes |
 | 10.5.0 | Yes | Yes |
+| 10.6.0 | Yes | Yes |
 
 The original fixtures are retained. Current and intermediate fixtures are
 reconstructed from the historical snapshots and source changes. The
@@ -49,8 +50,11 @@ every type and nesting mode, and runs the move RPC using those exported
 shapes. It also compares the `fastly_domain`, `fastly_domain_v1`,
 `fastly_domain_service_link` and `fastly_domain_v1_service_link` schemas in
 every release and converts state generated from them. It also compares the
-`fastly_compute_acl` shape that the `fastly_acl` mover decodes. The script
-does not create infrastructure.
+`fastly_compute_acl` shape that the `fastly_acl` mover decodes. For every
+resource that keeps its SDKv2 type name, it checks the source schema version,
+requires each persisted attribute to exist in the target or be moved by the
+state upgrade, and upgrades state generated from the schema, checking that
+every value survives. The script does not create infrastructure.
 
 ## 3. Live state move verification
 

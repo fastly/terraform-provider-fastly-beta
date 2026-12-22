@@ -53,6 +53,7 @@ func (r *Resource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRe
 
 func (r *Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version:     currentSchemaVersion,
 		Description: "Fastly Compute service resource. Version lifecycle is managed outside normal resource CRUD.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{

@@ -1,6 +1,7 @@
 package integration
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -74,9 +75,13 @@ func ResourceAttributes() map[string]schema.Attribute {
 		},
 		"description": schema.StringAttribute{
 			Optional:    true,
+			Computed:    true,
 			Description: "User submitted description of the integration.",
 			Validators: []validator.String{
 				stringvalidator.LengthBetween(0, 300),
+			},
+			PlanModifiers: []planmodifier.String{
+				omittedDescriptionKeepsEmpty{},
 			},
 		},
 		"type": schema.StringAttribute{
@@ -98,4 +103,29 @@ func ResourceAttributes() map[string]schema.Attribute {
 			Description: "Sensitive configuration specific to the integration `type`, such as API keys, tokens, and webhook URLs (see documentation examples). These values are never returned on read, so they are not refreshed on read or import.",
 		},
 	}
+}
+
+// omittedDescriptionKeepsEmpty plans an omitted description as a stored "",
+// and as null otherwise, so removing a description still clears it. The API
+// returns "" for an unset description, so state written by the SDKv2 provider
+// holds "" whether the description was omitted or set to "".
+type omittedDescriptionKeepsEmpty struct{}
+
+func (omittedDescriptionKeepsEmpty) Description(context.Context) string {
+	return "An omitted description keeps a stored empty description."
+}
+
+func (m omittedDescriptionKeepsEmpty) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (omittedDescriptionKeepsEmpty) PlanModifyString(_ context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
+	if !req.ConfigValue.IsNull() {
+		return
+	}
+	if req.StateValue.Equal(types.StringValue("")) {
+		resp.PlanValue = req.StateValue
+		return
+	}
+	resp.PlanValue = types.StringNull()
 }

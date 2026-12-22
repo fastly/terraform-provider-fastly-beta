@@ -35,6 +35,7 @@ func (r *Resource) Metadata(_ context.Context, req resource.MetadataRequest, res
 
 func (r *Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version:     currentSchemaVersion,
 		Description: "Provides an Object Storage Access Key, used to manage resources in various clouds. Access keys are versionless and independent of any service-version lifecycle. The resource is immutable: any change to `description`, `permission`, or `buckets` destroys and recreates it.",
 		Attributes:  ResourceAttributes(),
 	}

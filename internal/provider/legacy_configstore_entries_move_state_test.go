@@ -101,7 +101,7 @@ func TestConfigStoreMigrationPublishedSchemas(t *testing.T) {
 	if dir == "" {
 		t.Skip("run the published state schema suite to capture SDKv2 schemas")
 	}
-	for _, release := range []string{"10.3.0", "10.4.0", "10.5.0"} {
+	for _, release := range []string{"10.3.0", "10.4.0", "10.5.0", "10.6.0"} {
 		for typ, attrs := range map[string]map[string]any{
 			"fastly_configstore":         {"id": "string", "name": "string", "force_destroy": "bool"},
 			"fastly_configstore_entries": {"id": "string", "store_id": "string", "manage_entries": "bool", "entries": []any{"map", "string"}},

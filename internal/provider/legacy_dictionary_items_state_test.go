@@ -83,7 +83,7 @@ func TestDictionaryItemsMigrationPublishedSchemas(t *testing.T) {
 	if dir == "" {
 		t.Skip("run the published SDKv2 schema suite")
 	}
-	for _, v := range []string{"10.3.0", "10.4.0", "10.5.0"} {
+	for _, v := range []string{"10.3.0", "10.4.0", "10.5.0", "10.6.0"} {
 		const typ = "fastly_service_dictionary_items"
 		s := readPublishedLegacySchema(t, dir, v, typ)
 		require.EqualValues(t, 0, s.Version)

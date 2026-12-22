@@ -80,7 +80,7 @@ func TestLegacyComputeACLMoveStatePublishedSchemas(t *testing.T) {
 		t.Skip("run scripts/test-migration-state-schemas/run.sh to capture published schemas")
 	}
 	want := legacyServiceBlock{Attributes: map[string]any{"id": "string", "name": "string"}}
-	for _, release := range []string{"9.1.0", "9.5.0", "9.8.0", "10.2.0", "10.3.0"} {
+	for _, release := range []string{"9.1.0", "9.5.0", "9.8.0", "10.2.0", "10.3.0", "10.4.0", "10.5.0", "10.6.0"} {
 		t.Run(release, func(t *testing.T) {
 			t.Parallel()
 			actual := readPublishedLegacySchema(t, dir, release, "fastly_compute_acl")

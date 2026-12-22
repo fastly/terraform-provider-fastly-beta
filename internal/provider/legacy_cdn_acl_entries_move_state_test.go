@@ -56,7 +56,7 @@ func TestCDNACLEntriesMigrationPublishedSchemas(t *testing.T) {
 	if dir == "" {
 		t.Skip("run the published state schema suite")
 	}
-	for _, v := range []string{"10.3.0", "10.4.0", "10.5.0"} {
+	for _, v := range []string{"10.3.0", "10.4.0", "10.5.0", "10.6.0"} {
 		const typ = "fastly_service_acl_entries"
 		schema := readPublishedLegacySchema(t, dir, v, typ)
 		if schema.Version != 0 {

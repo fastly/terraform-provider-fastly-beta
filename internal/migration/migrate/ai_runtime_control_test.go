@@ -102,3 +102,67 @@ output "rpm" {
 		})
 	}
 }
+
+func TestPlanAIRuntimeControlIAMProviderConnections(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeConfig(t, dir, ".terraform.lock.hcl", `provider "registry.terraform.io/fastly/fastly" {
+  version     = "10.6.0"
+  constraints = ">= 10.6.0"
+}
+`)
+	writeConfig(t, dir, "main.tf", `resource "fastly_ai_runtime_control_provider_connection" "bedrock" {
+  name              = "bedrock"
+  auth_type         = "aws-iam"
+  region            = "us-east-1"
+  customer_role_arn = var.role_arn
+  models            = ["anthropic.claude-sonnet-4"]
+}
+
+resource "fastly_ai_runtime_control_provider_connection" "vertex" {
+  name                  = "vertex"
+  auth_type             = "gcp-iam"
+  region                = "us-central1"
+  pool_id               = "my-pool"
+  workload_provider_id  = "my-provider"
+  service_account_email = "sa@project.iam.gserviceaccount.com"
+  project_id            = "my-project"
+  project_number        = "123456789012"
+  models                = ["gemini-2.5-pro"]
+}
+
+output "role_arn" {
+  value = fastly_ai_runtime_control_provider_connection.bedrock.customer_role_arn
+}
+
+output "auth_type" {
+  value = fastly_ai_runtime_control_provider_connection.vertex.auth_type
+}
+
+output "region" {
+  value = fastly_ai_runtime_control_provider_connection.vertex.region
+}
+`)
+
+	result := newPlan(t, dir)
+	if result.Blocked() {
+		t.Fatalf("preview blocked: %#v (preflight: %#v)", result.Issues, result.Analysis.Findings)
+	}
+	if len(result.Changes) != 1 || result.Changes[0].Path != "main.tf" {
+		t.Fatalf("changes = %#v, want main.tf only", result.Changes)
+	}
+	after := string(result.Changes[0].After)
+	for _, want := range []string{
+		"authentication = {\n    customer_role_arn = var.role_arn\n  }",
+		"authentication = {\n    pool_id               = \"my-pool\"\n    workload_provider_id  = \"my-provider\"\n    service_account_email = \"sa@project.iam.gserviceaccount.com\"\n    project_id            = \"my-project\"\n    project_number        = \"123456789012\"\n  }",
+		"fastly_ai_runtime_control_provider_connection.bedrock.authentication.customer_role_arn",
+		"fastly_ai_runtime_control_provider_connection.vertex.auth_type",
+		"fastly_ai_runtime_control_provider_connection.vertex.region",
+		`auth_type         = "aws-iam"`,
+		`region            = "us-east-1"`,
+	} {
+		if !strings.Contains(after, want) {
+			t.Errorf("rewritten main.tf is missing %q:\n%s", want, after)
+		}
+	}
+}
