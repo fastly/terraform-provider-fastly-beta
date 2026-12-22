@@ -5,8 +5,10 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -52,6 +54,7 @@ type analysisState struct {
 	root             string
 	result           Result
 	files            []parsedFile
+	forEach          map[string]map[string]bool
 	addressMap       map[string]map[string]string
 	referenceTargets map[string]map[string]rewrite.ReferenceTarget
 }
@@ -305,7 +308,7 @@ func (a *Analyzer) analyzeFile(state *analysisState, parsed parsedFile) {
 		case "resource":
 			a.analyzeResource(state, parsed.moduleDir, block)
 		case "data":
-			a.analyzeDataSource(state, block)
+			a.analyzeDataSource(state, parsed.moduleDir, block)
 		}
 		for i := start; i < len(state.result.Findings); i++ {
 			if state.result.Findings[i].Severity == SeverityError {
@@ -317,6 +320,205 @@ func (a *Analyzer) analyzeFile(state *analysisState, parsed parsedFile) {
 			}
 		}
 	}
+	forEach := state.forEachDataSources(parsed.moduleDir)
+	a.analyzeDataSourceReferences(state, body, forEach, state.dataSourceLocalAliases(parsed.moduleDir, forEach))
+}
+
+// dataSourceLocalAliases returns the locals of a module, across all of its
+// files, that are exactly one data source attribute.
+func (s *analysisState) dataSourceLocalAliases(moduleDir string, forEach map[string]bool) map[string]rewrite.DataSourceReference {
+	aliases := make(map[string]rewrite.DataSourceReference)
+	for _, file := range s.files {
+		if file.moduleDir == moduleDir {
+			maps.Copy(aliases, rewrite.DataSourceLocalAliases(file.body, forEach))
+		}
+	}
+	return aliases
+}
+
+// forEachDataSources returns the data blocks that use for_each in a module,
+// across all of its files.
+func (s *analysisState) forEachDataSources(moduleDir string) map[string]bool {
+	if cached, ok := s.forEach[moduleDir]; ok {
+		return cached
+	}
+	names := make(map[string]bool)
+	for _, file := range s.files {
+		if file.moduleDir == moduleDir {
+			for _, name := range rewrite.DataSourceForEach(file.body) {
+				names[name] = true
+			}
+		}
+	}
+	if s.forEach == nil {
+		s.forEach = make(map[string]map[string]bool)
+	}
+	s.forEach[moduleDir] = names
+	return names
+}
+
+// dataSourceMetaArguments are accepted on any data block. A renamed data
+// source has no other arguments, so any other attribute cannot be carried over.
+var dataSourceMetaArguments = map[string]struct{}{
+	"count": {}, "for_each": {}, "provider": {}, "depends_on": {},
+}
+
+// analyzeOrderDependentUses blocks any use of an order-changing list that is
+// not on the short list of order-independent forms. A use that an earlier
+// finding in the same file already covers is not reported twice.
+func (a *Analyzer) analyzeOrderDependentUses(state *analysisState, body *hclsyntax.Body, forEach map[string]bool, aliases map[string]rewrite.DataSourceReference, first int) {
+	lists := make(map[string]string, len(orderChangingLists))
+	for typ, list := range orderChangingLists {
+		lists[typ] = list.attribute
+	}
+	for _, use := range rewrite.OrderDependentUses(body, forEach, aliases, lists) {
+		covered := false
+		for _, existing := range state.result.Findings[first:] {
+			if existing.Range.Filename == use.Range.Filename && existing.Range.Start.Byte <= use.Range.Start.Byte && use.Range.Start.Byte < existing.Range.End.Byte {
+				covered = true
+			}
+		}
+		if covered {
+			continue
+		}
+		address := fmt.Sprintf("data.%s.%s", use.Type, use.Name)
+		state.result.Findings = append(state.result.Findings, orderChangingLists[use.Type].useFinding(address, use))
+	}
+}
+
+func (o orderChangingList) useFinding(address string, ref rewrite.DataSourceReference) Finding {
+	return Finding{
+		Address:  address,
+		Severity: SeverityError,
+		Code:     FindingCodeUnsupportedDataSourceReference,
+		Range:    ref.Range,
+		Message: fmt.Sprintf("%s.%s is used by %s, which depends on the order of the list, but %s.",
+			address, ref.Attribute, ref.OrderUse, o.change),
+		Remediation: fmt.Sprintf("Select the intended elements by %s instead, for example one([for %s in %s.%s : %s]). "+
+			"These uses do not depend on order and are accepted: length, toset, contains, one, a splat, "+
+			"and a for expression that does not use its key variable. Then run the migration again.",
+			o.selectedBy, o.keyVariable, address, o.attribute, o.lookup),
+	}
+}
+
+func removedFieldRead(ref rewrite.DataSourceReference, removed []string) (string, bool) {
+	for _, field := range ref.NestedReads {
+		if slices.Contains(removed, field.Name) {
+			return field.Name, true
+		}
+	}
+	return "", false
+}
+
+// orderChangingLists are result lists whose order differs in the target
+// provider, so selecting an element by position can pick a different one.
+type orderChangingList struct {
+	attribute   string
+	change      string
+	selectedBy  string
+	lookup      string
+	keyVariable string
+}
+
+var orderChangingLists = map[string]orderChangingList{
+	"fastly_datacenters": {
+		attribute: "pops", change: "pops is a set in the target provider and a set has no stable order",
+		selectedBy: "a meaningful key", lookup: "pop if pop.code == \"SJC\"", keyVariable: "pop",
+	},
+	"fastly_ngwaf_account_signals": {
+		attribute: "signals", change: "the target provider returns signals sorted by ID, not in API order",
+		selectedBy: "ID", lookup: "signal if signal.id == \"<signal id>\"", keyVariable: "signal",
+	},
+	"fastly_ngwaf_account_rules": {
+		attribute: "rules", change: "the target provider returns rules sorted by ID, not in API order",
+		selectedBy: "ID", lookup: "rule if rule.id == \"<rule id>\"", keyVariable: "rule",
+	},
+	"fastly_ngwaf_account_lists": {
+		attribute: "lists", change: "the target provider returns lists sorted by ID, not in API order",
+		selectedBy: "ID", lookup: "list if list.id == \"<list id>\"", keyVariable: "list",
+	},
+	"fastly_ngwaf_workspace_signals": {
+		attribute: "signals", change: "the target provider returns signals sorted by ID, not in API order",
+		selectedBy: "ID", lookup: "signal if signal.id == \"<signal id>\"", keyVariable: "signal",
+	},
+}
+
+func (o orderChangingList) finding(address string, ref rewrite.DataSourceReference) Finding {
+	message := fmt.Sprintf("%s.%s is read by position, but %s.", address, ref.Attribute, o.change)
+	if ref.KeyVariableRead {
+		message = fmt.Sprintf("A for expression over %s.%s uses its key variable, which is the list position today, "+
+			"but %s.", address, ref.Attribute, o.change)
+	}
+	return Finding{
+		Address:  address,
+		Severity: SeverityError,
+		Code:     FindingCodeUnsupportedDataSourceReference,
+		Range:    ref.Range,
+		Message:  message,
+		Remediation: fmt.Sprintf("Select the intended element by %s instead, for example one([for %s in %s.%s : %s]), "+
+			"without using the loop key. Then run the migration again.", o.selectedBy, o.keyVariable, address, o.attribute, o.lookup),
+	}
+}
+
+func (a *Analyzer) analyzeDataSourceReferences(state *analysisState, body *hclsyntax.Body, forEach map[string]bool, aliases map[string]rewrite.DataSourceReference) {
+	refs := append(rewrite.DataSourceReferences(body, forEach, aliases), rewrite.DataSourceCallReads(body, forEach, aliases)...)
+	first := len(state.result.Findings)
+	defer func() { a.analyzeOrderDependentUses(state, body, forEach, aliases, first) }()
+	for _, ref := range refs {
+		address := fmt.Sprintf("data.%s.%s", ref.Type, ref.Name)
+		if order, ok := orderChangingLists[ref.Type]; ok && (ref.KeyVariableRead || ref.PositionalIndex) {
+			state.result.Findings = append(state.result.Findings, order.finding(address, ref))
+			continue
+		}
+		mapping, ok := a.registry.DataSourceMapping(ref.Type)
+		if ok && ref.Alias && ref.Attribute != "" {
+			ok = len(mapping.RemovedFields[ref.Attribute]) != 0
+		}
+		if ok && ref.Attribute != "" {
+			if removed := mapping.RemovedFields[ref.Attribute]; len(removed) != 0 {
+				if field, read := removedFieldRead(ref, removed); read {
+					state.result.Findings = append(state.result.Findings, Finding{
+						Address:  address,
+						Severity: SeverityError,
+						Code:     FindingCodeUnsupportedDataSourceReference,
+						Range:    ref.Range,
+						Message: fmt.Sprintf("%s.%s reads %s of each element, which the target data source %q no longer returns.",
+							address, ref.Attribute, field, mapping.To),
+						Remediation: "Remove this read or take the value from another source, then run the migration again.",
+					})
+					continue
+				}
+			}
+		}
+		if !ok || ref.Attribute == "" || mapping.Attributes == nil || ref.Iterated {
+			continue
+		}
+		if ref.Attribute == "id" && mapping.To != ref.Type && !ref.Call {
+			state.result.Findings = append(state.result.Findings, Finding{
+				Address:  address,
+				Severity: SeverityError,
+				Code:     FindingCodeUnsupportedDataSourceReference,
+				Range:    ref.Range,
+				Message: fmt.Sprintf("%s.id is a lookup ID that differs between the original provider and the target data source %q, "+
+					"so anything that depends on it, such as triggers_replace, changes on the next apply.", address, mapping.To),
+				Remediation: "Depend on a value from the result instead, for example an individual element's id, or remove " +
+					"this reference. Then run the migration again.",
+			})
+			continue
+		}
+		if _, verified := mapping.Attributes[ref.Attribute]; verified || ref.Attribute == "id" {
+			continue
+		}
+		state.result.Findings = append(state.result.Findings, Finding{
+			Address:  address,
+			Severity: SeverityError,
+			Code:     FindingCodeUnsupportedDataSourceReference,
+			Range:    ref.Range,
+			Message: fmt.Sprintf("%s.%s is not verified on the target data source %q, so the rename cannot be applied safely.",
+				address, ref.Attribute, mapping.To),
+			Remediation: "Review the target data source schema, update this reference by hand, then run the migration again.",
+		})
+	}
 }
 
 // unsupportedLegacyDataSources are deprecated SDKv2 data sources that the target
@@ -327,8 +529,35 @@ var unsupportedLegacyDataSources = map[string]string{
 	"fastly_domains_v1": "fastly_domains",
 }
 
-func (a *Analyzer) analyzeDataSource(state *analysisState, block *hclsyntax.Block) {
+// declaresDataSource reports whether any file of the module declares the data source.
+func (s *analysisState) declaresDataSource(moduleDir, typ, name string) bool {
+	for _, file := range s.files {
+		if file.moduleDir != moduleDir {
+			continue
+		}
+		for _, block := range file.body.Blocks {
+			if block.Type == "data" && len(block.Labels) == 2 && block.Labels[0] == typ && block.Labels[1] == name {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (a *Analyzer) analyzeDataSource(state *analysisState, moduleDir string, block *hclsyntax.Block) {
 	dataType := block.Labels[0]
+	if mapping, ok := a.registry.DataSourceMapping(dataType); ok && mapping.To != dataType &&
+		state.declaresDataSource(moduleDir, mapping.To, block.Labels[1]) {
+		state.result.Findings = append(state.result.Findings, Finding{
+			Severity: SeverityError,
+			Range:    block.TypeRange,
+			Message: fmt.Sprintf("Renaming data.%s.%s would duplicate data.%s.%s, which this module already declares.",
+				dataType, block.Labels[1], mapping.To, block.Labels[1]),
+			Remediation: fmt.Sprintf("Remove one of the two declarations, or give one a different name and update its references, "+
+				"then run the migration again. Both would be %q once migrated.", mapping.To+"."+block.Labels[1]),
+		})
+		return
+	}
 	// The target virtual keys data source has no model filter, and dropping
 	// the filter would silently return more keys.
 	if dataType == "fastly_ai_runtime_control_virtual_keys" {
@@ -340,6 +569,25 @@ func (a *Analyzer) analyzeDataSource(state *analysisState, block *hclsyntax.Bloc
 				Remediation: "Remove model, then filter the returned virtual_keys in Terraform if you still need to. " +
 					"Then run the migration again.",
 			})
+		}
+		return
+	}
+	if mapping, ok := a.registry.DataSourceMapping(dataType); ok {
+		for name, attr := range block.Body.Attributes {
+			if _, meta := dataSourceMetaArguments[name]; meta {
+				continue
+			}
+			rejected := slices.Contains(mapping.RejectedArguments, name) ||
+				(mapping.To != dataType && !slices.Contains(mapping.Arguments, name))
+			if rejected {
+				state.result.Findings = append(state.result.Findings, Finding{
+					Severity: SeverityError,
+					Range:    attr.SrcRange,
+					Message: fmt.Sprintf("data.%s.%s sets %s, which the target data source %q does not accept.",
+						dataType, block.Labels[1], name, mapping.To),
+					Remediation: "Remove the argument, then run the migration again.",
+				})
+			}
 		}
 		return
 	}

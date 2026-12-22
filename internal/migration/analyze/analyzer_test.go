@@ -1005,3 +1005,220 @@ data "aws_caller_identity" "unrelated" {}
 		t.Fatalf("finding = %#v", finding)
 	}
 }
+
+// fastly_datacenters.pops is a list in the configuration being migrated and a
+// set in the target. A positional lookup silently changes meaning (or fails
+// validation), so it must block with the location, the reason and a remedy.
+func TestAnalyzeDatacentersPositionalPopLookupBlocks(t *testing.T) {
+	t.Parallel()
+
+	for name, expr := range map[string]string{
+		"literal index":        `data.fastly_datacenters.all.pops[0].code`,
+		"index of whole pop":   `data.fastly_datacenters.all.pops[0]`,
+		"variable index":       `data.fastly_datacenters.all.pops[var.i].code`,
+		"legacy dotted index":  `data.fastly_datacenters.all.pops.0.code`,
+		"nested in function":   `lower(data.fastly_datacenters.all.pops[1].name)`,
+		"interpolated in text": `"pop-${data.fastly_datacenters.all.pops[0].code}"`,
+		"element function":     `element(data.fastly_datacenters.all.pops, 0).code`,
+		"element of tolist":    `element(tolist(data.fastly_datacenters.all.pops), 0).code`,
+		"index of tolist":      `tolist(data.fastly_datacenters.all.pops)[0].code`,
+		"index of splat":       `(data.fastly_datacenters.all.pops[*].code)[0]`,
+		"index of for":         `[for pop in data.fastly_datacenters.all.pops : pop.code][0]`,
+		"keyed attribute":      `data.fastly_datacenters.all["pops"][0].code`,
+		"counted keyed":        `data.fastly_datacenters.all[0]["pops"][0].code`,
+		"for key variable":     `[for i, pop in data.fastly_datacenters.all.pops : pop.code if i == 0]`,
+		"map for key variable": `{ for i, pop in data.fastly_datacenters.all.pops : pop.code => i }`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			writeFile(t, dir, "main.tf", `data "fastly_datacenters" "all" {}`)
+			writeFile(t, dir, "consumer.tf", "# header\noutput \"pop\" {\n  value = "+expr+"\n}\n")
+
+			result := analyzeDir(t, dir)
+			if result.Migratable() || result.BlockingCount() != 1 {
+				t.Fatalf("want exactly one blocking finding, got %#v", result.Findings)
+			}
+			finding := result.Findings[0]
+			if filepath.Base(finding.Range.Filename) != "consumer.tf" || finding.Range.Start.Line != 3 {
+				t.Errorf("finding must point at consumer.tf:3, got %s:%d", finding.Range.Filename, finding.Range.Start.Line)
+			}
+			if !strings.Contains(finding.Message, "fastly_datacenters.all.pops") {
+				t.Errorf("message must name the affected expression: %q", finding.Message)
+			}
+			if !strings.Contains(finding.Message, "set") {
+				t.Errorf("message must explain the list-to-set reason: %q", finding.Message)
+			}
+			if !strings.Contains(strings.ToLower(finding.Remediation), "key") {
+				t.Errorf("remediation must tell the user to select by a meaningful key: %q", finding.Remediation)
+			}
+		})
+	}
+}
+
+func TestAnalyzeDatacentersOrderIndependentUsesDoNotBlock(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	writeFile(t, dir, "main.tf", `
+data "fastly_datacenters" "all" {}
+
+locals {
+  codes = [for pop in data.fastly_datacenters.all.pops : pop.code]
+  total = length(data.fastly_datacenters.all.pops)
+  mine  = { for pop in data.fastly_datacenters.all.pops : pop.code => pop if pop.code == "SJC" }
+  other = var.pops[0].code
+  list  = [{ code = "x" }][0].code
+  third = element(var.pops, 2).code
+  object = { for pop in data.fastly_datacenters.all.pops : pop.code => pop }
+  keyed  = [for pop in data.fastly_datacenters.all.pops : pop.code if pop.code != ""]
+  one_pop = one([for pop in data.fastly_datacenters.all.pops : pop if pop.code == "SJC"]).code
+  shadow = [for data in var.objects : element(data.fastly_datacenters.all.pops, 0).code]
+}
+`)
+	result := analyzeDir(t, dir)
+	if !result.Migratable() || len(result.Findings) != 0 {
+		t.Fatalf("order-independent consumers and unrelated indexing must not be flagged: %#v", result.Findings)
+	}
+}
+
+func TestAnalyzeDatacentersFindingIsPerExpression(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	writeFile(t, dir, "main.tf", `
+data "fastly_datacenters" "all" {}
+data "fastly_datacenters" "other" {}
+
+locals {
+  a = data.fastly_datacenters.all.pops[0].code
+  b = data.fastly_datacenters.other.pops[0].code
+  c = data.fastly_datacenters.all.pops[2].code
+}
+`)
+	result := analyzeDir(t, dir)
+	if result.BlockingCount() != 3 {
+		t.Fatalf("each positional lookup needs its own location, got %#v", result.Findings)
+	}
+	lines := map[int]bool{}
+	for _, finding := range result.Findings {
+		lines[finding.Range.Start.Line] = true
+	}
+	if !lines[5] || !lines[6] || !lines[7] {
+		t.Fatalf("findings must be on lines 5, 6 and 7: %v", lines)
+	}
+}
+
+func TestAnalyzeRenamedComputeACLsDataSourceVerifiesArgumentsAndResults(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	writeFile(t, dir, "ok.tf", `
+data "fastly_compute_acls" "all" {
+  count    = 1
+  provider = fastly.edge
+}
+
+output "acls" {
+  value = data.fastly_compute_acls.all[0].acls
+}
+`)
+	if result := analyzeDir(t, dir); !result.Migratable() || len(result.Findings) != 0 {
+		t.Fatalf("verified arguments and attributes must not block: %#v", result.Findings)
+	}
+
+	bad := t.TempDir()
+	writeFile(t, bad, "main.tf", `
+data "fastly_compute_acls" "all" {
+  name = "x"
+}
+
+output "n" {
+  value = data.fastly_compute_acls.all.total
+}
+`)
+	result := analyzeDir(t, bad)
+	if result.BlockingCount() != 2 {
+		t.Fatalf("an unknown argument and an unverified attribute must each block: %#v", result.Findings)
+	}
+}
+
+func TestAnalyzeDatacentersStringKeyIsInstanceOnlyForForEach(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	writeFile(t, dir, "decl.tf", `
+data "fastly_datacenters" "each" {
+  for_each = toset(["a", "pops"])
+}
+data "fastly_datacenters" "single" {}
+`)
+	writeFile(t, dir, "use.tf", `
+output "instance" {
+  value = data.fastly_datacenters.each["a"]
+}
+output "same_name_instance" {
+  value = data.fastly_datacenters.each["pops"]
+}
+output "instance_pops" {
+  value = [for pop in data.fastly_datacenters.each["a"].pops : pop.code]
+}
+output "positional" {
+  value = data.fastly_datacenters.single["pops"][0].code
+}
+`)
+	result := analyzeDir(t, dir)
+	if result.BlockingCount() != 1 {
+		t.Fatalf("only the positional read of the declaration without for_each must block: %#v", result.Findings)
+	}
+	finding := result.Findings[0]
+	if filepath.Base(finding.Range.Filename) != "use.tf" || !strings.Contains(finding.Message, "fastly_datacenters.single.pops") {
+		t.Errorf("unexpected finding: %#v", finding)
+	}
+}
+
+func TestAnalyzeDatacentersConstructedProjectionStillBlocksPositionalIndex(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	writeFile(t, dir, "main.tf", `
+data "fastly_datacenters" "all" {}
+output "pop" {
+  value = [for pop in data.fastly_datacenters.all.pops : { code = pop.code }][0].code
+}
+`)
+	result := analyzeDir(t, dir)
+	if result.BlockingCount() != 1 {
+		t.Fatalf("a positional index of a projection must block: %#v", result.Findings)
+	}
+}
+
+func TestAnalyzeRenamedDataSourceForEachInstanceKeyIsNotAnUnverifiedAttribute(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	writeFile(t, dir, "decl.tf", `
+data "fastly_ngwaf_alert_slack_integration" "each" {
+  for_each     = toset(["prod"])
+  workspace_id = var.workspace_id
+}
+data "fastly_ngwaf_alert_slack_integration" "single" {
+  workspace_id = var.workspace_id
+}
+`)
+	writeFile(t, dir, "use.tf", `
+output "instance" {
+  value = data.fastly_ngwaf_alert_slack_integration.each["prod"]
+}
+output "unverified" {
+  value = data.fastly_ngwaf_alert_slack_integration.single["prod"]
+}
+`)
+	result := analyzeDir(t, dir)
+	if result.BlockingCount() != 1 {
+		t.Fatalf("only the attribute read of the declaration without for_each may block: %#v", result.Findings)
+	}
+	if !strings.Contains(result.Findings[0].Message, "single") {
+		t.Errorf("the finding must be about the declaration without for_each: %#v", result.Findings[0])
+	}
+}
