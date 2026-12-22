@@ -31,6 +31,9 @@ VCL_MIGRATION_HTTP3="${VCL_MIGRATION_HTTP3:-}"
 # true re-runs the migrator after --write and replans before apply, as a
 # customer resuming an interrupted migration would.
 MIGRATION_RESUME="${MIGRATION_RESUME:-false}"
+# true first runs the migrator against the live project with unsupported
+# services added, then removes them and migrates normally.
+MIGRATION_BLOCKED="${MIGRATION_BLOCKED:-false}"
 TRAFFIC_FIXTURE="$REPO_ROOT/internal/migration/migrate/testdata/traffic/multi_block/legacy.tf"
 # Shared unit-test fixtures use example.com service domains, which the test
 # account cannot claim; rewrite them to fastly-example.com on copy.
@@ -102,6 +105,8 @@ check_prerequisites() {
     esac
     [[ "$MIGRATION_RESUME" == true || "$MIGRATION_RESUME" == false ]] ||
         fail "MIGRATION_RESUME must be true or false"
+    [[ "$MIGRATION_BLOCKED" == true || "$MIGRATION_BLOCKED" == false ]] ||
+        fail "MIGRATION_BLOCKED must be true or false"
     local cmd
     for cmd in terraform go jq curl cksum; do
         command -v "$cmd" >/dev/null 2>&1 || fail "Missing prerequisite: $cmd"
@@ -472,6 +477,67 @@ snapshot_live_service() {
     mv -- "$destination.tmp" "$destination"
 }
 
+project_snapshot() {
+    (cd "$PROJECT_DIR" && find . -path ./.terraform -prune -o -type f -print | LC_ALL=C sort | xargs cksum)
+}
+
+backup_snapshot() {
+    [[ ! -d "$BACKUP_ROOT" ]] || (cd "$BACKUP_ROOT" && find . -print | LC_ALL=C sort)
+}
+
+expect_blocked_run() {
+    local code=0 rule
+    "$MIGRATOR" "$@" > "$WORK_DIR/blocked.out" 2>&1 || code=$?
+    [[ "$code" == 3 ]] || { cat "$WORK_DIR/blocked.out" >&2; fail "fastly-tf-migrate $1 exited $code, want 3 (blocked)"; }
+    grep -Eq '(Status|Migration (dry-run|write)): BLOCKED' "$WORK_DIR/blocked.out" ||
+        fail "fastly-tf-migrate $* did not report BLOCKED"
+    for rule in cdn-attr-stage-true cdn-attr-activate-false; do
+        grep -Fq "[$rule]" "$WORK_DIR/blocked.out" ||
+            fail "fastly-tf-migrate $* did not report $rule"
+    done
+}
+
+# A blocked migration must leave a live project exactly as it was: no HCL,
+# lock file, state or backup changes. The unsupported services exist only in
+# configuration and are never applied.
+expect_blocked_live_project() {
+    PHASE="migrate-blocked"
+    cd "$PROJECT_DIR"
+    [[ -f terraform.tfstate && -f .terraform.lock.hcl ]] ||
+        fail "Blocked-migration check needs the applied legacy project"
+    cat > blocked_stage.tf <<EOF
+resource "fastly_service_vcl" "blocked_stage" {
+  name  = "$SERVICE_NAME-blocked-stage"
+  stage = true
+  domain {
+    name = "$SERVICE_NAME-blocked-stage.fastly-example.com"
+  }
+}
+EOF
+    cat > blocked_activate.tf <<EOF
+resource "fastly_service_vcl" "blocked_activate" {
+  name     = "$SERVICE_NAME-blocked-activate"
+  activate = false
+  domain {
+    name = "$SERVICE_NAME-blocked-activate.fastly-example.com"
+  }
+}
+EOF
+    local files backups
+    files="$(project_snapshot)"
+    backups="$(backup_snapshot)"
+    expect_blocked_run analyze .
+    expect_blocked_run migrate --dry-run .
+    expect_blocked_run migrate --write --backup-dir "$BACKUP_ROOT" .
+    [[ "$files" == "$(project_snapshot)" ]] ||
+        fail "Blocked migration changed project files, the lock file or state"
+    [[ "$backups" == "$(backup_snapshot)" ]] ||
+        fail "Blocked migration wrote a backup or left a migration lock"
+    [[ ! -e migration.tf ]] || fail "Blocked migration created migration.tf"
+    rm -f -- blocked_stage.tf blocked_activate.tf
+    info "Blocked migration left HCL, lock file, state and backups unchanged"
+}
+
 run_migrator() {
     PHASE="migrate"
     cd "$PROJECT_DIR"
@@ -765,6 +831,7 @@ main() {
     apply_legacy
     snapshot_live_service "$WORK_DIR/service-before.json" seed
 
+    [[ "$MIGRATION_BLOCKED" == false ]] || expect_blocked_live_project
     run_migrator
     [[ "$MIGRATION_RESUME" == false ]] || resume_after_write
     plan_apply_and_verify
@@ -787,7 +854,7 @@ main() {
     PHASE="destroy"
     cd "$PROJECT_DIR"
     terraform destroy -auto-approve -input=false
-    info "VCL -> CDN Auto state-migration acceptance test PASSED$([[ "$MIGRATION_RESUME" == false ]] || echo " (resumed)")"
+    info "VCL -> CDN Auto state-migration acceptance test PASSED$([[ "$MIGRATION_RESUME" == false ]] || echo " (resumed)")$([[ "$MIGRATION_BLOCKED" == false ]] || echo " (after a blocked attempt)")"
 }
 
 main "$@"

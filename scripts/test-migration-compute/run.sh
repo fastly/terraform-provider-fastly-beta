@@ -21,6 +21,10 @@
 # re-runs every migrator step after --write, then discards the saved plan and
 # plans again before applying.
 #
+# MIGRATION_BLOCKED=true first runs the migrator against the live project with
+# unsupported services added, requires it to refuse without changing HCL, the
+# lock file, state or backups, then removes them and migrates normally.
+#
 # Requires FASTLY_API_TOKEN. Creates a real service and Compute ACL; both are
 # destroyed at the end, or deleted through the API if the run fails.
 
@@ -49,6 +53,7 @@ LEGACY_PROVIDER_VERSION="${LEGACY_PROVIDER_VERSION:-9.5.0}"
 PROJECT_DIR="$WORK_DIR/project"
 KEEP_WORK_DIR="${KEEP_WORK_DIR:-}"
 MIGRATION_RESUME="${MIGRATION_RESUME:-false}"
+MIGRATION_BLOCKED="${MIGRATION_BLOCKED:-false}"
 PHASE="setup"
 LEGACY_ID=""
 LEGACY_LIFECYCLE_JSON=""
@@ -110,6 +115,10 @@ check_prerequisites() {
     fi
     if [ "$MIGRATION_RESUME" != true ] && [ "$MIGRATION_RESUME" != false ]; then
         log_error "MIGRATION_RESUME must be true or false"
+        exit 1
+    fi
+    if [ "$MIGRATION_BLOCKED" != true ] && [ "$MIGRATION_BLOCKED" != false ]; then
+        log_error "MIGRATION_BLOCKED must be true or false"
         exit 1
     fi
     local cmd
@@ -255,6 +264,87 @@ apply_legacy() {
         exit 1
     fi
     log_success "Legacy service created: $LEGACY_ID (persisted schema 0), ACL $ACL_ID linked as $LINK_ID"
+}
+
+project_snapshot() {
+    (cd "$PROJECT_DIR" && find . -path ./.terraform -prune -o -type f -print | LC_ALL=C sort | xargs cksum)
+}
+
+backup_snapshot() {
+    if [ -d "$BACKUP_DIR" ]; then
+        (cd "$BACKUP_DIR" && find . -print | LC_ALL=C sort)
+    fi
+}
+
+expect_blocked_run() {
+    local code=0 rule
+    "$MIGRATOR" "$@" > "$WORK_DIR/blocked-live.out" 2>&1 || code=$?
+    if [ "$code" -ne 3 ]; then
+        log_error "fastly-tf-migrate $* exited $code, want 3 (blocked)"
+        cat "$WORK_DIR/blocked-live.out"
+        exit 1
+    fi
+    if ! grep -Eq '(Status|Migration (dry-run|write)): BLOCKED' "$WORK_DIR/blocked-live.out"; then
+        log_error "fastly-tf-migrate $* did not report BLOCKED"
+        exit 1
+    fi
+    for rule in compute-attr-stage-true compute-attr-activate-false; do
+        if ! grep -Fq "[$rule]" "$WORK_DIR/blocked-live.out"; then
+            log_error "fastly-tf-migrate $* did not report $rule"
+            exit 1
+        fi
+    done
+}
+
+# A blocked migration must leave a live project exactly as it was: no HCL,
+# lock file, state or backup changes. The unsupported services exist only in
+# configuration and are never applied.
+expect_blocked_live_project() {
+    PHASE="migrate-blocked-live"
+    log_step "Migrator must refuse a live project with unsupported services"
+    cd "$PROJECT_DIR"
+    if [ ! -f terraform.tfstate ] || [ ! -f .terraform.lock.hcl ]; then
+        log_error "Blocked-migration check needs the applied legacy project"
+        exit 1
+    fi
+    cat > blocked_stage.tf << HCL
+resource "fastly_service_compute" "blocked_stage" {
+  name  = "$SERVICE_NAME-blocked-stage"
+  stage = true
+  domain {
+    name = "$SERVICE_NAME-blocked-stage.fastly-example.com"
+  }
+}
+HCL
+    cat > blocked_activate.tf << HCL
+resource "fastly_service_compute" "blocked_activate" {
+  name     = "$SERVICE_NAME-blocked-activate"
+  activate = false
+  domain {
+    name = "$SERVICE_NAME-blocked-activate.fastly-example.com"
+  }
+}
+HCL
+    local files backups
+    files="$(project_snapshot)"
+    backups="$(backup_snapshot)"
+    expect_blocked_run analyze .
+    expect_blocked_run migrate --dry-run .
+    expect_blocked_run migrate --write --backup-dir "$BACKUP_DIR" .
+    if [ "$files" != "$(project_snapshot)" ]; then
+        log_error "Blocked migration changed project files, the lock file or state"
+        exit 1
+    fi
+    if [ "$backups" != "$(backup_snapshot)" ]; then
+        log_error "Blocked migration wrote a backup or left a migration lock"
+        exit 1
+    fi
+    if [ -e migration.tf ]; then
+        log_error "Blocked migration created migration.tf"
+        exit 1
+    fi
+    rm -f -- blocked_stage.tf blocked_activate.tf
+    log_success "Blocked migration left HCL, lock file, state and backups unchanged"
 }
 
 run_migrator() {
@@ -505,6 +595,9 @@ main() {
     expect_activate_false_blocked
     write_legacy_config
     apply_legacy
+    if [ "$MIGRATION_BLOCKED" = true ]; then
+        expect_blocked_live_project
+    fi
     run_migrator
     if [ "$MIGRATION_RESUME" = true ]; then
         resume_after_write

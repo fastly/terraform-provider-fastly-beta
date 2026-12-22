@@ -14,7 +14,7 @@ OVERRIDES_FILE := $(BIN_DIR)/developer_overrides.tfrc
 GOLANGCI_LINT_VERSION := v2.12.2
 GOLANGCI_LINT := $(BIN_DIR)/golangci-lint
 
-.PHONY: fmt build build-migrator dev-overrides clean test-unit test-migrator test-acc test-baseline generate-docs validate-docs docs test-lifecycle-cdn test-lifecycle-compute test-lifecycle test-migration-vcl test-migration-vcl-resume test-migration-compute test-migration-compute-resume test-migration-ngwaf test-migration-products test-migration-schemas test-migration-references test-migration-other-providers test-migration-domains test-migration-compute-acl test-migration-configstore-entries-config test-migration-configstore-entries-live test-migration-cdn-acl-entries-config test-migration-cdn-acl-entries-live test-migration-dictionary-items-config test-migration-dictionary-items-live test-migration-compute-acl-entries-config test-migration-compute-acl-entries-live test-migration-compute-acl-unmanaged-live test-migration-backend-tls test-migration-logging-tls-config test-migration-logging-storage-config test-migration-data-sources-config test-migration-logging-storage-live test-migration-logging-remaining-config test-migration-logging-remaining-live test-migration-fos-live test-migration-compute-newrelicotlp-live test-migration-snippets-config test-migration-snippets test-migration-rate-limiter-config test-migration-rate-limiter-live test-migration-cdn-containers-config test-migration-cdn-containers-live test-migration-traffic-config test-migration-traffic test-migration-settings test-migration-settings-defaults test-migration-backend-iam-config test-migration-backend-iam-live lint install-linter check-linter-version release-check help
+.PHONY: fmt build build-migrator dev-overrides clean test-unit test-migrator test-acc test-baseline generate-docs validate-docs docs test-lifecycle-cdn test-lifecycle-compute test-lifecycle test-migration-vcl test-migration-vcl-resume test-migration-vcl-blocked test-migration-compute test-migration-compute-resume test-migration-compute-blocked test-migration-ngwaf test-migration-products test-migration-schemas test-migration-references test-migration-other-providers test-migration-domains test-migration-compute-acl test-migration-configstore-entries-config test-migration-configstore-entries-live test-migration-cdn-acl-entries-config test-migration-cdn-acl-entries-live test-migration-dictionary-items-config test-migration-dictionary-items-live test-migration-compute-acl-entries-config test-migration-compute-acl-entries-live test-migration-compute-acl-unmanaged-live test-migration-backend-tls test-migration-logging-tls-config test-migration-logging-storage-config test-migration-data-sources-config test-migration-logging-storage-live test-migration-logging-remaining-config test-migration-logging-remaining-live test-migration-fos-live test-migration-compute-newrelicotlp-live test-migration-snippets-config test-migration-snippets test-migration-rate-limiter-config test-migration-rate-limiter-live test-migration-cdn-containers-config test-migration-cdn-containers-live test-migration-traffic-config test-migration-traffic test-migration-settings test-migration-settings-defaults test-migration-backend-iam-config test-migration-backend-iam-live lint install-linter check-linter-version release-check help
 
 help:
 	@echo "Available targets:"
@@ -75,9 +75,11 @@ help:
 	@echo "  make test-migration-settings - Run VCL -> CDN Auto live service settings and reference migration test (requires FASTLY_API_TOKEN)"
 	@echo "  make test-migration-vcl      - Run VCL -> CDN Auto live migration test (requires FASTLY_API_TOKEN)"
 	@echo "  make test-migration-vcl-resume - Run the VCL migration, resuming after --write and after a discarded plan (requires FASTLY_API_TOKEN)"
+	@echo "  make test-migration-vcl-blocked - Run the VCL migration after a blocked attempt leaves the live project unchanged (requires FASTLY_API_TOKEN)"
 	@echo "                                 Tests only VCL service state move; no product entitlements"
 	@echo "  make test-migration-compute  - Run Compute -> Compute Auto live migration test (requires FASTLY_API_TOKEN)"
 	@echo "  make test-migration-compute-resume - Run the Compute migration, resuming after --write and after a discarded plan (requires FASTLY_API_TOKEN)"
+	@echo "  make test-migration-compute-blocked - Run the Compute migration after a blocked attempt leaves the live project unchanged (requires FASTLY_API_TOKEN)"
 	@echo "  make test-migration-ngwaf    - Run NGWAF live migration test through the CLI (requires FASTLY_API_TOKEN)"
 	@echo "  make test-lifecycle          - Run all lifecycle tests (requires FASTLY_API_TOKEN)"
 	@echo "  make release-check           - Run build, lint, test-baseline, and docs (requires FASTLY_API_TOKEN)"
@@ -322,6 +324,11 @@ test-migration-vcl-resume:
 	@echo "    Note: Creates/destroys a real Fastly test service; requires FASTLY_API_TOKEN"
 	@MIGRATION_RESUME=true ./scripts/test-migration-vcl/run.sh
 
+test-migration-vcl-blocked:
+	@echo "==> Running VCL -> CDN Auto live migration after a blocked attempt..."
+	@echo "    Note: Creates/destroys a real Fastly test service; requires FASTLY_API_TOKEN"
+	@MIGRATION_BLOCKED=true ./scripts/test-migration-vcl/run.sh
+
 test-migration-traffic:
 	@echo "==> Running VCL -> CDN Auto live traffic-block migration acceptance test..."
 	@echo "    Note: Creates/destroys a real Fastly test service; requires FASTLY_API_TOKEN"
@@ -364,6 +371,12 @@ test-migration-compute-resume:
 	@echo "==> Running Compute -> Compute Auto live migration resumed after interruptions..."
 	@echo "    Note: Creates/destroys a real Fastly test service; requires FASTLY_API_TOKEN"
 	@MIGRATION_RESUME=true ./scripts/test-migration-compute/run.sh
+
+# Opt-in live migration test: not part of routine CI or release-check.
+test-migration-compute-blocked:
+	@echo "==> Running Compute -> Compute Auto live migration after a blocked attempt..."
+	@echo "    Note: Creates/destroys a real Fastly test service; requires FASTLY_API_TOKEN"
+	@MIGRATION_BLOCKED=true ./scripts/test-migration-compute/run.sh
 
 test-lifecycle-cdn:
 	@echo "==> Running CDN lifecycle tests..."
