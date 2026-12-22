@@ -29,6 +29,9 @@ VCL_MIGRATION_SCENARIO="${VCL_MIGRATION_SCENARIO:-basic}"
 # Adds http3 = true to the settings scenario; needs the HTTP/3 entitlement.
 VCL_MIGRATION_HTTP3="${VCL_MIGRATION_HTTP3:-}"
 TRAFFIC_FIXTURE="$REPO_ROOT/internal/migration/migrate/testdata/traffic/multi_block/legacy.tf"
+# Shared unit-test fixtures use example.com service domains, which the test
+# account cannot claim; rewrite them to fastly-example.com on copy.
+TEST_DOMAIN_SED='s/^\( *name *= *\"[^\"]*\)\.example\.com\"$/\1.fastly-example.com\"/'
 
 PHASE="setup"
 PROJECT_DIR="$WORK_DIR/project"
@@ -142,20 +145,20 @@ provider "fastly" {}
 
 EOF
     if [[ "$VCL_MIGRATION_SCENARIO" == cdn_containers ]]; then
-        cat "$REPO_ROOT/internal/migration/migrate/testdata/traffic/cdn_containers/legacy.tf" >> "$PROJECT_DIR/main.tf"
+        sed "$TEST_DOMAIN_SED" "$REPO_ROOT/internal/migration/migrate/testdata/traffic/cdn_containers/legacy.tf" >> "$PROJECT_DIR/main.tf"
         export TF_VAR_service_name="$SERVICE_NAME"
         return
     fi
     if [[ "$VCL_MIGRATION_SCENARIO" == snippets ]]; then
         local fixture="$REPO_ROOT/internal/migration/migrate/testdata/snippets"
-        cat "$fixture/legacy/main.tf" >> "$PROJECT_DIR/main.tf"
+        sed "$TEST_DOMAIN_SED" "$fixture/legacy/main.tf" >> "$PROJECT_DIR/main.tf"
         cp "$fixture/legacy/content.tf" "$PROJECT_DIR/"
         cp -R "$fixture/vcl" "$PROJECT_DIR/"
         export TF_VAR_service_name="$SERVICE_NAME"
         return
     fi
     if [[ "$VCL_MIGRATION_SCENARIO" == rate_limiter ]]; then
-        sed "s/rate-limit-migration/$SERVICE_NAME/g" \
+        sed -e "s/rate-limit-migration/$SERVICE_NAME/g" -e "$TEST_DOMAIN_SED" \
             "$REPO_ROOT/internal/migration/migrate/testdata/rate_limiter/response/legacy.tf" >> "$PROJECT_DIR/main.tf"
         return
     fi
@@ -171,7 +174,7 @@ resource "fastly_service_vcl" "demo" {
   force_destroy = true
 
   domain {
-    name = "$SERVICE_NAME.example.com"
+    name = "$SERVICE_NAME.fastly-example.com"
   }
 
   backend {
@@ -194,7 +197,7 @@ EOF
     if [[ "$VCL_MIGRATION_SCENARIO" == traffic ]]; then
         sed -e 's/^resource "fastly_service_vcl" "traffic"/resource "fastly_service_vcl" "demo"/' \
             -e "s/\"traffic-migration\"/\"$SERVICE_NAME\"/" \
-            -e "s/\"traffic\\.example\\.com\"/\"$SERVICE_NAME.example.com\"/" \
+            -e "s/\"traffic\\.example\\.com\"/\"$SERVICE_NAME.fastly-example.com\"/" \
             "$TRAFFIC_FIXTURE" >> "$PROJECT_DIR/main.tf"
         grep -Fq 'resource "fastly_service_vcl" "demo"' "$PROJECT_DIR/main.tf" ||
             fail "Traffic fixture could not be rendered"
@@ -211,7 +214,7 @@ resource "fastly_service_vcl" "demo" {
   stale_if_error_ttl = 43200
 
   domain {
-    name    = "$SERVICE_NAME.example.com"
+    name    = "$SERVICE_NAME.fastly-example.com"
     comment = "VCL migration E2E test"
   }
 
@@ -261,7 +264,7 @@ resource "fastly_service_vcl" "demo" {
   $http3_attr
 
   domain {
-    name    = "$SERVICE_NAME.example.com"
+    name    = "$SERVICE_NAME.fastly-example.com"
     comment = "VCL migration E2E test"
   }
 
@@ -297,7 +300,7 @@ resource "fastly_service_vcl" "demo" {
   force_destroy = true
 
   domain {
-    name    = "$SERVICE_NAME.example.com"
+    name    = "$SERVICE_NAME.fastly-example.com"
     comment = "VCL migration E2E test"
   }
 

@@ -116,7 +116,7 @@ resource "fastly_service_vcl" "counted" {
   name = "${var.prefix}-vcl-${count.index}"
   force_destroy = true
   domain {
-    name = "${var.prefix}-vcl-${count.index}.example.com"
+    name = "${var.prefix}-vcl-${count.index}.fastly-example.com"
   }
   backend {
     name = "origin"
@@ -135,7 +135,7 @@ resource "fastly_service_compute" "keyed" {
   name = "${var.prefix}-compute-${each.key}"
   force_destroy = true
   domain {
-    name = "${var.prefix}-compute-${each.key}.example.com"
+    name = "${var.prefix}-compute-${each.key}.fastly-example.com"
   }
   backend {
     name = "origin"
