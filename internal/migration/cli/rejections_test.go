@@ -42,6 +42,13 @@ func TestMigrationRejectionDiagnostics(t *testing.T) {
 			if err != nil || len(inputs) == 0 {
 				t.Fatalf("no inputs: %v", err)
 			}
+			// Names Terraform projects ignore, such as override.tf, are stored
+			// with a .fixture suffix so they are committed.
+			renamed, err := filepath.Glob(filepath.Join(fixture, "*.tf.fixture"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			inputs = append(inputs, renamed...)
 			dir, backup := t.TempDir(), privateBackupDir(t)
 			files := map[string][]byte{
 				".terraform.lock.hcl": []byte("provider \"registry.terraform.io/fastly/fastly\" {\n  version = \"9.1.0\"\n}\n"),
@@ -51,7 +58,7 @@ func TestMigrationRejectionDiagnostics(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				files[filepath.Base(input)] = data
+				files[strings.TrimSuffix(filepath.Base(input), ".fixture")] = data
 			}
 			for file, data := range files {
 				if err := os.WriteFile(filepath.Join(dir, file), data, 0o600); err != nil {
