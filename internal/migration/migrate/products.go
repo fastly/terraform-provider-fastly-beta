@@ -79,12 +79,18 @@ func compileSimpleProducts(key resourceKey, actions []selectedAction, index modu
 	}
 
 	productRules := make(map[string]compatibility.Rule)
+	removed := make(map[string]bool)
 	for _, action := range actions {
+		prefix := key.typ + ".product_enablement."
+		if action.rule.Kind == compatibility.ConstructAttribute && action.rule.HCL == compatibility.HCLRemove &&
+			action.rule.Support == compatibility.SupportAutomatic && strings.HasPrefix(action.rule.Legacy, prefix) {
+			removed[strings.TrimPrefix(action.rule.Legacy, prefix)] = true
+			continue
+		}
 		if action.rule.Kind != compatibility.ConstructProduct {
 			continue
 		}
 		rule := action.rule
-		prefix := key.typ + ".product_enablement."
 		name := strings.TrimPrefix(rule.Legacy, prefix)
 		if !strings.HasPrefix(rule.Legacy, prefix) || name == "" || strings.Contains(name, ".") ||
 			rule.Support != compatibility.SupportAutomatic || rule.HCL != compatibility.HCLSplit ||
@@ -140,6 +146,10 @@ func compileSimpleProducts(key resourceKey, actions []selectedAction, index modu
 	}
 
 	for _, name := range names {
+		// The whole block is dropped, so a removable field needs no resource.
+		if removed[name] {
+			continue
+		}
 		attr := product.Body.Attributes[name]
 		value, ds := attr.Expr.Value(nil)
 		if ds.HasErrors() || !value.IsKnown() {

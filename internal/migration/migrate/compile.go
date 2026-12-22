@@ -108,6 +108,9 @@ func compileResource(
 			if _, _, _, ok := serviceObjectField(rule, key.typ, autoType); ok {
 				continue // grouped above, not one object per field
 			}
+			if rule.HCL == compatibility.HCLRemove && strings.HasPrefix(rule.Legacy, key.typ+".product_enablement.") {
+				continue // compileSimpleProducts removes the whole block
+			}
 			edit, err := compileAttribute(key, rule, autoType)
 			if err != nil {
 				issue(a, err.Error())
