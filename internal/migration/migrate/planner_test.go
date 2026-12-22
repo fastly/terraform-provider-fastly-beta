@@ -322,6 +322,7 @@ func TestAllAutomaticResourceRulesAreCovered(t *testing.T) {
 			case len(result.Changes) != 0 || len(result.Moves) != 0:
 				t.Fatalf("unchanged resource %s was transformed: %#v", rule.Legacy, result)
 			}
+			requireStableAfterApply(t, dir, result)
 		})
 	}
 	if automatic < 2 {

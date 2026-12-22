@@ -35,11 +35,12 @@ func TestDictionaryItemsGolden(t *testing.T) {
 				t.Fatalf("expected only a service move: %v %v", p.Issues, p.Analysis.Findings)
 			}
 			files := changedFiles(p)
+			// Managed items keep their address, so only the service moves.
 			if mode == "true" {
-				if len(p.Analysis.CollectionForgets) != 0 || files["entries.tf"] != dictionaryFixture(t, "expected.tf") || strings.Contains(files["migration.tf"], dictionaryType) {
+				if len(p.Analysis.CollectionForgets) != 0 || files["entries.tf"] != dictionaryFixture(t, "expected.tf") || files["migration.tf"] != dictionaryFixture(t, "moved.tf") {
 					t.Fatal("incorrect same-address rewrite")
 				}
-			} else if len(p.Analysis.CollectionForgets) != 1 || !strings.Contains(files["migration.tf"], "destroy = false") || strings.TrimSpace(files["entries.tf"]) != "" {
+			} else if len(p.Analysis.CollectionForgets) != 1 || files["migration.tf"] != dictionaryFixture(t, "forgotten.tf") || strings.TrimSpace(files["entries.tf"]) != "" {
 				t.Fatal("incorrect forget")
 			}
 			var out bytes.Buffer

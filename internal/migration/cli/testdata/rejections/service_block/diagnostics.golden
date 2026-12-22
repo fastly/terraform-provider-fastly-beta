@@ -1,0 +1,2 @@
+  ERROR main.tf:4:3 (fastly_service_vcl.demo) No compatibility rule exists for legacy service block "fastly_service_vcl.bogus_block".
+    Remove or replace this block, or add a reviewed compatibility rule before automatic migration.

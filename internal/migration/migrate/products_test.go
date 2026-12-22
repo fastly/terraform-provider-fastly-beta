@@ -692,3 +692,36 @@ func TestDisabledConfigurableProductInChildModule(t *testing.T) {
 	}
 	requireStableAfterApply(t, dir, result)
 }
+
+func TestProductMigrationGolden(t *testing.T) {
+	t.Parallel()
+	for _, family := range []string{"cdn", "compute"} {
+		t.Run(family, func(t *testing.T) {
+			t.Parallel()
+			read := func(name string) string {
+				data, err := os.ReadFile(filepath.Join("testdata", "products", family, name)) // #nosec G304 -- repository-owned fixtures
+				if err != nil {
+					t.Fatal(err)
+				}
+				return string(data)
+			}
+			wantMain, wantMigration := read("expected.tf"), read("migration.tf")
+			requireTargetSchemaShape(t, wantMain)
+			requireTargetSchemaShape(t, wantMigration)
+			dir := t.TempDir()
+			writeConfig(t, dir, "main.tf", read("legacy.tf"))
+			plan := newPlan(t, dir)
+			if plan.Blocked() {
+				t.Fatalf("plan blocked: issues=%v findings=%v", plan.Issues, plan.Analysis.Findings)
+			}
+			files := changedFiles(plan)
+			if files["main.tf"] != wantMain {
+				t.Errorf("main.tf golden mismatch:\n%s", files["main.tf"])
+			}
+			if files["migration.tf"] != wantMigration {
+				t.Errorf("migration.tf golden mismatch:\n%s", files["migration.tf"])
+			}
+			requireStableAfterApply(t, dir, plan)
+		})
+	}
+}

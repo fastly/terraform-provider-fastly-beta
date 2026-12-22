@@ -2,6 +2,7 @@ package migrate
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/fastly/terraform-provider-fastly-beta/internal/migration/compatibility"
@@ -24,7 +25,7 @@ func containsSensitiveConfiguration(files map[string][]byte) bool {
 			return true
 		}
 		body, ok := parsed.Body.(*hclsyntax.Body)
-		if !ok || sensitiveBody(body) {
+		if !ok || sensitiveBody(body, "") {
 			return true
 		}
 		// ACL prefixes can appear in removed lines, context or a variable
@@ -73,7 +74,25 @@ func containsSensitiveConfiguration(files map[string][]byte) bool {
 	return false
 }
 
-func sensitiveBody(body hcl.Body) bool {
+// sensitiveFieldsByKind lists credentials whose names are too generic to
+// treat as sensitive in every block. Keys are resource types or nested
+// block types.
+var sensitiveFieldsByKind = map[string][]string{
+	"fastly_ngwaf_alert_datadog_integration":         {"key"},
+	"fastly_ngwaf_alert_jira_integration":            {"key"},
+	"fastly_ngwaf_alert_microsoft_teams_integration": {"webhook"},
+	"fastly_ngwaf_alert_opsgenie_integration":        {"key"},
+	"fastly_ngwaf_alert_pagerduty_integration":       {"key"},
+	"fastly_ngwaf_alert_slack_integration":           {"webhook"},
+	"fastly_ngwaf_alert_webhook_integration":         {"webhook"},
+	"fastly_service_healthcheck":                     {"headers"},
+	"fastly_service_logging_sumologic":               {"url"},
+	"healthcheck":                                    {"headers"},
+}
+
+// sensitiveBody reports whether body, a resource of type kind or a nested
+// block of type kind, contains a recognized sensitive field.
+func sensitiveBody(body hcl.Body, kind string) bool {
 	// Fail closed if the parser ever supplies an unexpected or nil body.
 	// A source preview must not be emitted when sensitivity cannot be checked.
 	syntaxBody, ok := body.(*hclsyntax.Body)
@@ -81,12 +100,26 @@ func sensitiveBody(body hcl.Body) bool {
 		return true
 	}
 	for name := range syntaxBody.Attributes {
-		if sensitiveFieldName(name) {
+		if sensitiveFieldName(name) || slices.Contains(sensitiveFieldsByKind[kind], name) {
 			return true
 		}
 	}
 	for _, block := range syntaxBody.Blocks {
-		if compatibility.IsTLSLoggingBlock(block.Type) || compatibility.IsStorageLoggingBlock(block.Type) || compatibility.IsRemainingCDNLoggingBlock(block.Type) || sensitiveFieldName(block.Type) || sensitiveBody(block.Body) {
+		typ, child := block.Type, block.Type
+		switch {
+		case block.Type == "resource" && len(block.Labels) == 2:
+			child = block.Labels[0]
+		case block.Type == "dynamic":
+			// A dynamic block generates blocks of its label's type, so check
+			// it as that type. Its content body inherits the type below.
+			if len(block.Labels) != 1 {
+				return true
+			}
+			typ, child = block.Labels[0], block.Labels[0]
+		case block.Type == "content":
+			child = kind
+		}
+		if compatibility.IsTLSLoggingBlock(typ) || compatibility.IsStorageLoggingBlock(typ) || compatibility.IsRemainingCDNLoggingBlock(typ) || sensitiveFieldName(typ) || slices.Contains(sensitiveFieldsByKind[kind], typ) || sensitiveBody(block.Body, child) {
 			return true
 		}
 	}

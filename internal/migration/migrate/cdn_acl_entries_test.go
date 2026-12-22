@@ -36,16 +36,22 @@ func TestCDNACLEntriesGolden(t *testing.T) {
 			}
 			dir := t.TempDir()
 			seedCDNEntries(t, dir, source)
+			if mode == "managed" {
+				// A forgotten collection's identity cannot be referenced.
+				writeConfig(t, dir, "outputs.tf", cdnEntriesFixture(t, "outputs.tf"))
+			}
 			p := newPlan(t, dir)
 			if p.Blocked() {
 				t.Fatalf("%v %v", p.Issues, p.Analysis.Findings)
 			}
 			files := changedFiles(p)
 			if mode == "managed" {
-				if len(p.Moves) != 2 || len(p.Analysis.CollectionForgets) != 0 || files["entries.tf"] != cdnEntriesFixture(t, "expected.tf") {
-					t.Fatalf("unexpected moves %v or entries rewrite:\n%s", p.Moves, files["entries.tf"])
+				if len(p.Moves) != 2 || len(p.Analysis.CollectionForgets) != 0 || files["entries.tf"] != cdnEntriesFixture(t, "expected.tf") ||
+					files["migration.tf"] != cdnEntriesFixture(t, "moved.tf") || files["outputs.tf"] != cdnEntriesFixture(t, "outputs_expected.tf") {
+					t.Fatalf("unexpected moves %v or managed rewrite: %v", p.Moves, files)
 				}
-			} else if len(p.Moves) != 1 || len(p.Analysis.CollectionForgets) != 1 || strings.TrimSpace(files["entries.tf"]) != "" || !strings.Contains(files["migration.tf"], "destroy = false") {
+			} else if len(p.Moves) != 1 || len(p.Analysis.CollectionForgets) != 1 || strings.TrimSpace(files["entries.tf"]) != "" ||
+				files["migration.tf"] != cdnEntriesFixture(t, "forgotten.tf") {
 				t.Fatalf("unexpected forget: %v", files)
 			}
 			requireStableAfterApply(t, dir, p)

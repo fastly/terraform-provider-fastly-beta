@@ -1,0 +1,2 @@
+  ERROR main.tf:7:10 existing moved, import or removed address conflicts with a planned migration of fastly_service_cdn_auto.demo
+    Resolve the reference or state address manually before automatic migration.

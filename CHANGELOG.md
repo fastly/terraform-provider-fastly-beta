@@ -16,6 +16,8 @@
 
 ### BUG FIXES:
 
+- fix(migration): withhold the HCL diff when NGWAF alert integrations set `key` or `webhook`, or a healthcheck sets `headers`, so their values no longer appear in `fastly-tf-migrate` output ([#303](https://github.com/fastly/terraform-provider-fastly-beta/pull/303))
+- fix(migration): migrate `product_enablement` blocks that set `name`, which previously blocked migration with "must be a boolean or null" ([#303](https://github.com/fastly/terraform-provider-fastly-beta/pull/303))
 - fix(service_compute): reject SDKv2 state in the explicit `fastly_service_compute` resource ([#302](https://github.com/fastly/terraform-provider-fastly-beta/pull/302))
 - fix(service-auto): preserve unchanged `acl_id`, `dictionary_id`, and `snippet_id` across service updates ([#295](https://github.com/fastly/terraform-provider-fastly-beta/pull/295))
 - fix(product_enablement): skip the disable API call when updating `fastly_service_product_bot_management`, `fastly_service_product_ddos_protection` or `fastly_service_product_ngwaf` that the API confirms is already disabled ([#288](https://github.com/fastly/terraform-provider-fastly-beta/pull/288))

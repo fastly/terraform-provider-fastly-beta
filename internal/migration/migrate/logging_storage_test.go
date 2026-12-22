@@ -490,43 +490,50 @@ func TestPlanStorageLoggingAlternativeAuthModes(t *testing.T) {
 			"    secret_key = var.secret\n",
 		}, "    account_name = \"service-acct\"\n", "account_name"},
 	}
-	for _, tc := range cases {
-		t.Run(tc.block, func(t *testing.T) {
-			t.Parallel()
-			source := oneStorageFixture(t, storageFixture(t, "cdn", "legacy.tf"), tc.block)
-			for _, old := range tc.removals {
-				if !strings.Contains(source, old) {
-					t.Fatal("test fixture drift")
+	for _, family := range []string{"cdn", "compute"} {
+		for _, tc := range cases {
+			t.Run(family+"/"+tc.block, func(t *testing.T) {
+				t.Parallel()
+				source := oneStorageFixture(t, storageFixture(t, family, "legacy.tf"), tc.block)
+				for _, old := range tc.removals {
+					if !strings.Contains(source, old) {
+						t.Fatal("test fixture drift")
+					}
+					source = strings.Replace(source, old, "", 1)
 				}
-				source = strings.Replace(source, old, "", 1)
-			}
-			marker := "  " + tc.block + " {\n"
-			if !strings.Contains(source, marker) {
-				t.Fatal("test fixture missing block")
-			}
-			source = strings.Replace(source, marker, marker+tc.insert, 1)
-			dir := t.TempDir()
-			writeConfig(t, dir, "main.tf", source)
-			plan := newPlan(t, dir)
-			if plan.Blocked() {
-				t.Fatalf("alternative authentication blocked: %v %v", plan.Issues, plan.Analysis.Findings)
-			}
-			target := changedFile(t, plan, "main.tf")
-			for _, b := range loggingFixtureResource(t, target).Body.Blocks {
-				if b.Type != tc.block {
-					continue
+				marker := "  " + tc.block + " {\n"
+				if !strings.Contains(source, marker) {
+					t.Fatal("test fixture missing block")
 				}
-				a := b.Body.Attributes["authentication"]
-				if a == nil {
-					t.Fatal("missing nested authentication object")
+				source = strings.Replace(source, marker, marker+tc.insert, 1)
+				dir := t.TempDir()
+				writeConfig(t, dir, "main.tf", source)
+				plan := newPlan(t, dir)
+				if plan.Blocked() {
+					t.Fatalf("alternative authentication blocked: %v %v", plan.Issues, plan.Analysis.Findings)
 				}
-				raw := target[a.Expr.Range().Start.Byte:a.Expr.Range().End.Byte]
-				if !strings.Contains(raw, tc.member+" = ") {
-					t.Fatal("wrong authentication member")
+				target := changedFile(t, plan, "main.tf")
+				for _, b := range loggingFixtureResource(t, target).Body.Blocks {
+					if b.Type != tc.block {
+						continue
+					}
+					a := b.Body.Attributes["authentication"]
+					if a == nil {
+						t.Fatal("missing nested authentication object")
+					}
+					object, ok := a.Expr.(*hclsyntax.ObjectConsExpr)
+					if !ok || len(object.Items) != 1 {
+						t.Fatal("authentication must hold only the alternative credential")
+					}
+					key := target[object.Items[0].KeyExpr.Range().Start.Byte:object.Items[0].KeyExpr.Range().End.Byte]
+					value := strings.TrimSpace(tc.insert[strings.Index(tc.insert, "=")+1:])
+					if key != tc.member || target[object.Items[0].ValueExpr.Range().Start.Byte:object.Items[0].ValueExpr.Range().End.Byte] != value {
+						t.Fatal("wrong authentication member")
+					}
 				}
-			}
-			requireStableAfterApply(t, dir, plan)
-		})
+				requireStableAfterApply(t, dir, plan)
+			})
+		}
 	}
 }
 

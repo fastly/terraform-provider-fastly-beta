@@ -1,0 +1,4 @@
+  ERROR main.tf:6:8 existing moved, import or removed address conflicts with a planned migration of fastly_service_vcl.demo
+    Resolve the reference or state address manually before automatic migration.
+  ERROR main.tf:11:8 existing moved, import or removed address conflicts with a planned migration of fastly_service_vcl.demo
+    Resolve the reference or state address manually before automatic migration.

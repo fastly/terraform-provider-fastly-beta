@@ -86,25 +86,48 @@ resource "fastly_dns_zone" "unrelated" {
 		t.Fatalf("blocked: %#v %#v", result.Issues, result.Analysis.Findings)
 	}
 	files := changedFiles(result)
-	main, link := files["main.tf"], files["link.tf"]
+	if want := `resource "fastly_service_cdn_auto" "demo" {
+  name = "demo"
+}
 
-	for want, in := range map[string]string{
-		"fastly_domain.example.id":                      main,
-		"value = fastly_domain.example.fqdn":            main,
-		"domain_ids = [fastly_domain.example.id]":       main,
-		"domain_id = fastly_domain.example.id":          link,
-		"service_id = fastly_service_cdn_auto.demo.id":  link,
-		"name = \"unrelated-${var.env}\"":               link,
-		"resource \"fastly_domain\" \"example\" {":      main,
-		"service_id  = fastly_service_cdn_auto.demo.id": main,
-		"resource \"fastly_dns_zone\" \"unrelated\" {":  link,
-	} {
-		if !strings.Contains(in, want) {
-			t.Errorf("missing %q in:\n%s", want, in)
-		}
+resource "fastly_domain" "example" {
+  fqdn        = "www.example.com"
+  description = "demo"
+  service_id  = fastly_service_cdn_auto.demo.id
+}
+
+locals {
+  domain_ids = [fastly_domain.example.id]
+}
+
+output "domain_id" {
+  value = fastly_domain.example.id
+}
+
+output "fqdn" {
+  value = fastly_domain.example.fqdn
+}
+`; files["main.tf"] != want {
+		t.Errorf("unexpected main.tf:\n%s", files["main.tf"])
 	}
-	if strings.Contains(main+link, ".domain_id") {
-		t.Errorf("legacy domain_id reference survived:\n%s\n%s", main, link)
+	if want := `resource "fastly_domain_service_link" "link" {
+  domain_id  = fastly_domain.example.id
+  service_id = fastly_service_cdn_auto.demo.id
+}
+
+module "consumer" {
+  source    = "./consumer"
+  domain_id = fastly_domain.example.id
+}
+
+resource "fastly_dns_zone" "unrelated" {
+  name = "unrelated-${var.env}"
+}
+`; files["link.tf"] != want {
+		t.Errorf("unexpected link.tf:\n%s", files["link.tf"])
+	}
+	if _, ok := files["consumer/main.tf"]; ok {
+		t.Error("the child module input was rewritten")
 	}
 	// The domain keeps its address, so only the service is moved.
 	if len(result.Moves) != 1 || result.Moves[0].From != "fastly_service_vcl.demo" {
@@ -182,22 +205,24 @@ output "fqdn" {
 		t.Fatalf("blocked: %#v %#v", result.Issues, result.Analysis.Findings)
 	}
 	files := changedFiles(result)
-	if !strings.Contains(files["domain.tf"], `resource "fastly_domain" "example"`) {
+	if want := "resource \"fastly_domain\" \"example\" {\n  fqdn = \"www.example.com\"\n}\n"; files["domain.tf"] != want {
 		t.Fatalf("domain not renamed:\n%s", files["domain.tf"])
 	}
-	link := files["link.tf"]
-	for _, want := range []string{
-		`resource "fastly_domain_service_link" "link"`,
-		"domain_id  = fastly_domain.example.id",
-		"value = fastly_domain_service_link.link.domain_id",
-		"value = fastly_domain.example.fqdn",
-	} {
-		if !strings.Contains(link, want) {
-			t.Errorf("missing %q in:\n%s", want, link)
-		}
-	}
-	if strings.Contains(link, "_v1") {
-		t.Errorf("v1 type survived:\n%s", link)
+	// The link's own domain_id attribute keeps its name.
+	if want := `resource "fastly_domain_service_link" "link" {
+  domain_id  = fastly_domain.example.id
+  service_id = "SU1Z0isxPaozGVKXdv0eY"
+}
+
+output "link_domain" {
+  value = fastly_domain_service_link.link.domain_id
+}
+
+output "fqdn" {
+  value = fastly_domain.example.fqdn
+}
+`; files["link.tf"] != want {
+		t.Errorf("unexpected link.tf:\n%s", files["link.tf"])
 	}
 	moved := files["migration.tf"]
 	for _, want := range []string{
