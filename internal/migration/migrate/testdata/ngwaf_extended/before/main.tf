@@ -14,6 +14,7 @@ variable "alert_webhook" {
 }
 
 resource "fastly_ngwaf_account_signal" "bots" {
+  applies_to  = ["*"]
   name        = "bots"
   description = "Known bad bots"
 }
