@@ -154,6 +154,9 @@ func TestMigrateWithholdsResourceScopedCredentials(t *testing.T) {
 	t.Parallel()
 	sources := map[string]string{
 		"healthcheck headers": "resource \"fastly_service_vcl\" \"demo\" {\n  healthcheck {\n    headers = [\"Authorization: SYNTHETIC_HEADER_MARKER\"]\n    name = \"check\"\n    host = \"example.com\"\n    path = \"/\"\n  }\n  name = \"demo\"\n}\n",
+		// An already-migrated service whose dynamic healthcheck header line
+		// also holds a rewritten reference to a legacy service.
+		"dynamic healthcheck headers": "resource \"fastly_service_vcl\" \"legacy\" {\n  name = \"legacy\"\n}\n\nresource \"fastly_service_cdn_auto\" \"migrated\" {\n  name = \"migrated\"\n\n  dynamic \"healthcheck\" {\n    for_each = [\"check\"]\n    content {\n      name    = healthcheck.value\n      host    = \"example.com\"\n      path    = \"/\"\n      headers = [\"Authorization: SYNTHETIC_HEADER_MARKER\", \"X-Peer: ${fastly_service_vcl.legacy.id}\"]\n    }\n  }\n}\n",
 	}
 	for typ, field := range map[string]string{
 		"fastly_ngwaf_alert_datadog_integration":         "key",

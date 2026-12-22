@@ -55,6 +55,10 @@ func TestContainsSensitiveConfiguration(t *testing.T) {
 		{"key on an unrelated resource", map[string][]byte{"main.tf": []byte("resource \"fastly_kvstore\" \"k\" {\n  key = \"v\"\n}\n")}, false},
 		{"healthcheck headers", map[string][]byte{"main.tf": []byte("resource \"fastly_service_vcl\" \"s\" {\n  healthcheck {\n    headers = [\"v\"]\n  }\n}\n")}, true},
 		{"headers outside a healthcheck", map[string][]byte{"main.tf": []byte("resource \"fastly_service_vcl\" \"s\" {\n  request_setting {\n    headers = [\"v\"]\n  }\n}\n")}, false},
+		{"dynamic healthcheck headers", map[string][]byte{"main.tf": []byte("resource \"fastly_service_cdn_auto\" \"s\" {\n  dynamic \"healthcheck\" {\n    for_each = [1]\n    content {\n      headers = [\"v\"]\n    }\n  }\n}\n")}, true},
+		{"dynamic logging block", map[string][]byte{"main.tf": []byte("resource \"fastly_service_cdn_auto\" \"s\" {\n  dynamic \"logging_s3\" {\n    for_each = [1]\n    content {\n      name = \"v\"\n    }\n  }\n}\n")}, true},
+		{"dynamic block with unexpected labels", map[string][]byte{"main.tf": []byte("resource \"fastly_service_cdn_auto\" \"s\" {\n  dynamic \"a\" \"b\" {\n    content {}\n  }\n}\n")}, true},
+		{"dynamic headers outside a healthcheck", map[string][]byte{"main.tf": []byte("resource \"fastly_service_cdn_auto\" \"s\" {\n  dynamic \"request_setting\" {\n    for_each = [1]\n    content {\n      headers = [\"v\"]\n    }\n  }\n}\n")}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

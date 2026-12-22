@@ -105,11 +105,21 @@ func sensitiveBody(body hcl.Body, kind string) bool {
 		}
 	}
 	for _, block := range syntaxBody.Blocks {
-		child := block.Type
-		if block.Type == "resource" && len(block.Labels) == 2 {
+		typ, child := block.Type, block.Type
+		switch {
+		case block.Type == "resource" && len(block.Labels) == 2:
 			child = block.Labels[0]
+		case block.Type == "dynamic":
+			// A dynamic block generates blocks of its label's type, so check
+			// it as that type. Its content body inherits the type below.
+			if len(block.Labels) != 1 {
+				return true
+			}
+			typ, child = block.Labels[0], block.Labels[0]
+		case block.Type == "content":
+			child = kind
 		}
-		if compatibility.IsTLSLoggingBlock(block.Type) || compatibility.IsStorageLoggingBlock(block.Type) || compatibility.IsRemainingCDNLoggingBlock(block.Type) || sensitiveFieldName(block.Type) || slices.Contains(sensitiveFieldsByKind[kind], block.Type) || sensitiveBody(block.Body, child) {
+		if compatibility.IsTLSLoggingBlock(typ) || compatibility.IsStorageLoggingBlock(typ) || compatibility.IsRemainingCDNLoggingBlock(typ) || sensitiveFieldName(typ) || slices.Contains(sensitiveFieldsByKind[kind], typ) || sensitiveBody(block.Body, child) {
 			return true
 		}
 	}
