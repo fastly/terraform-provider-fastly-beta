@@ -181,4 +181,6 @@ terraform import fastly_integration.example <integration_id>
 -> **Note:** Only `config` is returned on read (e.g. `address` for a `mailinglist`
 integration); `authentication` fields such as API keys, tokens, and webhook URLs are never
 echoed back. Importing a `fastly_integration` will therefore always show a diff on
-`authentication` until the next `apply` re-applies the configured value.
+`authentication` until the next `apply` re-applies the configured value. The New Relic
+`account` is not returned either, so an imported `newrelic` integration also shows a diff
+on `config.account`.

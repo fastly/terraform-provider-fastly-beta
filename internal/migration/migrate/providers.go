@@ -76,6 +76,13 @@ func modulesWithRewrittenDataSources(index moduleIndex, rewrites map[string]comp
 	return modules
 }
 
+// upgradesStateInPlace reports a resource that keeps its type name, such as
+// fastly_object_storage_access_keys, whose state only the target provider can
+// upgrade.
+func upgradesStateInPlace(action analyze.Action) bool {
+	return action.Kind == compatibility.ConstructResource && action.State == compatibility.StateUpgrade
+}
+
 // compileProviderMigration handles only the original SDKv2 provider address.
 // The original state address remains fastly/fastly: neither -legacy nor -beta
 // is a valid target for the GA source-preserving transition.
@@ -124,7 +131,7 @@ func compileProviderMigration(analysis analyze.Result, index moduleIndex, dataSo
 			requiresTargetProvider = true
 			file := displayPath(analysis.Root, action.Range.Filename)
 			infoFor(filepath.ToSlash(filepath.Dir(file))).active = true
-		case isVersionlessDomainAddress(action.From), strings.HasPrefix(action.From, "fastly_configstore."):
+		case isVersionlessDomainAddress(action.From), strings.HasPrefix(action.From, "fastly_configstore."), upgradesStateInPlace(action):
 			// Rewrite an existing requirement or provider block, but do not
 			// add one to a module that may already use the target provider.
 			requiresTargetProvider = true

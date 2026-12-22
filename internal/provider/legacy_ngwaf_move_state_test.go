@@ -353,7 +353,7 @@ func TestLegacyNGWAFMoveStatePublishedSchemas(t *testing.T) {
 	if dir == "" {
 		t.Skip("run scripts/test-migration-state-schemas/run.sh to capture published schemas")
 	}
-	for _, release := range []string{"9.1.0", "9.5.0", "9.8.0", "10.2.0", "10.3.0"} {
+	for _, release := range []string{"9.1.0", "9.5.0", "9.8.0", "10.2.0", "10.3.0", "10.4.0", "10.5.0", "10.6.0"} {
 		t.Run(release, func(t *testing.T) {
 			t.Parallel()
 			for _, source := range ngwafmovestate.Sources() {

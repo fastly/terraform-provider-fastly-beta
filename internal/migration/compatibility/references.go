@@ -10,17 +10,18 @@ import (
 // their value except when unset: SDKv2 persists "" and the target reads null.
 // The legacy-only domain_id is not listed: its registry rule renames it to id.
 var unchangedReferenceOutputs = map[string][]string{
-	"fastly_service_dictionary_items>fastly_service_dictionary_items": {"id", "service_id", "dictionary_id", "items"},
-	"fastly_service_acl_entries>fastly_service_cdn_acl_entries":       {"id", "acl_id", "service_id"},
-	"fastly_configstore>fastly_configstore":                           {"id", "name"},
-	"fastly_configstore_entries>fastly_configstore_items":             {"store_id"}, // The collection ID changes suffix during migration.
-	"fastly_compute_acl>fastly_acl":                                   {"id", "name"},
-	"fastly_compute_acl_entries>fastly_acl_entries":                   {"id", "entries"},
-	"fastly_domain>fastly_domain":                                     {"id", "description", "fqdn", "service_id"},
-	"fastly_domain_v1>fastly_domain":                                  {"id", "description", "fqdn", "service_id"},
-	"fastly_domain_v1_service_link>fastly_domain_service_link":        {"id", "domain_id", "service_id"},
+	"fastly_service_dictionary_items>fastly_service_dictionary_items":     {"id", "service_id", "dictionary_id", "items"},
+	"fastly_service_acl_entries>fastly_service_cdn_acl_entries":           {"id", "acl_id", "service_id"},
+	"fastly_configstore>fastly_configstore":                               {"id", "name"},
+	"fastly_configstore_entries>fastly_configstore_items":                 {"store_id"}, // The collection ID changes suffix during migration.
+	"fastly_compute_acl>fastly_acl":                                       {"id", "name"},
+	"fastly_compute_acl_entries>fastly_acl_entries":                       {"id", "entries"},
+	"fastly_domain>fastly_domain":                                         {"id", "description", "fqdn", "service_id"},
+	"fastly_domain_v1>fastly_domain":                                      {"id", "description", "fqdn", "service_id"},
+	"fastly_domain_v1_service_link>fastly_domain_service_link":            {"id", "domain_id", "service_id"},
+	"fastly_object_storage_access_keys>fastly_object_storage_access_keys": {"id", "access_key_id", "description", "permission", "buckets"},
 	"fastly_ai_runtime_control_provider_connection>fastly_ai_runtime_control_provider_connection": {
-		"id", "name", "base_url", "models", "secret_id", "created_at", "updated_at",
+		"id", "name", "auth_type", "base_url", "region", "models", "secret_id", "created_at", "updated_at",
 	},
 	// rpm_limit and tpm_limit are deliberately absent: an unset legacy limit
 	// is 0 but reads as null on the target, which changes arithmetic and
@@ -86,12 +87,25 @@ func (r *Registry) ReferenceAttribute(sourceType, targetType, name string) (stri
 	return path, path != "" && !strings.Contains(path, ".")
 }
 
+// reshapedComputedOutputs lists computed outputs that a state upgrade moves
+// into a nested object on a resource that keeps its type name. They never
+// appear in configuration, so no attribute rule covers them.
+var reshapedComputedOutputs = map[string][]string{
+	"fastly_object_storage_access_keys": {"authentication.secret_key"},
+}
+
 // ReshapedOutput reports whether path is the target of a verified automatic
 // object reshape on a resource that keeps its type name, such as
 // authentication.access_token. References already written in that target
 // shape need no further rewriting.
 func (r *Registry) ReshapedOutput(sourceType, targetType, path string) bool {
-	if sourceType != targetType || !strings.HasPrefix(sourceType, "fastly_ai_runtime_control_") {
+	if sourceType != targetType {
+		return false
+	}
+	if slices.Contains(reshapedComputedOutputs[sourceType], path) {
+		return true
+	}
+	if !strings.HasPrefix(sourceType, "fastly_ai_runtime_control_") {
 		return false
 	}
 	for _, rule := range r.All() {

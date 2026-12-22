@@ -36,6 +36,7 @@ func (r *Resource) Metadata(_ context.Context, req resource.MetadataRequest, res
 
 func (r *Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version:     currentSchemaVersion,
 		Description: "Provisions a private key for use with Fastly's TLS/SSL support. Private keys are versionless and independent of any service-version lifecycle. The resource is immutable: any change to `name` or `private_key` destroys and recreates it.",
 		Attributes:  ResourceAttributes(),
 	}

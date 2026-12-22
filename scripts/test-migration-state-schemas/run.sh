@@ -27,7 +27,7 @@ provider_installation {
 }
 EOF
 
-for version in 9.1.0 9.5.0 9.8.0 10.2.0 10.3.0 10.4.0 10.5.0; do
+for version in 9.1.0 9.5.0 9.8.0 10.2.0 10.3.0 10.4.0 10.5.0 10.6.0; do
     project="$WORK_DIR/$version"
     mkdir -p "$project"
     cat > "$project/main.tf" <<EOF
@@ -53,4 +53,4 @@ done
 
 cd "$REPO_ROOT"
 FASTLY_LEGACY_SCHEMA_DIR="$WORK_DIR" go test -count=1 -v ./internal/provider \
-    -run '^(TestLegacyServiceMoveState(PublishedSchemas|HistoricalSchemas|AbsentAndNullValues|ComputePackageInputs|RejectsUnsafeJSON)|TestLegacyDomainPublished(Schemas|SchemaStateConversion)|TestLegacyNGWAFMoveState.*|TestLegacyComputeACLMoveStatePublishedSchemas|TestComputeACLEntriesMoveStatePublishedSchema|TestConfigStoreMigrationPublishedSchemas|TestCDNACLEntriesMigrationPublishedSchemas|TestDictionaryItemsMigrationPublishedSchemas)$'
+    -run '^(TestLegacyServiceMoveState(PublishedSchemas|HistoricalSchemas|AbsentAndNullValues|ComputePackageInputs|RejectsUnsafeJSON)|TestLegacyDomainPublished(Schemas|SchemaStateConversion)|TestLegacyNGWAFMoveState.*|TestLegacyComputeACLMoveStatePublishedSchemas|TestComputeACLEntriesMoveStatePublishedSchema|TestConfigStoreMigrationPublishedSchemas|TestCDNACLEntriesMigrationPublishedSchemas|TestDictionaryItemsMigrationPublishedSchemas|TestSameNamePublishedSchemas)$'

@@ -36,6 +36,7 @@ func (r *Resource) Metadata(_ context.Context, req resource.MetadataRequest, res
 
 func (r *Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version:     currentSchemaVersion,
 		Description: "Manages a Fastly custom Observability dashboard. Custom dashboards are versionless and independent of service-version lifecycle.",
 		Attributes:  ResourceAttributes(),
 		Blocks: map[string]schema.Block{

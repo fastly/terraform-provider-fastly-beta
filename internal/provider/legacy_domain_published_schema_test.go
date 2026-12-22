@@ -27,7 +27,7 @@ type publishedDomainSchema struct {
 }
 
 var (
-	publishedDomainReleases = []string{"9.1.0", "9.5.0", "9.8.0", "10.2.0", "10.3.0"}
+	publishedDomainReleases = []string{"9.1.0", "9.5.0", "9.8.0", "10.2.0", "10.3.0", "10.4.0", "10.5.0", "10.6.0"}
 
 	// These are the exact SDKv2 shapes the domain movers and upgraders decode.
 	publishedDomainAttributes = map[string]map[string]publishedAttribute{

@@ -87,10 +87,10 @@ func historicalLegacyMoveFixture(t *testing.T, tc legacyMoveCase, release string
 	}
 
 	fixture := readLegacyMoveFixture(t, tc, tc.fixtureCurrent)
-	if release != "10.3.0" && release != "10.4.0" && release != "10.5.0" {
+	if release != "10.3.0" && release != "10.4.0" && release != "10.5.0" && release != "10.6.0" {
 		delete(fixture.Block.BlockTypes, "logging_fos")
 	}
-	if release != "10.5.0" && tc.source == "fastly_service_vcl" {
+	if release != "10.5.0" && release != "10.6.0" && tc.source == "fastly_service_vcl" {
 		backend := fixture.Block.BlockTypes["backend"]
 		delete(backend.Block.Attributes, "ssl_enable_pq_kex")
 	}
@@ -434,7 +434,7 @@ func TestLegacyServiceMoveStateHistoricalSchemas(t *testing.T) {
 	for _, tc := range legacyMoveCases {
 		t.Run(tc.source, func(t *testing.T) {
 			t.Parallel()
-			releases := []string{"9.5.0", "9.8.0", "10.2.0", "10.3.0", "10.4.0", "10.5.0"}
+			releases := []string{"9.5.0", "9.8.0", "10.2.0", "10.3.0", "10.4.0", "10.5.0", "10.6.0"}
 			if tc.source == "fastly_service_vcl" {
 				releases = append([]string{"9.1.0"}, releases...)
 			}
@@ -680,7 +680,7 @@ func TestLegacyServiceMoveStatePublishedSchemas(t *testing.T) {
 	for _, tc := range legacyMoveCases {
 		t.Run(tc.source, func(t *testing.T) {
 			t.Parallel()
-			releases := []string{"9.5.0", "9.8.0", "10.2.0", "10.3.0", "10.4.0", "10.5.0"}
+			releases := []string{"9.5.0", "9.8.0", "10.2.0", "10.3.0", "10.4.0", "10.5.0", "10.6.0"}
 			if tc.source == "fastly_service_vcl" {
 				releases = append([]string{"9.1.0"}, releases...)
 			}
