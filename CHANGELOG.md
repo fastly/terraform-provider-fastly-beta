@@ -6,6 +6,7 @@
 
 ### ENHANCEMENTS:
 
+- test(migration): verify end-to-end migration of a project that also uses another Terraform provider, of VCL and Compute projects resumed after `migrate --write` or a discarded plan, and of projects where a blocked migration must leave configuration, lock file and state unchanged ([#304](https://github.com/fastly/terraform-provider-fastly-beta/pull/304))
 - feat(migration): rename data sources that changed type (such as `fastly_compute_acls` to `fastly_acls`) together with their references, rewrite renamed result fields, and block `fastly_datacenters` lookups that index `pops` by position and arguments the target no longer accepts, leaving the project unchanged ([#299](https://github.com/fastly/terraform-provider-fastly-beta/pull/299))
 - feat(migration): upgrade SDKv2 state for resources that keep their type name, including IAM provider connections from 10.6.0 ([#302](https://github.com/fastly/terraform-provider-fastly-beta/pull/302))
 - feat(migration): generate product imports using each Fastly service instance’s existing ID, including services using `count` or `for_each` and services in supported local modules ([#293](https://github.com/fastly/terraform-provider-fastly-beta/pull/293))
