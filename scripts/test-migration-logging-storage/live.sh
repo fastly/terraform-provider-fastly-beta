@@ -292,10 +292,16 @@ TRACE="$WORK_DIR/provider-trace.log"
 export FASTLY_DEBUG_MODE=true TF_LOG=TRACE TF_LOG_PATH="$TRACE"
 quiet target-plan terraform plan -input=false -out="$WORK_DIR/migration.tfplan"
 terraform show -json "$WORK_DIR/migration.tfplan" > "$WORK_DIR/migration-plan.json"
+# access_key is not schema-sensitive, so a moved state does not mark it. When
+# the configuration passes it through a sensitive variable, Terraform plans an
+# update that only adds that marking. Applying it makes no mutating API calls;
+# the trace audit below enforces that. An update that changes a value fails.
 if ! jq -e '
   [.resource_changes[]?
    | select(.mode=="managed" and (
-       (.change.actions != ["no-op"]) or (.change.importing != null)
+       ((.change.actions != ["no-op"]) and
+        ((.change.actions != ["update"]) or (.change.before != .change.after))) or
+       (.change.importing != null)
      ))] | length==0
 ' "$WORK_DIR/migration-plan.json" >/dev/null; then
     # Report paths and actions only. Terraform plan JSON can contain plaintext
@@ -318,14 +324,20 @@ jq -e --arg target "$TARGET_ADDRESS" --arg legacy "$LEGACY_ADDRESS" '
   [.resource_changes[]?
    | select(.address==$target
      and .previous_address==$legacy
-     and .change.actions==["no-op"])] | length==1
+     and (.change.actions==["no-op"] or
+          (.change.actions==["update"] and .change.before==.change.after)))] | length==1
 ' "$WORK_DIR/migration-plan.json" >/dev/null ||
     fail "Expected no-op cross-type service state move is missing"
-info "Migration plan has zero managed-resource actions"
+if jq -e '[.resource_changes[]? | select(.mode=="managed" and .change.actions==["update"])] | length>0' \
+    "$WORK_DIR/migration-plan.json" >/dev/null; then
+    info "Migration plan has a sensitivity-only update and no value changes (expected for sensitive variable inputs)"
+else
+    info "Migration plan has zero managed-resource actions"
+fi
 
-# Applying an approved no-op move persists the resource address in state.
-# The saved plan contains no infrastructure changes; never apply a plan with
-# create/update/delete/replace/import actions.
+# Applying an approved move persists the resource address in state. The saved
+# plan changes no values; never apply a plan with create/delete/replace/import
+# actions or with an update that changes a value.
 PHASE=target-apply
 quiet target-apply terraform apply -input=false "$WORK_DIR/migration.tfplan"
 PHASE=target-no-op
