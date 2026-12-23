@@ -84,4 +84,4 @@ jobs:
       - name: Verify fastly-tf-migrate release assets
         env:
           TAG: ${{ github.ref_name }}
-        run: scripts/verify-migrator-release.sh release-assets "${TAG#v}"
+        run: scripts/verify-migrator-release.sh --require-signature release-assets "${TAG#v}"

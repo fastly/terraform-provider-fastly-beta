@@ -3,13 +3,20 @@
 # them: checksum (and signature when present), unpack, version, and an offline
 # migration of a golden fixture.
 #
-# Usage: scripts/verify-migrator-release.sh <assets-dir> <version>
-#   <assets-dir>  directory holding the release archives and SHA256SUMS
-#   <version>     release version without the leading "v" (e.g. 0.4.0)
+# Usage: scripts/verify-migrator-release.sh [--require-signature] <assets-dir> <version>
+#   --require-signature  fail when SHA256SUMS.sig is missing (signed releases)
+#   <assets-dir>         directory holding the release archives and SHA256SUMS
+#   <version>            release version without the leading "v" (e.g. 0.4.0)
 set -euo pipefail
 
+require_signature=false
+if [ "${1:-}" = "--require-signature" ]; then
+  require_signature=true
+  shift
+fi
+
 if [ "$#" -ne 2 ]; then
-  echo "usage: $0 <assets-dir> <version>" >&2
+  echo "usage: $0 [--require-signature] <assets-dir> <version>" >&2
   exit 2
 fi
 
@@ -48,6 +55,9 @@ cd "$assets_dir"
 if [ -f "$sums.sig" ]; then
   echo "==> Verifying signature of $sums"
   gpg --batch --verify "$sums.sig" "$sums"
+elif [ "$require_signature" = true ]; then
+  echo "missing $sums.sig" >&2
+  exit 1
 fi
 
 echo "==> Verifying checksums"
