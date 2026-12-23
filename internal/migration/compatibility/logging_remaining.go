@@ -1,5 +1,7 @@
 package compatibility
 
+import "slices"
+
 // RemainingCDNLoggingFields is the published SDKv2 10.3.0 flat VCL surface
 // for VCL-07. Values are deliberately explicit: target-only nested objects
 // must never be accepted as if they were legacy configuration.
@@ -36,10 +38,31 @@ func RemainingCDNLoggingLegacyField(block, field string) bool {
 	return false
 }
 
+// remainingVCLOnlyLoggingFields are absent from the published SDKv2 Compute
+// blocks, except logging_newrelicotlp, which accepts them and has reviewed
+// removal rules.
+var remainingVCLOnlyLoggingFields = []string{"format", "format_version", "placement", "response_condition"}
+
 // IsRemainingComputeLoggingBlock identifies the remaining endpoints enabled
-// for Compute. Their published SDKv2 Compute fields match the VCL fields.
+// for Compute. Papertrail and Sumo Logic use the generic Compute rules.
 func IsRemainingComputeLoggingBlock(block string) bool {
-	return block == "logging_newrelicotlp"
+	switch block {
+	case "logging_datadog", "logging_fos", "logging_ftp", "logging_grafanacloudlogs",
+		"logging_heroku", "logging_honeycomb", "logging_loggly", "logging_logshuttle",
+		"logging_newrelic", "logging_newrelicotlp", "logging_scalyr", "logging_sftp":
+		return true
+	}
+	return false
+}
+
+// RemainingComputeLoggingLegacyField permits only the published SDKv2
+// Compute fields, so VCL-only fields are rejected rather than copied into a
+// Compute target block that does not accept them.
+func RemainingComputeLoggingLegacyField(block, field string) bool {
+	if block != "logging_newrelicotlp" && slices.Contains(remainingVCLOnlyLoggingFields, field) {
+		return false
+	}
+	return RemainingCDNLoggingLegacyField(block, field)
 }
 
 // RemainingCDNLoggingObjectRoute returns the reviewed flat->nested

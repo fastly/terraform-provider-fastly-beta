@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Opt-in, API-backed SDKv2 -> CDN Auto / Compute Auto logging migration.
 # Scenarios: Papertrail (no receiver credentials), FOS (test-owned bucket and
-# entitlement), Compute New Relic OTLP (synthetic credential).
+# entitlement), Compute New Relic OTLP and the other Compute credential
+# endpoints (synthetic credentials), Compute FOS.
 # Creates and destroys one disposable Fastly service per invocation.
 set -euo pipefail
 umask 077
@@ -18,13 +19,14 @@ usage() {
     cat <<'HELP'
 Opt-in logging migration test using a disposable SDKv2 service.
 
-Usage: live.sh papertrail|fos|compute-newrelicotlp
+Usage: live.sh papertrail|fos|compute-newrelicotlp|compute-logging|compute-fos
 
-papertrail and fos use a CDN service; compute-newrelicotlp uses a Compute
-service with the repository's test package.
+papertrail and fos use a CDN service; the compute-* scenarios use a Compute
+service with the repository's test package. compute-logging configures ten
+credential endpoints on one service.
 
 Requires FASTLY_API_TOKEN authorized to create and destroy disposable services.
-FOS additionally requires FASTLY_FOS_TEST_BUCKET and FASTLY_FOS_TEST_REGION
+FOS and compute-fos additionally require FASTLY_FOS_TEST_BUCKET and FASTLY_FOS_TEST_REGION
 for a bucket owned by the test account and the relevant FOS entitlement.
 No actual logging delivery to a receiver is tested.
 
@@ -35,12 +37,18 @@ HELP
 }
 [[ "${1:-}" == "--help" ]] && { usage; exit 0; }
 [[ $# -le 1 ]] || { usage >&2; exit 2; }
+# Each endpoint is named "<type without logging_>-live" in its fixture.
 case "$SCENARIO" in
-    papertrail) LOGGING_BLOCK=logging_papertrail; ENDPOINT_NAME=papertrail-live ;;
-    fos) LOGGING_BLOCK=logging_fos; ENDPOINT_NAME=fos-live ;;
-    compute-newrelicotlp) LOGGING_BLOCK=logging_newrelicotlp; ENDPOINT_NAME=newrelicotlp-live ;;
+    papertrail) LOGGING_BLOCKS=(logging_papertrail) ;;
+    fos|compute-fos) LOGGING_BLOCKS=(logging_fos) ;;
+    compute-newrelicotlp) LOGGING_BLOCKS=(logging_newrelicotlp) ;;
+    compute-logging)
+        LOGGING_BLOCKS=(logging_datadog logging_ftp logging_sftp logging_loggly
+            logging_grafanacloudlogs logging_scalyr logging_newrelic logging_heroku
+            logging_honeycomb logging_logshuttle) ;;
     *) usage >&2; exit 2 ;;
 esac
+ENDPOINTS_JSON="$(printf '%s\n' "${LOGGING_BLOCKS[@]}" | jq -R . | jq -sc .)"
 LEGACY_TYPE=fastly_service_vcl
 TARGET_TYPE=fastly_service_cdn_auto
 PACKAGE=""
@@ -59,7 +67,7 @@ TARGET_ADDRESS="$TARGET_TYPE.demo"
     fail "FASTLY_API_URL must be https://api.fastly.com"
 [[ -n "${FASTLY_API_TOKEN:-}" ]] || fail "Missing required environment variable FASTLY_API_TOKEN"
 
-if [[ "$SCENARIO" == fos ]]; then
+if [[ "$SCENARIO" == fos || "$SCENARIO" == compute-fos ]]; then
     [[ -n "${FASTLY_FOS_TEST_BUCKET:-}" && -n "${FASTLY_FOS_TEST_REGION:-}" ]] ||
         fail "FOS requires FASTLY_FOS_TEST_BUCKET and FASTLY_FOS_TEST_REGION in a test-owned account"
 fi
@@ -79,7 +87,7 @@ mkdir -p "$PROJECT" "$PROVIDER" "$WORK_DIR/backups"
 export TF_IN_AUTOMATION=1 TF_INPUT=0
 unset TF_LOG TF_LOG_PATH FASTLY_DEBUG_MODE TF_DATA_DIR TF_WORKSPACE TF_CLI_ARGS TF_CLI_ARGS_init TF_CLI_ARGS_plan TF_CLI_ARGS_apply TF_CLI_ARGS_destroy
 export TF_VAR_test_service_name="$SERVICE_NAME"
-if [[ "$SCENARIO" == fos ]]; then
+if [[ "$SCENARIO" == fos || "$SCENARIO" == compute-fos ]]; then
     export TF_VAR_test_fos_bucket="$FASTLY_FOS_TEST_BUCKET"
     export TF_VAR_test_fos_region="$FASTLY_FOS_TEST_REGION"
 fi
@@ -193,17 +201,22 @@ terraform show -json > "$WORK_DIR/legacy-state.json"
 SERVICE_ID="$(jq -r --arg address "$LEGACY_ADDRESS" '.values.root_module.resources[]?
     | select(.address==$address) | .values.id' "$WORK_DIR/legacy-state.json")"
 [[ -n "$SERVICE_ID" && "$SERVICE_ID" != null ]] || fail "Legacy service ID is absent"
-jq -e --arg address "$LEGACY_ADDRESS" --arg id "$SERVICE_ID" \
-    --arg endpoint "$LOGGING_BLOCK" --arg endpoint_name "$ENDPOINT_NAME" '
-    [.values.root_module.resources[]?
-       | select(.address==$address and .values.id==$id)
-       | .values[$endpoint][]? | select(.name==$endpoint_name)] | length==1
-' "$WORK_DIR/legacy-state.json" >/dev/null ||
-    fail "Legacy logging endpoint not found in state"
+require_endpoints() {
+    local address="$1" state="$2" message="$3" block
+    for block in "${LOGGING_BLOCKS[@]}"; do
+        jq -e --arg address "$address" --arg id "$SERVICE_ID" \
+            --arg endpoint "$block" --arg endpoint_name "${block#logging_}-live" '
+            [.values.root_module.resources[]?
+               | select(.address==$address and .values.id==$id)
+               | .values[$endpoint][]? | select(.name==$endpoint_name)] | length==1
+        ' "$state" >/dev/null || fail "$message: $block"
+    done
+}
+require_endpoints "$LEGACY_ADDRESS" "$WORK_DIR/legacy-state.json" "Legacy logging endpoint not found in state"
 
 jq -eS --arg address "$LEGACY_ADDRESS" --arg id "$SERVICE_ID" \
-    --arg endpoint "$LOGGING_BLOCK" \
-    -f "$ROOT/scripts/test-migration-logging-remaining/live-fixtures/snapshot.jq"     "$WORK_DIR/legacy-state.json" > "$WORK_DIR/endpoint-before.json"
+    --argjson endpoints "$ENDPOINTS_JSON" \
+    -f "$ROOT/scripts/test-migration-logging-remaining/live-fixtures/snapshot.jq" "$WORK_DIR/legacy-state.json" > "$WORK_DIR/endpoint-before.json"
 
 # Identity and active service version are checked against the live API,
 # not solely against provider state or a plan snapshot.
@@ -240,13 +253,15 @@ quiet migrate-write "$MIGRATOR" migrate --write --backup-dir "$WORK_DIR/backups"
     fail "Migration changed legacy dependency lockfile"
 grep -Fq "resource \"$TARGET_TYPE\" \"demo\"" main.tf ||
     fail "Migrator did not rename service to $TARGET_TYPE"
-grep -Fq "$LOGGING_BLOCK {" main.tf ||
-    fail "Migrator removed the expected $SCENARIO logging endpoint"
-if [[ "$SCENARIO" == compute-newrelicotlp ]]; then
-    grep -Fq 'authentication = {' main.tf ||
-        fail "Migrator did not nest the New Relic OTLP token under authentication"
+for block in "${LOGGING_BLOCKS[@]}"; do
+    grep -Fq "$block {" main.tf ||
+        fail "Migrator removed the expected $block logging endpoint"
+done
+if [[ "$SCENARIO" == compute-newrelicotlp || "$SCENARIO" == compute-logging ]]; then
+    [[ "$(grep -Fc 'authentication = {' main.tf)" == "${#LOGGING_BLOCKS[@]}" ]] ||
+        fail "Migrator did not nest every Compute credential under authentication"
     ! grep -Eq '^[[:space:]]*(format|format_version|placement|response_condition)[[:space:]]*=' main.tf ||
-        fail "Migrator kept a Compute New Relic OTLP field that has no Compute target"
+        fail "Migrator kept a Compute logging field that has no Compute target"
 fi
 # HCL formatting aligns the equals signs (for example, "to   = ...").
 # Match both addresses while allowing Terraform's legal whitespace.
@@ -310,17 +325,11 @@ terraform plan -detailed-exitcode -input=false > "$WORK_DIR/final-plan.log" 2>&1
     fail "Final Terraform plan is not a no-op (detailed exit code $local_code)"
 
 terraform show -json > "$WORK_DIR/target-state.json"
-jq -e --arg address "$TARGET_ADDRESS" --arg id "$SERVICE_ID" \
-    --arg endpoint "$LOGGING_BLOCK" --arg endpoint_name "$ENDPOINT_NAME" '
-    [.values.root_module.resources[]?
-       | select(.address==$address and .values.id==$id)
-       | .values[$endpoint][]? | select(.name==$endpoint_name)] | length==1
-' "$WORK_DIR/target-state.json" >/dev/null ||
-    fail "Logging endpoint missing after state move"
+require_endpoints "$TARGET_ADDRESS" "$WORK_DIR/target-state.json" "Logging endpoint missing after state move"
 
 jq -eS --arg address "$TARGET_ADDRESS" --arg id "$SERVICE_ID" \
-    --arg endpoint "$LOGGING_BLOCK" \
-    -f "$ROOT/scripts/test-migration-logging-remaining/live-fixtures/snapshot.jq"     "$WORK_DIR/target-state.json" > "$WORK_DIR/endpoint-after.json"
+    --argjson endpoints "$ENDPOINTS_JSON" \
+    -f "$ROOT/scripts/test-migration-logging-remaining/live-fixtures/snapshot.jq" "$WORK_DIR/target-state.json" > "$WORK_DIR/endpoint-after.json"
 cmp -s "$WORK_DIR/endpoint-before.json" "$WORK_DIR/endpoint-after.json" ||
     fail "Logging endpoint state differs after migration (values withheld)"
 snapshot_service "$WORK_DIR/service-after.json"

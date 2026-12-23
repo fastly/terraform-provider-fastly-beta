@@ -6,6 +6,7 @@
 
 ### ENHANCEMENTS:
 
+- feat(migration): migrate the remaining logging endpoints when migrating `fastly_service_compute` to `fastly_service_compute_auto`, moving credentials into `authentication` ([#TBD](https://github.com/fastly/terraform-provider-fastly-beta/pull/TBD))
 - build(migration): publish signed `fastly-tf-migrate` archives for macOS, Linux and Windows in each provider release, verified before release with a checksum, version and offline migration check, and add an installation guide ([#305](https://github.com/fastly/terraform-provider-fastly-beta/pull/305))
 - test(migration): verify end-to-end migration of a project that also uses another Terraform provider, of VCL and Compute projects resumed after `migrate --write` or a discarded plan, and of projects where a blocked migration must leave configuration, lock file and state unchanged ([#304](https://github.com/fastly/terraform-provider-fastly-beta/pull/304))
 - feat(migration): rename data sources that changed type (such as `fastly_compute_acls` to `fastly_acls`) together with their references, rewrite renamed result fields, and block `fastly_datacenters` lookups that index `pops` by position and arguments the target no longer accepts, leaving the project unchanged ([#299](https://github.com/fastly/terraform-provider-fastly-beta/pull/299))

@@ -467,13 +467,14 @@ no-op plan.
 The VCL-07 migration provides reviewed HCL authentication rewrites and
 legacy format defaults for 14 logging endpoints, including SDKv2 10.3.0
 `logging_fos`. Sumo Logic also pins its legacy `message_type = "classic"`.
-`logging_logentries` remains unsupported. This ticket does not enable
-Compute FOS or unreviewed Compute token/password migrations.
+`logging_logentries` remains unsupported.
 
-Compute `logging_newrelicotlp` migrates automatically: `token` moves into
-`authentication`, and `format`, `format_version`, `placement` and
-`response_condition`, which had no Compute effect, are removed whatever their
-values. The other Compute token and password endpoints stay blocked.
+The same 14 endpoints migrate automatically in Compute services. Credentials
+move into `authentication` as they do for VCL, and Compute has no log format
+to pin. For `logging_newrelicotlp`, `format`, `format_version`, `placement`
+and `response_condition`, which had no Compute effect, are removed whatever
+their values. The other Compute endpoints never accepted these fields, so
+the CLI rejects them there.
 
 See [LOGGING_ENDPOINT_COVERAGE.md](LOGGING_ENDPOINT_COVERAGE.md) for the
 complete 29-type inventory, prerequisites, offline and live verification

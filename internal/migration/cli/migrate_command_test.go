@@ -695,18 +695,8 @@ func TestMigrateVCLFOSIsSupported(t *testing.T) {
 func TestMigrateNewLegacySchemaConfigurationRemainsBlocked(t *testing.T) {
 	t.Parallel()
 
-	cases := []struct {
+	var cases []struct {
 		name, resource, block, finding string
-	}{
-		{
-			name: "Compute FOS", resource: "fastly_service_compute",
-			block: `logging_fos {
-    name = "fos"
-    bucket_name = "example"
-    region = "us-east"
-  }`,
-			finding: "fastly_service_compute.logging_fos is blocked",
-		},
 	}
 	for _, attribute := range []string{"iam_vendor", "iam_product", "iam_region", "iam_role", "iam_external_id"} {
 		cases = append(cases, struct {

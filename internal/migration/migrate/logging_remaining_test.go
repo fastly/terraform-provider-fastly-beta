@@ -376,15 +376,16 @@ func TestRemainingLoggingInventoryAndFailClosedPolicy(t *testing.T) {
 			t.Errorf("%s must retain explicit Logentries refusal", source)
 		}
 	}
-	for _, block := range append(append([]string{}, remainingCDNLoggingKinds...), "logging_logentries") {
-		if block == "logging_papertrail" || block == "logging_sumologic" || block == "logging_logentries" ||
-			compatibility.IsRemainingComputeLoggingBlock(block) {
-			continue
-		}
+	for _, block := range remainingCDNLoggingKinds {
+		automatic := false
 		for _, rule := range registry.RulesForLegacy("fastly_service_compute." + block) {
-			if rule.Kind == compatibility.ConstructServiceBlock && rule.Support != compatibility.SupportBlocked {
-				t.Errorf("Compute %s must stay blocked pending CDTOOL-1867", block)
+			if rule.Kind == compatibility.ConstructServiceBlock && rule.Support == compatibility.SupportAutomatic &&
+				rule.State == compatibility.StateMove {
+				automatic = true
 			}
+		}
+		if !automatic {
+			t.Errorf("missing automatic Compute migration for %s", block)
 		}
 	}
 }
@@ -509,32 +510,8 @@ func TestRemainingVCLLoggingInventoryHasExact29PublishedTypes(t *testing.T) {
 	}
 }
 
-func TestPlanRemainingComputeFOSRemainsBlocked(t *testing.T) {
-	t.Parallel()
-	source := `resource "fastly_service_compute" "demo" {
-  name = "compute-fos-must-be-reviewed"
-  logging_fos {
-    name        = "fos"
-    bucket_name = "test-bucket"
-    region      = "us-east"
-  }
-}
-`
-	dir := t.TempDir()
-	writeConfig(t, dir, "main.tf", source)
-	plan := newPlan(t, dir)
-	if !plan.Blocked() || len(plan.Moves) != 0 || len(plan.Changes) != 0 {
-		t.Fatal("Compute FOS must be blocked pending CDTOOL-1867")
-	}
-	b, err := os.ReadFile(filepath.Join(dir, "main.tf"))
-	if err != nil || string(b) != source {
-		t.Fatal("blocked Compute FOS migration changed source")
-	}
-}
-
-// The Sumo Logic default differs in both service families. CDTOOL-1925
-// pins it when migrating Compute too, without enabling other Compute
-// authentication shapes that still require CDTOOL-1867.
+// The Sumo Logic default differs in both service families, so it is
+// pinned when migrating Compute too.
 func TestPlanRemainingComputeSumologicPreservesLegacyMessageType(t *testing.T) {
 	t.Parallel()
 	source := `resource "fastly_service_compute" "demo" {
@@ -567,28 +544,6 @@ func TestPlanRemainingComputeSumologicPreservesLegacyMessageType(t *testing.T) {
 	requireStableAfterApply(t, dir, plan)
 }
 
-func TestPlanRemainingComputeTokenAuthenticationIsBlocked(t *testing.T) {
-	t.Parallel()
-	source := `resource "fastly_service_compute" "demo" {
-  name = "compute-token-migration-not-yet-reviewed"
-  logging_datadog {
-    name  = "endpoint"
-    token = "SYNTHETIC_SECRET"
-  }
-}
-`
-	dir := t.TempDir()
-	writeConfig(t, dir, "main.tf", source)
-	plan := newPlan(t, dir)
-	if !plan.Blocked() || len(plan.Moves) != 0 || len(plan.Changes) != 0 {
-		t.Fatal("Compute Datadog flat authentication must be blocked pending CDTOOL-1867")
-	}
-	b, err := os.ReadFile(filepath.Join(dir, "main.tf"))
-	if err != nil || string(b) != source {
-		t.Fatal("blocked Compute authentication migration changed source")
-	}
-}
-
 func remainingComputeFixture(t *testing.T, name string) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("testdata", "logging_remaining", "compute", name)) // #nosec G304 -- repository-owned fixture
@@ -598,25 +553,27 @@ func remainingComputeFixture(t *testing.T, name string) string {
 	return string(data)
 }
 
-func TestPlanRemainingComputeNewRelicOTLPGolden(t *testing.T) {
+func TestPlanRemainingComputeLoggingGolden(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	writeConfig(t, dir, "main.tf", remainingComputeFixture(t, "legacy.tf"))
 	plan := newPlan(t, dir)
 	if plan.Blocked() || len(plan.Moves) != 1 {
-		t.Fatalf("Compute New Relic OTLP plan blocked: issues=%v findings=%v", plan.Issues, plan.Analysis.Findings)
+		t.Fatalf("Compute logging plan blocked: issues=%v findings=%v", plan.Issues, plan.Analysis.Findings)
 	}
-	if got := changedFile(t, plan, "main.tf"); got != remainingComputeFixture(t, "expected.tf") {
+	want := remainingComputeFixture(t, "expected.tf")
+	if got := changedFile(t, plan, "main.tf"); got != want {
 		// Do not print raw HCL: actual configurations may hold secrets.
-		t.Fatal("Compute New Relic OTLP output differs from independently authored golden")
+		t.Fatal("Compute logging output differs from independently authored golden")
 	}
+	requireTargetSchemaShape(t, want)
 	for _, render := range []func(io.Writer, Result) error{WriteText, WriteApplyPreview} {
 		var out bytes.Buffer
 		if err := render(&out, plan); err != nil {
 			t.Fatal(err)
 		}
 		if strings.Contains(out.String(), "+++ b/") || !strings.Contains(out.String(), "HCL diff withheld") {
-			t.Fatal("Compute New Relic OTLP HCL diff exposed in preview")
+			t.Fatal("Compute logging HCL diff exposed in preview")
 		}
 	}
 	requireStableAfterApply(t, dir, plan)
@@ -681,12 +638,91 @@ func TestPlanRemainingComputeNewRelicOTLPRejectsUnsafeConfiguration(t *testing.T
 	}
 }
 
+func TestPlanRemainingComputeLoggingRejectsUnsafeConfiguration(t *testing.T) {
+	t.Parallel()
+	tests := []struct{ name, block, diagnostic string }{
+		{"VCL-only format", `logging_datadog {
+    name   = "datadog"
+    token  = "SYNTHETIC_SECRET"
+    format = "%h"
+  }`, `"format"`},
+		{"VCL-only placement", `logging_loggly {
+    name      = "loggly"
+    token     = "SYNTHETIC_SECRET"
+    placement = "none"
+  }`, `"placement"`},
+		{"missing token", `logging_heroku {
+    name = "heroku"
+    url  = "https://1.us.logplex.io/logs"
+  }`, `"token"`},
+		{"target authentication input", `logging_honeycomb {
+    name           = "honeycomb"
+    dataset        = "compute"
+    authentication = { token = "SYNTHETIC_SECRET" }
+  }`, `"authentication"`},
+		{"SFTP without credential", `logging_sftp {
+    name            = "sftp"
+    address         = "example.com"
+    user            = "username"
+    path            = "logs/"
+    ssh_known_hosts = "example.com ssh-ed25519 AAAA"
+  }`, "password/secret_key"},
+		{"FTP gzip and codec", `logging_ftp {
+    name              = "ftp"
+    address           = "ftp.example.invalid"
+    user              = "log-user"
+    password          = "SYNTHETIC_SECRET"
+    path              = "logs/"
+    gzip_level        = 6
+    compression_codec = "zstd"
+  }`, "gzip_level"},
+		{"FOS missing bucket", `logging_fos {
+    name   = "fos"
+    region = "us-east"
+  }`, `"bucket_name"`},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			source := "resource \"fastly_service_compute\" \"demo\" {\n  name = \"demo\"\n  " + tc.block + "\n}\n"
+			dir := t.TempDir()
+			writeConfig(t, dir, "main.tf", source)
+			plan := newPlan(t, dir)
+			if !plan.Blocked() || len(plan.Moves) != 0 || len(plan.Changes) != 0 {
+				t.Fatal("unsafe Compute logging configuration was accepted")
+			}
+			var out bytes.Buffer
+			if err := WriteText(&out, plan); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(out.String(), tc.diagnostic) || strings.Contains(out.String(), "SYNTHETIC_SECRET") {
+				t.Fatalf("expected non-sensitive diagnostic mentioning %s", tc.diagnostic)
+			}
+			original, err := os.ReadFile(filepath.Join(dir, "main.tf"))
+			if err != nil || string(original) != source {
+				t.Fatal("blocked migration changed source HCL")
+			}
+		})
+	}
+}
+
 // Every published SDKv2 Compute field must be routed into the Compute target
 // schema, kept as a target attribute, or removed by a reviewed rule.
 func TestRemainingComputeLoggingPublishedSchemaInventory(t *testing.T) {
 	t.Parallel()
 	targets := map[string]schema.ListNestedBlock{
-		"logging_newrelicotlp": loggingnewrelicotlp.ComputeNestedBlockSchema(),
+		"logging_datadog":          loggingdatadog.ComputeNestedBlockSchema(),
+		"logging_fos":              loggingfos.ComputeNestedBlockSchema(),
+		"logging_ftp":              loggingftp.ComputeNestedBlockSchema(),
+		"logging_grafanacloudlogs": logginggrafanacloudlogs.ComputeNestedBlockSchema(),
+		"logging_heroku":           loggingheroku.ComputeNestedBlockSchema(),
+		"logging_honeycomb":        logginghoneycomb.ComputeNestedBlockSchema(),
+		"logging_loggly":           loggingloggly.ComputeNestedBlockSchema(),
+		"logging_logshuttle":       logginglogshuttle.ComputeNestedBlockSchema(),
+		"logging_newrelic":         loggingnewrelic.ComputeNestedBlockSchema(),
+		"logging_newrelicotlp":     loggingnewrelicotlp.ComputeNestedBlockSchema(),
+		"logging_scalyr":           loggingscalyr.ComputeNestedBlockSchema(),
+		"logging_sftp":             loggingsftp.ComputeNestedBlockSchema(),
 	}
 	for _, block := range loggingFixtureResource(t, remainingComputeFixture(t, "expected.tf")).Body.Blocks {
 		target, ok := targets[block.Type]
@@ -727,7 +763,7 @@ func TestRemainingComputeLoggingPublishedSchemaInventory(t *testing.T) {
 		targetAttrs := target.NestedObject.Attributes
 		for name := range legacy.Block.BlockTypes[block].Block.Attributes {
 			legacyPath := "fastly_service_compute." + block + "." + name
-			if !compatibility.RemainingCDNLoggingLegacyField(block, name) {
+			if !compatibility.RemainingComputeLoggingLegacyField(block, name) {
 				t.Errorf("unreviewed SDKv2 Compute attribute %s.%s", block, name)
 				continue
 			}

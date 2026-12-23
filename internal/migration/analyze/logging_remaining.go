@@ -40,8 +40,12 @@ func analyzeRemainingLoggingBlock(state *analysisState, block *hclsyntax.Block, 
 		value, ok := known(name)
 		return !ok || !value.IsNull()
 	}
+	legacyField := compatibility.RemainingCDNLoggingLegacyField
+	if !vcl {
+		legacyField = compatibility.RemainingComputeLoggingLegacyField
+	}
 	for name, attr := range attrs {
-		if !compatibility.RemainingCDNLoggingLegacyField(block.Type, name) {
+		if !legacyField(block.Type, name) {
 			reject(attr.NameRange, name, "Use the published SDKv2 flat endpoint attributes; target-only nested objects are not supported as legacy inputs.")
 		}
 	}
