@@ -63,6 +63,56 @@ var ngwafRemovals = func() map[string][]ngwafRemoval {
 	return removals
 }()
 
+// ngwafUnsupported lists, per target type, legacy fields that the shared SDKv2
+// rule schema accepted for every rule type but the split target cannot
+// represent. Their presence blocks the resource instead of writing HCL that
+// the target provider rejects.
+var ngwafUnsupported = func() map[string][]ngwafRemoval {
+	rateLimit := ngwafRemoval{name: "rate_limit"}
+	signalActions := []ngwafRemoval{
+		rateLimit,
+		{parents: []string{"action"}, name: "allow_interactive"},
+		{parents: []string{"action"}, name: "deception_type"},
+		{parents: []string{"action"}, name: "redirect_url"},
+		{parents: []string{"action"}, name: "response_code"},
+	}
+	return map[string][]ngwafRemoval{
+		"fastly_ngwaf_workspace_request_rule":          {rateLimit},
+		"fastly_ngwaf_workspace_signal_rule":           signalActions,
+		"fastly_ngwaf_workspace_templated_signal_rule": signalActions,
+	}
+}()
+
+// checkNGWAFUnsupported returns why a field blocks migration to target, or "".
+func checkNGWAFUnsupported(resource *hclsyntax.Block, field ngwafRemoval, target string) string {
+	path := strings.Join(append(append([]string(nil), field.parents...), field.name), ".")
+	bodies := []*hclsyntax.Body{resource.Body}
+	for _, parent := range field.parents {
+		var next []*hclsyntax.Body
+		for _, body := range bodies {
+			for _, child := range body.Blocks {
+				// A dynamic parent is already rejected by the ngwafRemovals check
+				// for action.type on every target listed here.
+				if child.Type == parent {
+					next = append(next, child.Body)
+				}
+			}
+		}
+		bodies = next
+	}
+	for _, body := range bodies {
+		if body.Attributes[field.name] != nil {
+			return fmt.Sprintf("%s is not supported by %s; remove it before migrating", path, target)
+		}
+		for _, child := range body.Blocks {
+			if child.Type == field.name || (child.Type == "dynamic" && len(child.Labels) == 1 && child.Labels[0] == field.name) {
+				return fmt.Sprintf("%s is not supported by %s; remove it before migrating", path, target)
+			}
+		}
+	}
+	return ""
+}
+
 func compileNGWAFResource(key resourceKey, actions []selectedAction, index moduleIndex) ([]rewrite.Edit, *Move, []Issue) {
 	var issues []Issue
 	issue := func(ruleID, message string) {
@@ -100,6 +150,12 @@ func compileNGWAFResource(key resourceKey, actions []selectedAction, index modul
 	if err != nil {
 		issue(resourceRule.ID, err.Error())
 		return nil, nil, issues
+	}
+
+	for _, field := range ngwafUnsupported[target] {
+		if message := checkNGWAFUnsupported(block, field, target); message != "" {
+			issue(resourceRule.ID, message)
+		}
 	}
 
 	var edits []rewrite.Edit

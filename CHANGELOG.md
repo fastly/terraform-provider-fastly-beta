@@ -19,6 +19,7 @@
 
 ### BUG FIXES:
 
+- fix(migration): block `error_threshold` on Compute backends, and NGWAF workspace rule fields that the selected rule type does not support, instead of writing configuration that fails `terraform validate` ([#TBD](https://github.com/fastly/terraform-provider-fastly-beta/pull/TBD))
 - fix(migration): keep `gzip_level` for FTP, SFTP, Fastly Object Storage and storage logging endpoints when moving SDKv2 service state, as HTTPS already did, so an explicit `0` or a codec no longer causes a service update after migration ([#307](https://github.com/fastly/terraform-provider-fastly-beta/pull/307))
 - fix(migration): withhold the HCL diff when NGWAF alert integrations set `key` or `webhook`, or a healthcheck sets `headers`, so their values no longer appear in `fastly-tf-migrate` output ([#303](https://github.com/fastly/terraform-provider-fastly-beta/pull/303))
 - fix(migration): migrate `product_enablement` blocks that set `name`, which previously blocked migration with "must be a boolean or null" ([#303](https://github.com/fastly/terraform-provider-fastly-beta/pull/303))

@@ -374,6 +374,33 @@ resource "fastly_service_vcl" "demo" {
 	}
 }
 
+func TestAnalyzeUnsupportedComputeBackendErrorThreshold(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	writeFile(t, dir, "main.tf", `
+resource "fastly_service_compute" "demo" {
+  name = "migration-demo"
+
+  backend {
+    name            = "origin"
+    address         = "origin.example.com"
+    error_threshold = 1
+  }
+}
+`)
+
+	result := analyzeDir(t, dir)
+
+	finding, ok := findingByRuleID(result, "compute-backend-error-threshold")
+	if !ok {
+		t.Fatalf("Findings = %#v, want Compute backend error_threshold blocker", result.Findings)
+	}
+	if !strings.Contains(finding.Remediation, "cannot be preserved") {
+		t.Fatalf("Remediation = %q, want compatibility guidance", finding.Remediation)
+	}
+}
+
 func TestAnalyzeNestedServiceBlockAppliesRegisteredRules(t *testing.T) {
 	t.Parallel()
 

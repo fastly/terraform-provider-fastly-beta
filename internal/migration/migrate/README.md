@@ -220,6 +220,10 @@ the migration before any write:
   rule `action.type` other than `templated_signal`, or a templated signal
   `description` other than `""`, since the target cannot represent them;
 - `dynamic "action"` blocks on signal or templated signal rules;
+- fields that only rate limit and request rules support: `rate_limit` on a
+  request, signal or templated signal rule, and `action.allow_interactive`,
+  `action.deception_type`, `action.redirect_url` or `action.response_code` on
+  a signal or templated signal rule;
 - references to outputs a target drops, such as `type` or account-list and
   account-signal `applies_to`, and indexed account-rule `applies_to`, which
   is now a set.

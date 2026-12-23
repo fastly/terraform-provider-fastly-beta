@@ -220,7 +220,7 @@ Some nested blocks have also gained or lost attributes:
 |Block|Change|
 |---|---|
 |`backend` (CDN)|`error_threshold` removed, `comment` added|
-|`backend` (Compute)|`auto_loadbalance`, `comment`, and `request_condition` added|
+|`backend` (Compute)|`error_threshold` removed, `auto_loadbalance`, `comment`, and `request_condition` added|
 |`image_optimizer_default_settings`|`name` removed; available on CDN services only|
 |`logging_bigquery` (CDN)|`format_version` added|
 |`logging_newrelicotlp` (Compute)|`format`, `format_version`, `placement`, and `response_condition` removed|

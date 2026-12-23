@@ -191,6 +191,97 @@ func TestPlanNGWAFRejectsBeforeWriting(t *testing.T) {
 			contains: `dynamic "action" blocks cannot be migrated`,
 		},
 		{
+			name:     "signal rule with a request rule action field",
+			source:   signalRule("  action {\n    type         = \"exclude_signal\"\n    signal       = \"XSS\"\n    redirect_url = \"https://example.com\"\n  }"),
+			contains: "action.redirect_url is not supported by fastly_ngwaf_workspace_signal_rule",
+		},
+		{
+			name: "signal rule with a rate limit",
+			source: signalRule("  action {\n    type   = \"exclude_signal\"\n    signal = \"XSS\"\n  }\n\n" +
+				"  rate_limit {\n    signal    = \"site.sig\"\n    threshold = 10\n    interval  = 60\n    duration  = 300\n\n    client_identifiers {\n      type = \"ip\"\n    }\n  }"),
+			contains: "rate_limit is not supported by fastly_ngwaf_workspace_signal_rule",
+		},
+		{
+			name: "request rule with a rate limit",
+			source: `resource "fastly_ngwaf_workspace_rule" "r" {
+  workspace_id = "ws"
+  type         = "request"
+  description  = "rule"
+  enabled      = true
+
+  condition {
+    field    = "path"
+    operator = "equals"
+    value    = "/"
+  }
+
+  action {
+    type = "block"
+  }
+
+  rate_limit {
+    signal    = "site.sig"
+    threshold = 10
+    interval  = 60
+    duration  = 300
+
+    client_identifiers {
+      type = "ip"
+    }
+  }
+}
+`,
+			contains: "rate_limit is not supported by fastly_ngwaf_workspace_request_rule",
+		},
+		{
+			name: "request rule with a dynamic rate limit",
+			source: `resource "fastly_ngwaf_workspace_rule" "r" {
+  workspace_id = "ws"
+  type         = "request"
+  description  = "rule"
+  enabled      = true
+
+  condition {
+    field    = "path"
+    operator = "equals"
+    value    = "/"
+  }
+
+  action {
+    type = "block"
+  }
+
+  dynamic "rate_limit" {
+    for_each = []
+    content {
+      signal    = "site.sig"
+      threshold = 10
+      interval  = 60
+      duration  = 300
+    }
+  }
+}
+`,
+			contains: "rate_limit is not supported by fastly_ngwaf_workspace_request_rule",
+		},
+		{
+			name: "templated signal rule with a response code",
+			source: `resource "fastly_ngwaf_workspace_rule" "r" {
+  workspace_id = "ws"
+  type         = "templated_signal"
+  description  = ""
+  enabled      = true
+
+  action {
+    type          = "templated_signal"
+    signal        = "LOGINATTEMPT"
+    response_code = 403
+  }
+}
+`,
+			contains: "action.response_code is not supported by fastly_ngwaf_workspace_templated_signal_rule",
+		},
+		{
 			name: "templated signal rule with a description",
 			source: `resource "fastly_ngwaf_workspace_rule" "r" {
   workspace_id = "ws"
@@ -323,5 +414,27 @@ resource "fastly_ngwaf_workspace_redaction" "r" {
 				t.Fatalf("blocked migration created migration.tf: %v", err)
 			}
 		})
+	}
+}
+
+// checkNGWAFUnsupported leaves a dynamic parent block to the ngwafRemovals
+// check, so every target with a nested unsupported field needs a removal
+// under the same parent.
+func TestNGWAFUnsupportedParentsAreCoveredByRemovals(t *testing.T) {
+	t.Parallel()
+	for target, fields := range ngwafUnsupported {
+		for _, field := range fields {
+			for _, parent := range field.parents {
+				covered := false
+				for _, removal := range ngwafRemovals[target] {
+					if len(removal.parents) > 0 && removal.parents[0] == parent {
+						covered = true
+					}
+				}
+				if !covered {
+					t.Errorf("%s: no removal rejects a dynamic %q block for %s", target, parent, field.name)
+				}
+			}
+		}
 	}
 }

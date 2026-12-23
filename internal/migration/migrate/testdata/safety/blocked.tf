@@ -22,6 +22,10 @@ resource "fastly_service_compute" "compute" {
 
   image_optimizer_default_settings {}
   logging_logentries {}
+  backend {
+    name            = "origin"
+    error_threshold = 2
+  }
 }
 
 resource "fastly_configstore" "store" {
