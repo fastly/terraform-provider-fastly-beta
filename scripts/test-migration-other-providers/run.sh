@@ -21,9 +21,11 @@ for cmd in go terraform jq cksum diff; do
 done
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/tf-migrate-otherprov.XXXXXX")"
 PROJECT="$WORK_DIR/project"
-# The Compute domain label is PREFIX, a pet name of up to 17 characters and
-# -compute; keep it well under the 63-character DNS label limit.
-PREFIX="tf-test-migother-$(date +%s)"
+# A random run ID keeps concurrent runs, and their cleanup sweeps, apart. The
+# Compute domain label is PREFIX, a pet name of up to 17 characters and
+# -compute: at most 51 characters, under the 63-character DNS label limit.
+RUN_ID="$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
+PREFIX="tf-test-migother-$RUN_ID"
 PHASE=build
 STARTED=false
 use_legacy() {

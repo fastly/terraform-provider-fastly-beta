@@ -295,14 +295,23 @@ terraform show -json "$WORK_DIR/migration.tfplan" > "$WORK_DIR/migration-plan.js
 # access_key is not schema-sensitive, so a moved state does not mark it. When
 # the configuration passes it through a sensitive variable, Terraform plans an
 # update that only adds that marking. Applying it makes no mutating API calls;
-# the trace audit below enforces that. Any other update, or an update that
-# changes a value, fails.
-if ! jq -e --arg target "$TARGET_ADDRESS" '
+# the trace audit below enforces that. Any other update, an update that changes
+# a value, or any other sensitivity change fails.
+ACCESS_KEY_SENSITIVITY_ONLY='
+def sensitive_paths: [paths(. == true)];
+def access_key_sensitivity_only:
+  .change.actions == ["update"] and .change.before == .change.after and
+  (.change.before_sensitive | sensitive_paths) as $before |
+  (.change.after_sensitive | sensitive_paths) as $after |
+  ($before - $after) == [] and ($after - $before) != [] and
+  all(($after - $before)[];
+      length == 4 and .[0] == "logging_s3" and (.[1] | type) == "number" and
+      .[2] == "authentication" and .[3] == "access_key");'
+if ! jq -e --arg target "$TARGET_ADDRESS" "$ACCESS_KEY_SENSITIVITY_ONLY"'
   [.resource_changes[]?
    | select(.mode=="managed" and (
        ((.change.actions != ["no-op"]) and
-        ((.change.actions != ["update"]) or (.address != $target) or
-         (.change.before != .change.after))) or
+        ((.address != $target) or (access_key_sensitivity_only | not))) or
        (.change.importing != null)
      ))] | length==0
 ' "$WORK_DIR/migration-plan.json" >/dev/null; then
@@ -322,12 +331,11 @@ if ! jq -e --arg target "$TARGET_ADDRESS" '
     ' "$WORK_DIR/migration-plan.json" >&2
     fail "Migration plan contains changes to Fastly resources; refusing to apply"
 fi
-jq -e --arg target "$TARGET_ADDRESS" --arg legacy "$LEGACY_ADDRESS" '
+jq -e --arg target "$TARGET_ADDRESS" --arg legacy "$LEGACY_ADDRESS" "$ACCESS_KEY_SENSITIVITY_ONLY"'
   [.resource_changes[]?
    | select(.address==$target
      and .previous_address==$legacy
-     and (.change.actions==["no-op"] or
-          (.change.actions==["update"] and .change.before==.change.after)))] | length==1
+     and (.change.actions==["no-op"] or access_key_sensitivity_only))] | length==1
 ' "$WORK_DIR/migration-plan.json" >/dev/null ||
     fail "Expected no-op cross-type service state move is missing"
 if jq -e '[.resource_changes[]? | select(.mode=="managed" and .change.actions==["update"])] | length>0' \

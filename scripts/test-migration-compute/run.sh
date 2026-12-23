@@ -59,6 +59,7 @@ LEGACY_ID=""
 LEGACY_LIFECYCLE_JSON=""
 ACL_ID=""
 LINK_ID=""
+LEGACY_ACTIVE_VERSION=""
 
 log_info()    { echo -e "${BLUE}[INFO]${NC} $*"; }
 log_success() { echo -e "${GREEN}[SUCCESS]${NC} $*"; }
@@ -72,7 +73,7 @@ api() {
 }
 
 use_legacy_provider() {
-    unset TF_CLI_CONFIG_FILE
+    unset TF_CLI_CONFIG_FILE FASTLY_DEBUG_MODE TF_LOG TF_LOG_PATH
     # The legacy provider reads FASTLY_API_KEY; the dual-model one reads FASTLY_API_TOKEN.
     export FASTLY_API_KEY="$FASTLY_API_TOKEN"
 }
@@ -85,6 +86,7 @@ use_ga_provider() {
 cleanup() {
     local exit_code=$?
     trap - EXIT INT TERM
+    unset FASTLY_DEBUG_MODE TF_LOG TF_LOG_PATH
     if [ $exit_code -ne 0 ]; then
         log_error "Script failed in phase '$PHASE' with exit code $exit_code"
         if [ -f "$PROJECT_DIR/terraform.tfstate" ]; then
@@ -209,10 +211,14 @@ output "acl_id" {
 HCL
 }
 
+active_version() {
+    api GET "/service/$1/version" | jq -er '[.[] | select(.active)] | .[0].number'
+}
+
 # Prints the link ID of every resource link on the active version that points to $2.
 active_link_ids() {
     local version
-    version="$(api GET "/service/$1/version" | jq -er '[.[] | select(.active)] | .[0].number')"
+    version="$(active_version "$1")"
     api GET "/service/$1/version/$version/resource" \
         | jq -r --arg acl "$2" '.[] | select(.resource_id == $acl) | .id'
 }
@@ -263,6 +269,7 @@ apply_legacy() {
         log_error "Active version does not link ACL $ACL_ID as $LINK_ID"
         exit 1
     fi
+    LEGACY_ACTIVE_VERSION="$(active_version "$LEGACY_ID")"
     log_success "Legacy service created: $LEGACY_ID (persisted schema 0), ACL $ACL_ID linked as $LINK_ID"
 }
 
@@ -444,6 +451,27 @@ plan_summary() {
         importing: (.change.importing != null)}] | sort_by(.address)' "$1"
 }
 
+provider_calls() {
+    grep -a -E -o 'http\.Request \(dump\): \\?"[A-Z]+ [^ ]+' "$1" |
+        sed -E 's/^.*"([A-Z]+ )/\1/' | sort -u || true
+}
+
+assert_no_fastly_writes() {
+    local calls unsafe
+    calls="$(provider_calls "$1")"
+    if ! grep -q -E '^(GET|HEAD) /service/' <<< "$calls"; then
+        log_error "No service GET/HEAD captured; provider HTTP audit was not active"
+        exit 1
+    fi
+    unsafe="$(awk '$1 !~ /^(GET|HEAD)$/ && $2 ~ /^\/(service|enabled-products|resources)\// {print}' <<< "$calls")"
+    if [ -n "$unsafe" ]; then
+        log_error "Provider made mutating service, product or resource API requests during migration:"
+        echo "$unsafe"
+        exit 1
+    fi
+    log_success "Provider trace has service reads but no mutating service, product or resource requests"
+}
+
 plan_and_apply_ga() {
     PHASE="ga-plan"
     log_step "Switching to the dual-model provider"
@@ -455,35 +483,13 @@ plan_and_apply_ga() {
     rm -f .terraform.lock.hcl
     terraform validate
 
+    local trace="$WORK_DIR/migration-provider-trace.log"
+    : > "$trace"
+    export FASTLY_DEBUG_MODE=true TF_LOG=TRACE TF_LOG_PATH="$trace"
+
     terraform plan -out="$WORK_DIR/migrate.plan" -input=false
     terraform show -json "$WORK_DIR/migrate.plan" > "$WORK_DIR/migrate.plan.json"
-
-    local unsafe
-    unsafe="$(jq -r '[.resource_changes[]?
-        | select(.change.actions | any(. == "create" or . == "delete"))
-        | "\(.address): \(.change.actions | join(","))"] | .[]' "$WORK_DIR/migrate.plan.json")"
-    if [ -n "$unsafe" ]; then
-        log_error "Plan recreates resources instead of moving them:"
-        echo "$unsafe"
-        exit 1
-    fi
-    local previous
-    previous="$(jq -r '.resource_changes[]? | select(.address=="fastly_service_compute_auto.demo") | .previous_address // empty' "$WORK_DIR/migrate.plan.json")"
-    if [ "$previous" != "fastly_service_compute.demo" ]; then
-        log_error "Plan did not move fastly_service_compute.demo (previous_address='$previous')"
-        exit 1
-    fi
-    jq -e '[.resource_changes[]? | select(.address == "fastly_acl.example"
-            and .previous_address == "fastly_compute_acl.example"
-            and .change.actions == ["no-op"])] | length == 1' "$WORK_DIR/migrate.plan.json" > /dev/null \
-        || { log_error "Plan must move fastly_compute_acl.example to fastly_acl.example without changes"; exit 1; }
-    # The link is a nested block, so recreating it would show as an update to the service rather than
-    # a create or delete.
-    jq -e '[.resource_changes[]? | select(.address == "fastly_service_compute_auto.demo")
-            | .change | select(.before.resource_link == .after.resource_link)] | length == 1' \
-        "$WORK_DIR/migrate.plan.json" > /dev/null \
-        || { log_error "Plan changes the service's resource_link"; exit 1; }
-    log_success "Plan moves the service and ACL without create, delete or replace, and keeps the link"
+    local plan_json="$WORK_DIR/migrate.plan.json"
 
     if [ "$MIGRATION_RESUME" = true ]; then
         # Stopped after saving the plan: discard it and plan again.
@@ -498,7 +504,27 @@ plan_and_apply_ga() {
             exit 1
         fi
         log_success "The new plan has the same moves and actions"
+        plan_json="$WORK_DIR/migrate-resumed.plan.json"
     fi
+
+    # Check the plan that is applied. A nested block such as resource_link
+    # changes as an update to the service, so only no-op is safe.
+    local unsafe
+    unsafe="$(jq -r '.resource_changes[]? | select(.mode == "managed" and .change.actions != ["no-op"])
+        | "\(.address): \(.change.actions | join(","))"' "$plan_json")"
+    if [ -n "$unsafe" ]; then
+        log_error "Migration plan changes resources instead of only moving them:"
+        echo "$unsafe"
+        exit 1
+    fi
+    jq -e '[.resource_changes[]? | select(.mode == "managed")
+            | select((.address == "fastly_service_compute_auto.demo"
+                      and .previous_address == "fastly_service_compute.demo")
+                  or (.address == "fastly_acl.example"
+                      and .previous_address == "fastly_compute_acl.example"))]
+           | length == 2' "$plan_json" > /dev/null \
+        || { log_error "Plan must move the service and the Compute ACL to their new addresses"; exit 1; }
+    log_success "Plan moves the service and ACL with no-op actions only"
 
     PHASE="ga-apply"
     terraform apply -input=false "$WORK_DIR/migrate.plan"
@@ -512,6 +538,8 @@ plan_and_apply_ga() {
         exit 1
     fi
     log_success "Final plan is a no-op"
+    unset FASTLY_DEBUG_MODE TF_LOG TF_LOG_PATH
+    assert_no_fastly_writes "$trace"
 
     local new_id
     new_id="$(service_id fastly_service_compute_auto.demo)"
@@ -520,6 +548,14 @@ plan_and_apply_ga() {
         exit 1
     fi
     log_success "Service ID preserved: $new_id"
+
+    local new_active
+    new_active="$(active_version "$LEGACY_ID")"
+    if [ "$new_active" != "$LEGACY_ACTIVE_VERSION" ]; then
+        log_error "Active version changed: $LEGACY_ACTIVE_VERSION -> $new_active"
+        exit 1
+    fi
+    log_success "Active version unchanged: $new_active"
 
     local new_acl_id
     new_acl_id="$(service_id fastly_acl.example)"
