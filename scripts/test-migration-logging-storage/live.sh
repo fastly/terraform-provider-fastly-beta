@@ -295,12 +295,14 @@ terraform show -json "$WORK_DIR/migration.tfplan" > "$WORK_DIR/migration-plan.js
 # access_key is not schema-sensitive, so a moved state does not mark it. When
 # the configuration passes it through a sensitive variable, Terraform plans an
 # update that only adds that marking. Applying it makes no mutating API calls;
-# the trace audit below enforces that. An update that changes a value fails.
-if ! jq -e '
+# the trace audit below enforces that. Any other update, or an update that
+# changes a value, fails.
+if ! jq -e --arg target "$TARGET_ADDRESS" '
   [.resource_changes[]?
    | select(.mode=="managed" and (
        ((.change.actions != ["no-op"]) and
-        ((.change.actions != ["update"]) or (.change.before != .change.after))) or
+        ((.change.actions != ["update"]) or (.address != $target) or
+         (.change.before != .change.after))) or
        (.change.importing != null)
      ))] | length==0
 ' "$WORK_DIR/migration-plan.json" >/dev/null; then
@@ -384,7 +386,7 @@ unset FASTLY_DEBUG_MODE TF_LOG TF_LOG_PATH
 
 PHASE=final
 info "S3 legacy/target credentials and shared endpoint state match exactly"
-info "Service ID and active version unchanged; zero managed-resource changes; final no-op"
+info "Service ID and active version unchanged; no managed-resource value changes; final no-op"
 info "Provider trace contains no mutating service/product API requests"
 info "SDKv2 $VERSION $FAMILY storage logging live migration PASSED"
 # Cleanup trap destroys the test-owned service. It may produce mutating API

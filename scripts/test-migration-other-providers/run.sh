@@ -21,7 +21,9 @@ for cmd in go terraform jq cksum diff; do
 done
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/tf-migrate-otherprov.XXXXXX")"
 PROJECT="$WORK_DIR/project"
-PREFIX="tf-test-migother-$$-$(date +%s)"
+# The Compute domain label is PREFIX, a pet name of up to 17 characters and
+# -compute; keep it well under the 63-character DNS label limit.
+PREFIX="tf-test-migother-$(date +%s)"
 PHASE=build
 STARTED=false
 use_legacy() {
