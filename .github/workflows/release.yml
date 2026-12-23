@@ -54,3 +54,34 @@ jobs:
         env:
           GPG_FINGERPRINT: ${{ steps.import_gpg.outputs.fingerprint }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # The release is still a draft here. Verify what was actually uploaded,
+      # so it is never published with broken fastly-tf-migrate archives.
+      - name: Download fastly-tf-migrate release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          release_id=$(gh api "repos/${GITHUB_REPOSITORY}/releases" --paginate \
+            --jq '.[] | select(.draft) | "\(.id) \(.tag_name)"' |
+            awk -v tag="$TAG" '$2 == tag { print $1; exit }')
+          if [ -z "$release_id" ]; then
+            echo "no draft release found for $TAG" >&2
+            exit 1
+          fi
+          mkdir release-assets
+          gh api "repos/${GITHUB_REPOSITORY}/releases/${release_id}/assets" --paginate \
+            --jq '.[] | "\(.id) \(.name)"' |
+            while read -r asset_id name; do
+              case "$name" in
+                fastly-tf-migrate_* | *_SHA256SUMS | *_SHA256SUMS.sig)
+                  gh api -H "Accept: application/octet-stream" \
+                    "repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}" > "release-assets/${name}"
+                  ;;
+              esac
+            done
+
+      - name: Verify fastly-tf-migrate release assets
+        env:
+          TAG: ${{ github.ref_name }}
+        run: scripts/verify-migrator-release.sh release-assets "${TAG#v}"

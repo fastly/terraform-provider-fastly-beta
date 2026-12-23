@@ -3,7 +3,8 @@ before:
   hooks:
     - go mod tidy
 builds:
-- env:
+- id: provider
+  env:
     - CGO_ENABLED=0
   mod_timestamp: '{{ .CommitTimestamp }}'
   flags:
@@ -18,9 +19,39 @@ builds:
     - amd64
     - arm64
   binary: '{{ .ProjectName }}_v{{ .Version }}'
+- id: fastly-tf-migrate
+  main: ./cmd/fastly-tf-migrate
+  env:
+    - CGO_ENABLED=0
+  mod_timestamp: '{{ .CommitTimestamp }}'
+  flags:
+    - -trimpath
+  ldflags:
+    - -s -w -X "github.com/fastly/terraform-provider-fastly-beta/internal/version.Version=v{{.Version}}"
+  goos:
+    - windows
+    - linux
+    - darwin
+  goarch:
+    - amd64
+    - arm64
+  binary: fastly-tf-migrate
 archives:
-- formats: [zip]
+- id: provider
+  ids: [provider]
+  formats: [zip]
   name_template: '{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}'
+# The Terraform Registry only ingests the provider zips; these archives ride
+# along in the same release and share its SHA256SUMS and signature.
+- id: fastly-tf-migrate
+  ids: [fastly-tf-migrate]
+  formats: [tar.gz]
+  format_overrides:
+    - goos: windows
+      formats: [zip]
+  name_template: 'fastly-tf-migrate_{{ .Version }}_{{ .Os }}_{{ .Arch }}'
+  files:
+    - LICENSE
 checksum:
   name_template: '{{ .ProjectName }}_{{ .Version }}_SHA256SUMS'
   algorithm: sha256

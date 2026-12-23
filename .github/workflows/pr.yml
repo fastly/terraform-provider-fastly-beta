@@ -97,6 +97,25 @@ jobs:
       - name: Test
         run: make test-unit
 
+  migrator:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Build fastly-tf-migrate
+        run: make build-migrator
+
+      - name: Test fastly-tf-migrate
+        run: make test-migrator
+
   docs:
     runs-on: ubuntu-24.04-arm
     steps:
@@ -144,4 +163,7 @@ jobs:
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           version: "~> 2"
-          args: build --skip=validate --clean --snapshot --config .goreleaser.pr.yml # snapshot is needed as local git has no tags
+          args: release --skip=validate,publish,sign --clean --snapshot --config .goreleaser.pr.yml # snapshot is needed as local git has no tags
+
+      - name: Verify fastly-tf-migrate archives
+        run: scripts/verify-migrator-release.sh dist "$(jq -r .version dist/metadata.json)"
