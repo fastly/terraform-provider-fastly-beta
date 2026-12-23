@@ -46,7 +46,9 @@ provider_installation {
 RC
 export TF_CLI_CONFIG_FILE="$work/legacy.rc" FASTLY_API_KEY="$FASTLY_API_TOKEN" CHECKPOINT_DISABLE=1 TF_VAR_service_name="$name"
 versions "= $sdk"
-cp "$fixtures/traffic/cdn_containers/legacy.tf" service.tf
+# The shared fixture's example.com domain cannot be claimed by the test account.
+sed 's/^\( *name *= *\"[^\"]*\)\.example\.com\"$/\1.fastly-example.com\"/' \
+    "$fixtures/traffic/cdn_containers/legacy.tf" >service.tf
 sed "s/manage_items = true/manage_items = $mode/; /manage_items = omitted/d" "$fixtures/dictionary_items/managed.tf" >entries.tf
 terraform init -input=false
 terraform apply -input=false -auto-approve -target=fastly_service_vcl.demo >"$work/setup.log"

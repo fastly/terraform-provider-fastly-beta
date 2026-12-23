@@ -105,7 +105,7 @@ resource "$resource_type" "demo" {
   force_destroy = true
 
   domain {
-    name = "$PREFIX.example.com"
+    name = "$PREFIX.fastly-example.com"
   }
 
   backend {

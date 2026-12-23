@@ -238,7 +238,7 @@ resource "fastly_service_vcl" "demo" {
   force_destroy = true
 
   domain {
-    name = "$SERVICE_NAME.example.com"
+    name = "$SERVICE_NAME.fastly-example.com"
   }
 
   backend {

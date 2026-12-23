@@ -28,7 +28,16 @@ KEEP_WORK_DIR="${KEEP_WORK_DIR:-}"
 VCL_MIGRATION_SCENARIO="${VCL_MIGRATION_SCENARIO:-basic}"
 # Adds http3 = true to the settings scenario; needs the HTTP/3 entitlement.
 VCL_MIGRATION_HTTP3="${VCL_MIGRATION_HTTP3:-}"
+# true re-runs the migrator after --write and replans before apply, as a
+# customer resuming an interrupted migration would.
+MIGRATION_RESUME="${MIGRATION_RESUME:-false}"
+# true first runs the migrator against the live project with unsupported
+# services added, then removes them and migrates normally.
+MIGRATION_BLOCKED="${MIGRATION_BLOCKED:-false}"
 TRAFFIC_FIXTURE="$REPO_ROOT/internal/migration/migrate/testdata/traffic/multi_block/legacy.tf"
+# Shared unit-test fixtures use example.com service domains, which the test
+# account cannot claim; rewrite them to fastly-example.com on copy.
+TEST_DOMAIN_SED='s/^\( *name *= *\"[^\"]*\)\.example\.com\"$/\1.fastly-example.com\"/'
 
 PHASE="setup"
 PROJECT_DIR="$WORK_DIR/project"
@@ -94,6 +103,10 @@ check_prerequisites() {
         basic|traffic|snippets|rate_limiter|cdn_containers|settings|settings_defaults|iam) ;;
         *) fail "VCL_MIGRATION_SCENARIO must be basic, traffic, snippets, rate_limiter, cdn_containers, settings, settings_defaults or iam" ;;
     esac
+    [[ "$MIGRATION_RESUME" == true || "$MIGRATION_RESUME" == false ]] ||
+        fail "MIGRATION_RESUME must be true or false"
+    [[ "$MIGRATION_BLOCKED" == true || "$MIGRATION_BLOCKED" == false ]] ||
+        fail "MIGRATION_BLOCKED must be true or false"
     local cmd
     for cmd in terraform go jq curl cksum; do
         command -v "$cmd" >/dev/null 2>&1 || fail "Missing prerequisite: $cmd"
@@ -142,20 +155,20 @@ provider "fastly" {}
 
 EOF
     if [[ "$VCL_MIGRATION_SCENARIO" == cdn_containers ]]; then
-        cat "$REPO_ROOT/internal/migration/migrate/testdata/traffic/cdn_containers/legacy.tf" >> "$PROJECT_DIR/main.tf"
+        sed "$TEST_DOMAIN_SED" "$REPO_ROOT/internal/migration/migrate/testdata/traffic/cdn_containers/legacy.tf" >> "$PROJECT_DIR/main.tf"
         export TF_VAR_service_name="$SERVICE_NAME"
         return
     fi
     if [[ "$VCL_MIGRATION_SCENARIO" == snippets ]]; then
         local fixture="$REPO_ROOT/internal/migration/migrate/testdata/snippets"
-        cat "$fixture/legacy/main.tf" >> "$PROJECT_DIR/main.tf"
+        sed "$TEST_DOMAIN_SED" "$fixture/legacy/main.tf" >> "$PROJECT_DIR/main.tf"
         cp "$fixture/legacy/content.tf" "$PROJECT_DIR/"
         cp -R "$fixture/vcl" "$PROJECT_DIR/"
         export TF_VAR_service_name="$SERVICE_NAME"
         return
     fi
     if [[ "$VCL_MIGRATION_SCENARIO" == rate_limiter ]]; then
-        sed "s/rate-limit-migration/$SERVICE_NAME/g" \
+        sed -e "s/rate-limit-migration/$SERVICE_NAME/g" -e "$TEST_DOMAIN_SED" \
             "$REPO_ROOT/internal/migration/migrate/testdata/rate_limiter/response/legacy.tf" >> "$PROJECT_DIR/main.tf"
         return
     fi
@@ -171,7 +184,7 @@ resource "fastly_service_vcl" "demo" {
   force_destroy = true
 
   domain {
-    name = "$SERVICE_NAME.example.com"
+    name = "$SERVICE_NAME.fastly-example.com"
   }
 
   backend {
@@ -194,7 +207,7 @@ EOF
     if [[ "$VCL_MIGRATION_SCENARIO" == traffic ]]; then
         sed -e 's/^resource "fastly_service_vcl" "traffic"/resource "fastly_service_vcl" "demo"/' \
             -e "s/\"traffic-migration\"/\"$SERVICE_NAME\"/" \
-            -e "s/\"traffic\\.example\\.com\"/\"$SERVICE_NAME.example.com\"/" \
+            -e "s/\"traffic\\.example\\.com\"/\"$SERVICE_NAME.fastly-example.com\"/" \
             "$TRAFFIC_FIXTURE" >> "$PROJECT_DIR/main.tf"
         grep -Fq 'resource "fastly_service_vcl" "demo"' "$PROJECT_DIR/main.tf" ||
             fail "Traffic fixture could not be rendered"
@@ -211,7 +224,7 @@ resource "fastly_service_vcl" "demo" {
   stale_if_error_ttl = 43200
 
   domain {
-    name    = "$SERVICE_NAME.example.com"
+    name    = "$SERVICE_NAME.fastly-example.com"
     comment = "VCL migration E2E test"
   }
 
@@ -261,7 +274,7 @@ resource "fastly_service_vcl" "demo" {
   $http3_attr
 
   domain {
-    name    = "$SERVICE_NAME.example.com"
+    name    = "$SERVICE_NAME.fastly-example.com"
     comment = "VCL migration E2E test"
   }
 
@@ -297,7 +310,7 @@ resource "fastly_service_vcl" "demo" {
   force_destroy = true
 
   domain {
-    name    = "$SERVICE_NAME.example.com"
+    name    = "$SERVICE_NAME.fastly-example.com"
     comment = "VCL migration E2E test"
   }
 
@@ -464,6 +477,67 @@ snapshot_live_service() {
     mv -- "$destination.tmp" "$destination"
 }
 
+project_snapshot() {
+    (cd "$PROJECT_DIR" && find . -path ./.terraform -prune -o -type f -print | LC_ALL=C sort | xargs cksum)
+}
+
+backup_snapshot() {
+    [[ ! -d "$BACKUP_ROOT" ]] || (cd "$BACKUP_ROOT" && find . -print | LC_ALL=C sort)
+}
+
+expect_blocked_run() {
+    local code=0 rule
+    "$MIGRATOR" "$@" > "$WORK_DIR/blocked.out" 2>&1 || code=$?
+    [[ "$code" == 3 ]] || { cat "$WORK_DIR/blocked.out" >&2; fail "fastly-tf-migrate $1 exited $code, want 3 (blocked)"; }
+    grep -Eq '(Status|Migration (dry-run|write)): BLOCKED' "$WORK_DIR/blocked.out" ||
+        fail "fastly-tf-migrate $* did not report BLOCKED"
+    for rule in cdn-attr-stage-true cdn-attr-activate-false; do
+        grep -Fq "[$rule]" "$WORK_DIR/blocked.out" ||
+            fail "fastly-tf-migrate $* did not report $rule"
+    done
+}
+
+# A blocked migration must leave a live project exactly as it was: no HCL,
+# lock file, state or backup changes. The unsupported services exist only in
+# configuration and are never applied.
+expect_blocked_live_project() {
+    PHASE="migrate-blocked"
+    cd "$PROJECT_DIR"
+    [[ -f terraform.tfstate && -f .terraform.lock.hcl ]] ||
+        fail "Blocked-migration check needs the applied legacy project"
+    cat > blocked_stage.tf <<EOF
+resource "fastly_service_vcl" "blocked_stage" {
+  name  = "$SERVICE_NAME-blocked-stage"
+  stage = true
+  domain {
+    name = "$SERVICE_NAME-blocked-stage.fastly-example.com"
+  }
+}
+EOF
+    cat > blocked_activate.tf <<EOF
+resource "fastly_service_vcl" "blocked_activate" {
+  name     = "$SERVICE_NAME-blocked-activate"
+  activate = false
+  domain {
+    name = "$SERVICE_NAME-blocked-activate.fastly-example.com"
+  }
+}
+EOF
+    local files backups
+    files="$(project_snapshot)"
+    backups="$(backup_snapshot)"
+    expect_blocked_run analyze .
+    expect_blocked_run migrate --dry-run .
+    expect_blocked_run migrate --write --backup-dir "$BACKUP_ROOT" .
+    [[ "$files" == "$(project_snapshot)" ]] ||
+        fail "Blocked migration changed project files, the lock file or state"
+    [[ "$backups" == "$(backup_snapshot)" ]] ||
+        fail "Blocked migration wrote a backup or left a migration lock"
+    [[ ! -e migration.tf ]] || fail "Blocked migration created migration.tf"
+    rm -f -- blocked_stage.tf blocked_activate.tf
+    info "Blocked migration left HCL, lock file, state and backups unchanged"
+}
+
 run_migrator() {
     PHASE="migrate"
     cd "$PROJECT_DIR"
@@ -523,6 +597,39 @@ run_migrator() {
     [[ -n "$(find "$BACKUP_ROOT" -type f -name manifest.json -print -quit)" ]] ||
         fail "Migration recovery manifest was not created"
     info "Wrote migrated HCL with a recovery backup"
+}
+
+manifest_count() {
+    find "$BACKUP_ROOT" -type f -name manifest.json | wc -l | tr -d ' '
+}
+
+# Stopped after --write, before any Terraform run: the state still holds the
+# legacy address. Re-running every migrator step must change nothing.
+resume_after_write() {
+    PHASE="resume-after-write"
+    cd "$PROJECT_DIR"
+    local files manifests
+    files="$(cksum main.tf migration.tf)"
+    manifests="$(manifest_count)"
+    "$MIGRATOR" analyze . > "$WORK_DIR/analyze-resume.txt"
+    "$MIGRATOR" migrate --dry-run . > "$WORK_DIR/dry-run-resume.txt"
+    grep -Fxq 'Resources to move: 0' "$WORK_DIR/dry-run-resume.txt" ||
+        fail "Resumed dry-run proposes another state move"
+    grep -Fxq 'Files to change: 0' "$WORK_DIR/dry-run-resume.txt" ||
+        fail "Resumed dry-run proposes further HCL changes"
+    "$MIGRATOR" migrate --write --backup-dir "$BACKUP_ROOT" . > "$WORK_DIR/write-resume.txt"
+    grep -Fq 'Migration complete: no changes necessary.' "$WORK_DIR/write-resume.txt" ||
+        fail "Resumed migrate --write was not a no-op"
+    [[ "$files" == "$(cksum main.tf migration.tf)" ]] ||
+        fail "Resumed migrate --write modified the migrated configuration"
+    [[ "$manifests" == "$(manifest_count)" ]] ||
+        fail "Resumed migrate --write created another recovery backup"
+    info "Resumed after --write: analyze, dry-run and write are no-ops"
+}
+
+plan_summary() {
+    jq -S '[.resource_changes[]? | {address, previous_address, actions: .change.actions,
+        importing: (.change.importing != null)}] | sort_by(.address)' "$1"
 }
 
 # Parse go-fastly HTTP dumps from the Terraform provider's debug trace.
@@ -640,6 +747,19 @@ plan_apply_and_verify() {
     fi
     info "Migration plan: VCL state move, zero imports, no infrastructure changes"
 
+    if [[ "$MIGRATION_RESUME" == true ]]; then
+        # Stopped after saving the plan: discard it and plan again.
+        PHASE="resume-replan"
+        plan_summary "$WORK_DIR/migration-plan.json" > "$WORK_DIR/plan-summary.json"
+        rm -f -- "$WORK_DIR/migration.tfplan"
+        terraform plan -input=false -out="$WORK_DIR/migration.tfplan"
+        terraform show -json "$WORK_DIR/migration.tfplan" > "$WORK_DIR/migration-plan-resumed.json"
+        plan_summary "$WORK_DIR/migration-plan-resumed.json" |
+            diff -u "$WORK_DIR/plan-summary.json" - ||
+            fail "Replanning after an interruption changed the planned moves or actions"
+        info "Resumed after a discarded plan: the new plan has the same moves and actions"
+    fi
+
     PHASE="new-apply"
     terraform apply -input=false "$WORK_DIR/migration.tfplan"
 
@@ -711,7 +831,9 @@ main() {
     apply_legacy
     snapshot_live_service "$WORK_DIR/service-before.json" seed
 
+    [[ "$MIGRATION_BLOCKED" == false ]] || expect_blocked_live_project
     run_migrator
+    [[ "$MIGRATION_RESUME" == false ]] || resume_after_write
     plan_apply_and_verify
 
     PHASE="verify-live"
@@ -732,7 +854,7 @@ main() {
     PHASE="destroy"
     cd "$PROJECT_DIR"
     terraform destroy -auto-approve -input=false
-    info "VCL -> CDN Auto state-migration acceptance test PASSED"
+    info "VCL -> CDN Auto state-migration acceptance test PASSED$([[ "$MIGRATION_RESUME" == false ]] || echo " (resumed)")$([[ "$MIGRATION_BLOCKED" == false ]] || echo " (after a blocked attempt)")"
 }
 
 main "$@"

@@ -17,6 +17,14 @@
 #      still link the original ACL under the original link ID
 #   8. terraform destroy
 #
+# MIGRATION_RESUME=true also resumes an interrupted migration twice: it
+# re-runs every migrator step after --write, then discards the saved plan and
+# plans again before applying.
+#
+# MIGRATION_BLOCKED=true first runs the migrator against the live project with
+# unsupported services added, requires it to refuse without changing HCL, the
+# lock file, state or backups, then removes them and migrates normally.
+#
 # Requires FASTLY_API_TOKEN. Creates a real service and Compute ACL; both are
 # destroyed at the end, or deleted through the API if the run fails.
 
@@ -44,11 +52,14 @@ API_BASE="${FASTLY_API_URL:-https://api.fastly.com}"
 LEGACY_PROVIDER_VERSION="${LEGACY_PROVIDER_VERSION:-9.5.0}"
 PROJECT_DIR="$WORK_DIR/project"
 KEEP_WORK_DIR="${KEEP_WORK_DIR:-}"
+MIGRATION_RESUME="${MIGRATION_RESUME:-false}"
+MIGRATION_BLOCKED="${MIGRATION_BLOCKED:-false}"
 PHASE="setup"
 LEGACY_ID=""
 LEGACY_LIFECYCLE_JSON=""
 ACL_ID=""
 LINK_ID=""
+LEGACY_ACTIVE_VERSION=""
 
 log_info()    { echo -e "${BLUE}[INFO]${NC} $*"; }
 log_success() { echo -e "${GREEN}[SUCCESS]${NC} $*"; }
@@ -62,7 +73,7 @@ api() {
 }
 
 use_legacy_provider() {
-    unset TF_CLI_CONFIG_FILE
+    unset TF_CLI_CONFIG_FILE FASTLY_DEBUG_MODE TF_LOG TF_LOG_PATH
     # The legacy provider reads FASTLY_API_KEY; the dual-model one reads FASTLY_API_TOKEN.
     export FASTLY_API_KEY="$FASTLY_API_TOKEN"
 }
@@ -75,6 +86,7 @@ use_ga_provider() {
 cleanup() {
     local exit_code=$?
     trap - EXIT INT TERM
+    unset FASTLY_DEBUG_MODE TF_LOG TF_LOG_PATH
     if [ $exit_code -ne 0 ]; then
         log_error "Script failed in phase '$PHASE' with exit code $exit_code"
         if [ -f "$PROJECT_DIR/terraform.tfstate" ]; then
@@ -101,6 +113,14 @@ check_prerequisites() {
     PHASE="prerequisites"
     if [ -z "${FASTLY_API_TOKEN:-}" ]; then
         log_error "FASTLY_API_TOKEN is not set"
+        exit 1
+    fi
+    if [ "$MIGRATION_RESUME" != true ] && [ "$MIGRATION_RESUME" != false ]; then
+        log_error "MIGRATION_RESUME must be true or false"
+        exit 1
+    fi
+    if [ "$MIGRATION_BLOCKED" != true ] && [ "$MIGRATION_BLOCKED" != false ]; then
+        log_error "MIGRATION_BLOCKED must be true or false"
         exit 1
     fi
     local cmd
@@ -165,7 +185,7 @@ resource "fastly_service_compute" "demo" {
   force_destroy = true
 
   domain {
-    name = "$SERVICE_NAME.example.com"
+    name = "$SERVICE_NAME.fastly-example.com"
   }
 
   backend {
@@ -191,10 +211,14 @@ output "acl_id" {
 HCL
 }
 
+active_version() {
+    api GET "/service/$1/version" | jq -er '[.[] | select(.active)] | .[0].number'
+}
+
 # Prints the link ID of every resource link on the active version that points to $2.
 active_link_ids() {
     local version
-    version="$(api GET "/service/$1/version" | jq -er '[.[] | select(.active)] | .[0].number')"
+    version="$(active_version "$1")"
     api GET "/service/$1/version/$version/resource" \
         | jq -r --arg acl "$2" '.[] | select(.resource_id == $acl) | .id'
 }
@@ -245,7 +269,89 @@ apply_legacy() {
         log_error "Active version does not link ACL $ACL_ID as $LINK_ID"
         exit 1
     fi
+    LEGACY_ACTIVE_VERSION="$(active_version "$LEGACY_ID")"
     log_success "Legacy service created: $LEGACY_ID (persisted schema 0), ACL $ACL_ID linked as $LINK_ID"
+}
+
+project_snapshot() {
+    (cd "$PROJECT_DIR" && find . -path ./.terraform -prune -o -type f -print | LC_ALL=C sort | xargs cksum)
+}
+
+backup_snapshot() {
+    if [ -d "$BACKUP_DIR" ]; then
+        (cd "$BACKUP_DIR" && find . -print | LC_ALL=C sort)
+    fi
+}
+
+expect_blocked_run() {
+    local code=0 rule
+    "$MIGRATOR" "$@" > "$WORK_DIR/blocked-live.out" 2>&1 || code=$?
+    if [ "$code" -ne 3 ]; then
+        log_error "fastly-tf-migrate $* exited $code, want 3 (blocked)"
+        cat "$WORK_DIR/blocked-live.out"
+        exit 1
+    fi
+    if ! grep -Eq '(Status|Migration (dry-run|write)): BLOCKED' "$WORK_DIR/blocked-live.out"; then
+        log_error "fastly-tf-migrate $* did not report BLOCKED"
+        exit 1
+    fi
+    for rule in compute-attr-stage-true compute-attr-activate-false; do
+        if ! grep -Fq "[$rule]" "$WORK_DIR/blocked-live.out"; then
+            log_error "fastly-tf-migrate $* did not report $rule"
+            exit 1
+        fi
+    done
+}
+
+# A blocked migration must leave a live project exactly as it was: no HCL,
+# lock file, state or backup changes. The unsupported services exist only in
+# configuration and are never applied.
+expect_blocked_live_project() {
+    PHASE="migrate-blocked-live"
+    log_step "Migrator must refuse a live project with unsupported services"
+    cd "$PROJECT_DIR"
+    if [ ! -f terraform.tfstate ] || [ ! -f .terraform.lock.hcl ]; then
+        log_error "Blocked-migration check needs the applied legacy project"
+        exit 1
+    fi
+    cat > blocked_stage.tf << HCL
+resource "fastly_service_compute" "blocked_stage" {
+  name  = "$SERVICE_NAME-blocked-stage"
+  stage = true
+  domain {
+    name = "$SERVICE_NAME-blocked-stage.fastly-example.com"
+  }
+}
+HCL
+    cat > blocked_activate.tf << HCL
+resource "fastly_service_compute" "blocked_activate" {
+  name     = "$SERVICE_NAME-blocked-activate"
+  activate = false
+  domain {
+    name = "$SERVICE_NAME-blocked-activate.fastly-example.com"
+  }
+}
+HCL
+    local files backups
+    files="$(project_snapshot)"
+    backups="$(backup_snapshot)"
+    expect_blocked_run analyze .
+    expect_blocked_run migrate --dry-run .
+    expect_blocked_run migrate --write --backup-dir "$BACKUP_DIR" .
+    if [ "$files" != "$(project_snapshot)" ]; then
+        log_error "Blocked migration changed project files, the lock file or state"
+        exit 1
+    fi
+    if [ "$backups" != "$(backup_snapshot)" ]; then
+        log_error "Blocked migration wrote a backup or left a migration lock"
+        exit 1
+    fi
+    if [ -e migration.tf ]; then
+        log_error "Blocked migration created migration.tf"
+        exit 1
+    fi
+    rm -f -- blocked_stage.tf blocked_activate.tf
+    log_success "Blocked migration left HCL, lock file, state and backups unchanged"
 }
 
 run_migrator() {
@@ -302,6 +408,70 @@ run_migrator() {
     log_success "Migration written"
 }
 
+manifest_count() {
+    find "$BACKUP_DIR" -type f -name manifest.json | wc -l | tr -d ' '
+}
+
+# Stopped after --write, before any Terraform run: the state still holds the
+# legacy addresses. Re-running every migrator step must change nothing.
+resume_after_write() {
+    PHASE="resume-after-write"
+    log_step "Resuming after migrate --write"
+    cd "$PROJECT_DIR"
+    local files manifests
+    files="$(cksum main.tf migration.tf)"
+    manifests="$(manifest_count)"
+    "$MIGRATOR" analyze . > "$WORK_DIR/analyze-resume.txt"
+    "$MIGRATOR" migrate --dry-run . > "$WORK_DIR/dry-run-resume.txt"
+    if ! grep -Fxq 'Resources to move: 0' "$WORK_DIR/dry-run-resume.txt" \
+        || ! grep -Fxq 'Files to change: 0' "$WORK_DIR/dry-run-resume.txt"; then
+        log_error "Resumed dry-run proposes further moves or HCL changes"
+        cat "$WORK_DIR/dry-run-resume.txt"
+        exit 1
+    fi
+    "$MIGRATOR" migrate --write --backup-dir "$BACKUP_DIR" . > "$WORK_DIR/write-resume.txt"
+    if ! grep -Fq 'Migration complete: no changes necessary.' "$WORK_DIR/write-resume.txt"; then
+        log_error "Resumed migrate --write was not a no-op"
+        cat "$WORK_DIR/write-resume.txt"
+        exit 1
+    fi
+    if [ "$files" != "$(cksum main.tf migration.tf)" ]; then
+        log_error "Resumed migrate --write modified the migrated configuration"
+        exit 1
+    fi
+    if [ "$manifests" != "$(manifest_count)" ]; then
+        log_error "Resumed migrate --write created another recovery backup"
+        exit 1
+    fi
+    log_success "Resumed after --write: analyze, dry-run and write are no-ops"
+}
+
+plan_summary() {
+    jq -S '[.resource_changes[]? | {address, previous_address, actions: .change.actions,
+        importing: (.change.importing != null)}] | sort_by(.address)' "$1"
+}
+
+provider_calls() {
+    grep -a -E -o 'http\.Request \(dump\): \\?"[A-Z]+ [^ ]+' "$1" |
+        sed -E 's/^.*"([A-Z]+ )/\1/' | sort -u || true
+}
+
+assert_no_fastly_writes() {
+    local calls unsafe
+    calls="$(provider_calls "$1")"
+    if ! grep -q -E '^(GET|HEAD) /service/' <<< "$calls"; then
+        log_error "No service GET/HEAD captured; provider HTTP audit was not active"
+        exit 1
+    fi
+    unsafe="$(awk '$1 !~ /^(GET|HEAD)$/ && $2 ~ /^\/(service|enabled-products|resources)\// {print}' <<< "$calls")"
+    if [ -n "$unsafe" ]; then
+        log_error "Provider made mutating service, product or resource API requests during migration:"
+        echo "$unsafe"
+        exit 1
+    fi
+    log_success "Provider trace has service reads but no mutating service, product or resource requests"
+}
+
 plan_and_apply_ga() {
     PHASE="ga-plan"
     log_step "Switching to the dual-model provider"
@@ -313,35 +483,48 @@ plan_and_apply_ga() {
     rm -f .terraform.lock.hcl
     terraform validate
 
+    local trace="$WORK_DIR/migration-provider-trace.log"
+    : > "$trace"
+    export FASTLY_DEBUG_MODE=true TF_LOG=TRACE TF_LOG_PATH="$trace"
+
     terraform plan -out="$WORK_DIR/migrate.plan" -input=false
     terraform show -json "$WORK_DIR/migrate.plan" > "$WORK_DIR/migrate.plan.json"
+    local plan_json="$WORK_DIR/migrate.plan.json"
 
+    if [ "$MIGRATION_RESUME" = true ]; then
+        # Stopped after saving the plan: discard it and plan again.
+        PHASE="resume-replan"
+        log_step "Resuming after a discarded plan"
+        plan_summary "$WORK_DIR/migrate.plan.json" > "$WORK_DIR/plan-summary.json"
+        rm -f -- "$WORK_DIR/migrate.plan"
+        terraform plan -out="$WORK_DIR/migrate.plan" -input=false
+        terraform show -json "$WORK_DIR/migrate.plan" > "$WORK_DIR/migrate-resumed.plan.json"
+        if ! plan_summary "$WORK_DIR/migrate-resumed.plan.json" | diff -u "$WORK_DIR/plan-summary.json" -; then
+            log_error "Replanning after an interruption changed the planned moves or actions"
+            exit 1
+        fi
+        log_success "The new plan has the same moves and actions"
+        plan_json="$WORK_DIR/migrate-resumed.plan.json"
+    fi
+
+    # Check the plan that is applied. A nested block such as resource_link
+    # changes as an update to the service, so only no-op is safe.
     local unsafe
-    unsafe="$(jq -r '[.resource_changes[]?
-        | select(.change.actions | any(. == "create" or . == "delete"))
-        | "\(.address): \(.change.actions | join(","))"] | .[]' "$WORK_DIR/migrate.plan.json")"
+    unsafe="$(jq -r '.resource_changes[]? | select(.mode == "managed" and .change.actions != ["no-op"])
+        | "\(.address): \(.change.actions | join(","))"' "$plan_json")"
     if [ -n "$unsafe" ]; then
-        log_error "Plan recreates resources instead of moving them:"
+        log_error "Migration plan changes resources instead of only moving them:"
         echo "$unsafe"
         exit 1
     fi
-    local previous
-    previous="$(jq -r '.resource_changes[]? | select(.address=="fastly_service_compute_auto.demo") | .previous_address // empty' "$WORK_DIR/migrate.plan.json")"
-    if [ "$previous" != "fastly_service_compute.demo" ]; then
-        log_error "Plan did not move fastly_service_compute.demo (previous_address='$previous')"
-        exit 1
-    fi
-    jq -e '[.resource_changes[]? | select(.address == "fastly_acl.example"
-            and .previous_address == "fastly_compute_acl.example"
-            and .change.actions == ["no-op"])] | length == 1' "$WORK_DIR/migrate.plan.json" > /dev/null \
-        || { log_error "Plan must move fastly_compute_acl.example to fastly_acl.example without changes"; exit 1; }
-    # The link is a nested block, so recreating it would show as an update to the service rather than
-    # a create or delete.
-    jq -e '[.resource_changes[]? | select(.address == "fastly_service_compute_auto.demo")
-            | .change | select(.before.resource_link == .after.resource_link)] | length == 1' \
-        "$WORK_DIR/migrate.plan.json" > /dev/null \
-        || { log_error "Plan changes the service's resource_link"; exit 1; }
-    log_success "Plan moves the service and ACL without create, delete or replace, and keeps the link"
+    jq -e '[.resource_changes[]? | select(.mode == "managed")
+            | select((.address == "fastly_service_compute_auto.demo"
+                      and .previous_address == "fastly_service_compute.demo")
+                  or (.address == "fastly_acl.example"
+                      and .previous_address == "fastly_compute_acl.example"))]
+           | length == 2' "$plan_json" > /dev/null \
+        || { log_error "Plan must move the service and the Compute ACL to their new addresses"; exit 1; }
+    log_success "Plan moves the service and ACL with no-op actions only"
 
     PHASE="ga-apply"
     terraform apply -input=false "$WORK_DIR/migrate.plan"
@@ -355,6 +538,8 @@ plan_and_apply_ga() {
         exit 1
     fi
     log_success "Final plan is a no-op"
+    unset FASTLY_DEBUG_MODE TF_LOG TF_LOG_PATH
+    assert_no_fastly_writes "$trace"
 
     local new_id
     new_id="$(service_id fastly_service_compute_auto.demo)"
@@ -363,6 +548,14 @@ plan_and_apply_ga() {
         exit 1
     fi
     log_success "Service ID preserved: $new_id"
+
+    local new_active
+    new_active="$(active_version "$LEGACY_ID")"
+    if [ "$new_active" != "$LEGACY_ACTIVE_VERSION" ]; then
+        log_error "Active version changed: $LEGACY_ACTIVE_VERSION -> $new_active"
+        exit 1
+    fi
+    log_success "Active version unchanged: $new_active"
 
     local new_acl_id
     new_acl_id="$(service_id fastly_acl.example)"
@@ -438,7 +631,13 @@ main() {
     expect_activate_false_blocked
     write_legacy_config
     apply_legacy
+    if [ "$MIGRATION_BLOCKED" = true ]; then
+        expect_blocked_live_project
+    fi
     run_migrator
+    if [ "$MIGRATION_RESUME" = true ]; then
+        resume_after_write
+    fi
     plan_and_apply_ga
 
     PHASE="destroy"

@@ -292,10 +292,27 @@ TRACE="$WORK_DIR/provider-trace.log"
 export FASTLY_DEBUG_MODE=true TF_LOG=TRACE TF_LOG_PATH="$TRACE"
 quiet target-plan terraform plan -input=false -out="$WORK_DIR/migration.tfplan"
 terraform show -json "$WORK_DIR/migration.tfplan" > "$WORK_DIR/migration-plan.json"
-if ! jq -e '
+# access_key is not schema-sensitive, so a moved state does not mark it. When
+# the configuration passes it through a sensitive variable, Terraform plans an
+# update that only adds that marking. Applying it makes no mutating API calls;
+# the trace audit below enforces that. Any other update, an update that changes
+# a value, or any other sensitivity change fails.
+ACCESS_KEY_SENSITIVITY_ONLY='
+def sensitive_paths: [paths(. == true)];
+def access_key_sensitivity_only:
+  .change.actions == ["update"] and .change.before == .change.after and
+  (.change.before_sensitive | sensitive_paths) as $before |
+  (.change.after_sensitive | sensitive_paths) as $after |
+  ($before - $after) == [] and ($after - $before) != [] and
+  all(($after - $before)[];
+      length == 4 and .[0] == "logging_s3" and (.[1] | type) == "number" and
+      .[2] == "authentication" and .[3] == "access_key");'
+if ! jq -e --arg target "$TARGET_ADDRESS" "$ACCESS_KEY_SENSITIVITY_ONLY"'
   [.resource_changes[]?
    | select(.mode=="managed" and (
-       (.change.actions != ["no-op"]) or (.change.importing != null)
+       ((.change.actions != ["no-op"]) and
+        ((.address != $target) or (access_key_sensitivity_only | not))) or
+       (.change.importing != null)
      ))] | length==0
 ' "$WORK_DIR/migration-plan.json" >/dev/null; then
     # Report paths and actions only. Terraform plan JSON can contain plaintext
@@ -314,18 +331,23 @@ if ! jq -e '
     ' "$WORK_DIR/migration-plan.json" >&2
     fail "Migration plan contains changes to Fastly resources; refusing to apply"
 fi
-jq -e --arg target "$TARGET_ADDRESS" --arg legacy "$LEGACY_ADDRESS" '
+jq -e --arg target "$TARGET_ADDRESS" --arg legacy "$LEGACY_ADDRESS" "$ACCESS_KEY_SENSITIVITY_ONLY"'
   [.resource_changes[]?
    | select(.address==$target
      and .previous_address==$legacy
-     and .change.actions==["no-op"])] | length==1
+     and (.change.actions==["no-op"] or access_key_sensitivity_only))] | length==1
 ' "$WORK_DIR/migration-plan.json" >/dev/null ||
     fail "Expected no-op cross-type service state move is missing"
-info "Migration plan has zero managed-resource actions"
+if jq -e '[.resource_changes[]? | select(.mode=="managed" and .change.actions==["update"])] | length>0' \
+    "$WORK_DIR/migration-plan.json" >/dev/null; then
+    info "Migration plan has a sensitivity-only update and no value changes (expected for sensitive variable inputs)"
+else
+    info "Migration plan has zero managed-resource actions"
+fi
 
-# Applying an approved no-op move persists the resource address in state.
-# The saved plan contains no infrastructure changes; never apply a plan with
-# create/update/delete/replace/import actions.
+# Applying an approved move persists the resource address in state. The saved
+# plan changes no values; never apply a plan with create/delete/replace/import
+# actions or with an update that changes a value.
 PHASE=target-apply
 quiet target-apply terraform apply -input=false "$WORK_DIR/migration.tfplan"
 PHASE=target-no-op
@@ -372,7 +394,7 @@ unset FASTLY_DEBUG_MODE TF_LOG TF_LOG_PATH
 
 PHASE=final
 info "S3 legacy/target credentials and shared endpoint state match exactly"
-info "Service ID and active version unchanged; zero managed-resource changes; final no-op"
+info "Service ID and active version unchanged; no managed-resource value changes; final no-op"
 info "Provider trace contains no mutating service/product API requests"
 info "SDKv2 $VERSION $FAMILY storage logging live migration PASSED"
 # Cleanup trap destroys the test-owned service. It may produce mutating API
