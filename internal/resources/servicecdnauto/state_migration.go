@@ -8,7 +8,6 @@ import (
 	"github.com/fastly/terraform-provider-fastly-beta/internal/legacystate"
 
 	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/gzip"
-	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/logginghttps"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/settings"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -36,8 +35,9 @@ const (
 // service configuration. Nested ACLs and dictionaries retain their own
 // force_destroy flags and identities for verification on that first Read.
 //
-// HTTPS logging retains endpoint names and gzip-level hints, since refresh
-// cannot distinguish all API defaults from explicitly configured zero values.
+// Logging endpoints with a gzip_level retain their names and gzip-level hints,
+// since refresh cannot distinguish all API defaults from explicitly configured
+// zero values.
 // Credentials and other endpoint attributes are still reconstructed by Read.
 // Gzip likewise retains names and unset-list hints, since the API fills unset
 // content_types and extensions with its own defaults.
@@ -214,7 +214,6 @@ func moveLegacyServiceVCLState(ctx context.Context, req resource.MoveStateReques
 	var sourceReuse types.Bool
 	var sourceProductEnablement types.Set
 	var sourceImageOptimizerDefaultSettings types.Set
-	var sourceHTTPS types.Set
 	var sourceGzip types.Set
 	var sourceDefaultHost types.String
 	var sourceDefaultTTL, sourceStaleIfErrorTTL types.Number
@@ -225,7 +224,6 @@ func moveLegacyServiceVCLState(ctx context.Context, req resource.MoveStateReques
 	resp.Diagnostics.Append(req.SourceState.GetAttribute(ctx, path.Root("reuse"), &sourceReuse)...)
 	resp.Diagnostics.Append(req.SourceState.GetAttribute(ctx, path.Root("product_enablement"), &sourceProductEnablement)...)
 	resp.Diagnostics.Append(req.SourceState.GetAttribute(ctx, path.Root("image_optimizer_default_settings"), &sourceImageOptimizerDefaultSettings)...)
-	resp.Diagnostics.Append(req.SourceState.GetAttribute(ctx, path.Root("logging_https"), &sourceHTTPS)...)
 	resp.Diagnostics.Append(req.SourceState.GetAttribute(ctx, path.Root("gzip"), &sourceGzip)...)
 	resp.Diagnostics.Append(req.SourceState.GetAttribute(ctx, path.Root("default_host"), &sourceDefaultHost)...)
 	resp.Diagnostics.Append(req.SourceState.GetAttribute(ctx, path.Root("default_ttl"), &sourceDefaultTTL)...)
@@ -269,8 +267,6 @@ func moveLegacyServiceVCLState(ctx context.Context, req resource.MoveStateReques
 		return
 	}
 
-	https, httpsDiags := logginghttps.LegacyMoveState(sourceHTTPS)
-	resp.Diagnostics.Append(httpsDiags...)
 	gzips, gzipDiags := gzip.LegacyMoveState(sourceGzip)
 	resp.Diagnostics.Append(gzipDiags...)
 	if resp.Diagnostics.HasError() {
@@ -304,9 +300,7 @@ func moveLegacyServiceVCLState(ctx context.Context, req resource.MoveStateReques
 		resp.Diagnostics.Append(resp.TargetState.SetAttribute(ctx, path.Root("settings"), []settings.NestedModel{migratedSettings})...)
 	}
 	// Keep only the prior endpoint names and gzip hints for the first Read.
-	if len(https) != 0 {
-		resp.Diagnostics.Append(resp.TargetState.SetAttribute(ctx, path.Root("logging_https"), https)...)
-	}
+	resp.Diagnostics.Append(legacystate.MoveLoggingGzipHints(ctx, req.SourceState, &resp.TargetState)...)
 	if len(gzips) != 0 {
 		resp.Diagnostics.Append(resp.TargetState.SetAttribute(ctx, path.Root("gzip"), gzips)...)
 	}

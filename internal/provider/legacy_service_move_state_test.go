@@ -14,6 +14,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+
+	"github.com/fastly/terraform-provider-fastly-beta/internal/legacystate"
 )
 
 // These tests exercise the actual Framework MoveResourceState RPC. Calling a
@@ -288,6 +290,44 @@ func assertUnpopulatedLegacyMoveBlock(t *testing.T, attrs map[string]tftypes.Val
 	}
 }
 
+// assertLegacyMoveGzipHints verifies that a logging block moved only each
+// endpoint's name and gzip_level, using -1 when SDKv2 stored no level.
+func assertLegacyMoveGzipHints(t *testing.T, attrs map[string]tftypes.Value, state map[string]any, block string) {
+	t.Helper()
+	endpoints, _ := state[block].([]any)
+	if len(endpoints) == 0 {
+		assertUnpopulatedLegacyMoveBlock(t, attrs, block)
+		return
+	}
+	var models []tftypes.Value
+	if err := attrs[block].As(&models); err != nil || len(models) != len(endpoints) {
+		t.Fatalf("missing %s gzip hints", block)
+	}
+	for i, model := range models {
+		input := endpoints[i].(map[string]any)
+		var fields map[string]tftypes.Value
+		if err := model.As(&fields); err != nil {
+			t.Fatal(err)
+		}
+		var name string
+		if err := fields["name"].As(&name); err != nil || name != input["name"] {
+			t.Fatalf("%s endpoint name hint not preserved", block)
+		}
+		want := big.NewFloat(-1)
+		if level, ok := input["gzip_level"].(int); ok {
+			want = big.NewFloat(float64(level))
+		}
+		if !fields["gzip_level"].Equal(tftypes.NewValue(tftypes.Number, want)) {
+			t.Fatalf("%s gzip_level hint was not preserved", block)
+		}
+		for field, value := range fields {
+			if field != "name" && field != "gzip_level" && !value.IsNull() {
+				t.Fatalf("%s field %s was copied instead of refreshed", block, field)
+			}
+		}
+	}
+}
+
 func assertLegacyMoveState(t *testing.T, tc legacyMoveCase, fixture legacyServiceSchema, state map[string]any, populated bool) {
 	t.Helper()
 
@@ -345,32 +385,12 @@ func assertLegacyMoveState(t *testing.T, tc legacyMoveCase, fixture legacyServic
 		}
 	}
 	// API-readable blocks are intentionally reconstructed by Read, not copied.
-	for _, name := range []string{"backend", "logging_gcs", "logging_fos", "logging_elasticsearch", "logging_kafka", "logging_splunk", "logging_syslog"} {
+	for _, name := range []string{"backend", "logging_elasticsearch", "logging_kafka", "logging_splunk", "logging_syslog"} {
 		assertUnpopulatedLegacyMoveBlock(t, attrs, name)
 	}
-	if endpoints, _ := state["logging_https"].([]any); len(endpoints) == 0 {
-		assertUnpopulatedLegacyMoveBlock(t, attrs, "logging_https")
-	} else {
-		var models []tftypes.Value
-		if err := attrs["logging_https"].As(&models); err != nil || len(models) != 1 {
-			t.Fatal("missing HTTPS gzip hint")
-		}
-		var fields map[string]tftypes.Value
-		if err := models[0].As(&fields); err != nil {
-			t.Fatal(err)
-		}
-		var name string
-		if err := fields["name"].As(&name); err != nil || name != "synthetic-endpoint" {
-			t.Fatal("HTTPS endpoint name hint not preserved")
-		}
-		if !fields["gzip_level"].Equal(tftypes.NewValue(tftypes.Number, big.NewFloat(0))) {
-			t.Fatal("explicit HTTPS gzip_level=0 was not preserved")
-		}
-		for field, value := range fields {
-			if field != "name" && field != "gzip_level" && !value.IsNull() {
-				t.Fatalf("HTTPS field %s was copied instead of refreshed", field)
-			}
-		}
+	// Logging blocks with a gzip_level keep only each endpoint's name and level.
+	for _, block := range legacystate.LoggingGzipBlocks {
+		assertLegacyMoveGzipHints(t, attrs, state, block)
 	}
 	if configs, _ := state["gzip"].([]any); len(configs) == 0 {
 		if _, exists := attrs["gzip"]; exists {

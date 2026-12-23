@@ -17,6 +17,7 @@
 
 ### BUG FIXES:
 
+- fix(migration): keep `gzip_level` for FTP, SFTP, Fastly Object Storage and storage logging endpoints when moving SDKv2 service state, as HTTPS already did, so an explicit `0` or a codec no longer causes a service update after migration ([#TBD](https://github.com/fastly/terraform-provider-fastly-beta/pull/TBD))
 - fix(migration): withhold the HCL diff when NGWAF alert integrations set `key` or `webhook`, or a healthcheck sets `headers`, so their values no longer appear in `fastly-tf-migrate` output ([#303](https://github.com/fastly/terraform-provider-fastly-beta/pull/303))
 - fix(migration): migrate `product_enablement` blocks that set `name`, which previously blocked migration with "must be a boolean or null" ([#303](https://github.com/fastly/terraform-provider-fastly-beta/pull/303))
 - fix(service_compute): reject SDKv2 state in the explicit `fastly_service_compute` resource ([#302](https://github.com/fastly/terraform-provider-fastly-beta/pull/302))
