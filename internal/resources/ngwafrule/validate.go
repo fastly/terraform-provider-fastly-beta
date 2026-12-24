@@ -3,6 +3,7 @@ package ngwafrule
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -203,10 +204,13 @@ var actionRequiredFields = map[string][]string{
 	"templated_signal":  {"signal"},
 }
 
-// RequiredActionFields returns the field names an action of actionType must
-// set.
-func RequiredActionFields(actionType string) []string {
-	return slices.Clone(actionRequiredFields[actionType])
+// ActionFields returns the fields each action type accepts, at account scope
+// when account is true and at workspace scope otherwise.
+func ActionFields(account bool) map[string][]string {
+	if account {
+		return maps.Clone(accountActionFields)
+	}
+	return maps.Clone(actionFields)
 }
 
 // MissingRequiredActionFields returns, for each action index, the names of

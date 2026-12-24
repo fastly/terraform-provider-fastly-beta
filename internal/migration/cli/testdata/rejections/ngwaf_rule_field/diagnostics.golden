@@ -1,2 +1,2 @@
-  ERROR main.tf:1:1 (fastly_ngwaf_workspace_rule.demo) [resource-ngwaf-workspace-rule-signal] action.redirect_url is not supported by fastly_ngwaf_workspace_signal_rule; remove it before migrating
+  ERROR main.tf:1:1 (fastly_ngwaf_workspace_rule.demo) [resource-ngwaf-workspace-rule-signal] action.redirect_url is not supported by fastly_ngwaf_workspace_signal_rule for action type "exclude_signal"; remove it before migrating
     Adjust the legacy configuration or migrate this resource manually.

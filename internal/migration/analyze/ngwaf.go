@@ -7,7 +7,9 @@ import (
 	"strings"
 
 	"github.com/hashicorp/hcl/v2/hclsyntax"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/zclconf/go-cty/cty"
+	"github.com/zclconf/go-cty/cty/convert"
 
 	"github.com/fastly/terraform-provider-fastly-beta/internal/migration/compatibility"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/ngwafrequestrule"
@@ -94,17 +96,10 @@ func NGWAFRemovals(target string) []NGWAFRemoval {
 // the target provider rejects.
 var ngwafUnsupported = func() map[string][]NGWAFRemoval {
 	rateLimit := NGWAFRemoval{Name: "rate_limit"}
-	signalActions := []NGWAFRemoval{
-		rateLimit,
-		{Parents: []string{"action"}, Name: "allow_interactive"},
-		{Parents: []string{"action"}, Name: "deception_type"},
-		{Parents: []string{"action"}, Name: "redirect_url"},
-		{Parents: []string{"action"}, Name: "response_code"},
-	}
 	return map[string][]NGWAFRemoval{
 		"fastly_ngwaf_workspace_request_rule":          {rateLimit},
-		"fastly_ngwaf_workspace_signal_rule":           signalActions,
-		"fastly_ngwaf_workspace_templated_signal_rule": signalActions,
+		"fastly_ngwaf_workspace_signal_rule":           {rateLimit},
+		"fastly_ngwaf_workspace_templated_signal_rule": {rateLimit},
 	}
 }()
 
@@ -183,48 +178,116 @@ func checkNGWAFUnsupported(resource *hclsyntax.Block, field NGWAFRemoval, target
 	return ""
 }
 
-// checkNGWAFActions returns why the literal action blocks of resource are
-// invalid for target. Expressions and dynamic blocks are left to the target
-// provider, which validates them once their values are known.
+// ngwafAccountTargets are the account-scoped rule targets, whose actions
+// cannot set the custom-response fields.
+var ngwafAccountTargets = map[string]bool{
+	"fastly_ngwaf_request_rule": true,
+	"fastly_ngwaf_signal_rule":  true,
+}
+
+// checkNGWAFActions returns why the static action blocks of resource are
+// invalid for target, using the target provider's own action-field rules.
+// An action whose type is an expression, and dynamic action blocks, are left
+// to the target provider, which validates them once their values are known.
 func checkNGWAFActions(resource *hclsyntax.Block, target string) []string {
 	allowed := ngwafActionTypes[target]
 	if allowed == nil {
 		return nil
 	}
+	var actions []ngwafrule.ActionModel
 	var messages []string
-	for _, action := range resource.Body.Blocks {
-		if action.Type != "action" {
+	for _, block := range resource.Body.Blocks {
+		if block.Type != "action" {
 			continue
 		}
-		actionType := allowed[0]
-		if len(allowed) > 1 {
-			attr := action.Body.Attributes["type"]
-			if attr == nil {
-				continue
-			}
-			value, known := ngwafLiteralString(attr.Expr)
-			if !known {
-				continue
-			}
-			if !slices.Contains(allowed, value) {
-				messages = append(messages, fmt.Sprintf("action.type %s is not supported by %s; use one of %s before migrating",
-					strconv.Quote(value), target, strings.Join(allowed, ", ")))
-				continue
-			}
-			actionType = value
+		attrs := block.Body.Attributes
+		action := ngwafrule.ActionModel{
+			Type:             types.StringValue(allowed[0]),
+			Signal:           ngwafStringValue(attrs["signal"]),
+			AllowInteractive: ngwafBoolValue(attrs["allow_interactive"]),
+			DeceptionType:    ngwafStringValue(attrs["deception_type"]),
+			RedirectURL:      ngwafStringValue(attrs["redirect_url"]),
+			ResponseCode:     ngwafInt64Value(attrs["response_code"]),
 		}
-		for _, field := range ngwafrule.RequiredActionFields(actionType) {
-			attr := action.Body.Attributes[field]
-			if attr != nil {
-				if value, diags := attr.Expr.Value(nil); diags.HasErrors() || !value.IsKnown() || !value.IsNull() {
-					continue
-				}
+		if len(allowed) > 1 {
+			actionType := ngwafStringValue(attrs["type"])
+			if actionType.IsNull() || actionType.IsUnknown() {
+				continue
 			}
+			if !slices.Contains(allowed, actionType.ValueString()) {
+				messages = append(messages, fmt.Sprintf("action.type %s is not supported by %s; use one of %s before migrating",
+					strconv.Quote(actionType.ValueString()), target, strings.Join(allowed, ", ")))
+				continue
+			}
+			action.Type = actionType
+		}
+		actions = append(actions, action)
+	}
+	missing := ngwafrule.MissingRequiredActionFields(actions)
+	invalid := ngwafrule.InvalidActionFieldIndexes(actions, ngwafrule.ActionFields(ngwafAccountTargets[target]))
+	for i, action := range actions {
+		actionType := strconv.Quote(action.Type.ValueString())
+		for _, field := range missing[i] {
 			messages = append(messages, fmt.Sprintf("action.%s is required by %s for action type %s; set it before migrating",
-				field, target, strconv.Quote(actionType)))
+				field, target, actionType))
+		}
+		for _, field := range invalid[i] {
+			messages = append(messages, fmt.Sprintf("action.%s is not supported by %s for action type %s; remove it before migrating",
+				field, target, actionType))
 		}
 	}
 	return messages
+}
+
+// ngwafValue returns the static value of attr: null when attr is absent, and
+// unknown when attr is an expression that needs evaluation context.
+func ngwafValue(attr *hclsyntax.Attribute, typ cty.Type) (cty.Value, bool) {
+	if attr == nil {
+		return cty.NullVal(typ), true
+	}
+	value, diags := attr.Expr.Value(nil)
+	if diags.HasErrors() || !value.IsWhollyKnown() {
+		return cty.NilVal, false
+	}
+	value, err := convert.Convert(value, typ)
+	if err != nil {
+		return cty.NilVal, false
+	}
+	return value, true
+}
+
+func ngwafStringValue(attr *hclsyntax.Attribute) types.String {
+	value, ok := ngwafValue(attr, cty.String)
+	switch {
+	case !ok:
+		return types.StringUnknown()
+	case value.IsNull():
+		return types.StringNull()
+	}
+	return types.StringValue(value.AsString())
+}
+
+func ngwafBoolValue(attr *hclsyntax.Attribute) types.Bool {
+	value, ok := ngwafValue(attr, cty.Bool)
+	switch {
+	case !ok:
+		return types.BoolUnknown()
+	case value.IsNull():
+		return types.BoolNull()
+	}
+	return types.BoolValue(value.True())
+}
+
+func ngwafInt64Value(attr *hclsyntax.Attribute) types.Int64 {
+	value, ok := ngwafValue(attr, cty.Number)
+	switch {
+	case !ok:
+		return types.Int64Unknown()
+	case value.IsNull():
+		return types.Int64Null()
+	}
+	number, _ := value.AsBigFloat().Int64()
+	return types.Int64Value(number)
 }
 
 // checkNGWAFRemoval returns why an attribute cannot be dropped safely, or "".
