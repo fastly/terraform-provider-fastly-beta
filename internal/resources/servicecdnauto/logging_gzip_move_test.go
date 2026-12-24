@@ -3,9 +3,11 @@ package servicecdnauto
 import (
 	"context"
 	"math/big"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -155,5 +157,59 @@ func TestMoveLegacyServiceVCLStateRejectsMalformedLoggingGzip(t *testing.T) {
 				t.Fatalf("malformed logging_ftp state accepted: %v", resp.Diagnostics)
 			}
 		})
+	}
+}
+
+// loggingBlocksWithGzipLevel returns the logging blocks whose elements have a
+// gzip_level, from a schema's full object type.
+func loggingBlocksWithGzipLevel(t *testing.T, schemaType attr.Type) []string {
+	t.Helper()
+	object, ok := schemaType.(types.ObjectType)
+	if !ok {
+		t.Fatalf("schema type is %T, want an object", schemaType)
+	}
+	var blocks []string
+	for name, attrType := range object.AttrTypes {
+		if !strings.HasPrefix(name, "logging_") {
+			continue
+		}
+		var element attr.Type
+		switch collection := attrType.(type) {
+		case types.ListType:
+			element = collection.ElemType
+		case types.SetType:
+			element = collection.ElemType
+		default:
+			continue
+		}
+		if endpoint, ok := element.(types.ObjectType); ok {
+			if _, ok := endpoint.AttrTypes["gzip_level"]; ok {
+				blocks = append(blocks, name)
+			}
+		}
+	}
+	slices.Sort(blocks)
+	return blocks
+}
+
+// LoggingGzipBlocks must name every logging block with a gzip_level in both
+// the legacy source schema and the target schema, so a block that gains one
+// cannot silently lose its hint.
+func TestMoveLegacyServiceVCLStateGzipBlocksMatchSchemas(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	want := slices.Sorted(slices.Values(legacystate.LoggingGzipBlocks))
+	var schemaResp resource.SchemaResponse
+	NewResource().(*Resource).Schema(ctx, resource.SchemaRequest{}, &schemaResp)
+	if schemaResp.Diagnostics.HasError() {
+		t.Fatalf("Schema() returned diagnostics: %v", schemaResp.Diagnostics)
+	}
+	for label, schemaType := range map[string]attr.Type{
+		"target": schemaResp.Schema.Type(),
+		"legacy": legacyServiceVCLMoveStateSchema().Type(),
+	} {
+		if got := loggingBlocksWithGzipLevel(t, schemaType); !slices.Equal(got, want) {
+			t.Errorf("%s logging blocks with gzip_level = %v, want legacystate.LoggingGzipBlocks %v", label, got, want)
+		}
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -176,7 +177,16 @@ func legacyMoveStateValue(fixture legacyServiceSchema, populated bool) map[strin
 	if _, exists := gcs["public_key"]; exists {
 		gcs["public_key"] = "synthetic-public-key"
 	}
-	state["logging_gcs"] = []any{gcs}
+	// A second endpoint after the first in reverse name order: the provider set
+	// has no order, while the mover sorts its hints by name.
+	zero := legacyBlockValue(fixture.Block.BlockTypes["logging_gcs"].Block)
+	zero["name"] = "gcs-explicit-zero"
+	zero["bucket_name"] = "synthetic-bucket"
+	zero["gzip_level"] = 0
+	if _, exists := zero["public_key"]; exists {
+		zero["public_key"] = "synthetic-public-key"
+	}
+	state["logging_gcs"] = []any{gcs, zero}
 	for _, block := range []string{"logging_https", "logging_elasticsearch", "logging_kafka", "logging_splunk", "logging_syslog"} {
 		endpoint := legacyBlockValue(fixture.Block.BlockTypes[block].Block)
 		endpoint["name"] = "synthetic-endpoint"
@@ -299,32 +309,41 @@ func assertLegacyMoveGzipHints(t *testing.T, attrs map[string]tftypes.Value, sta
 		assertUnpopulatedLegacyMoveBlock(t, attrs, block)
 		return
 	}
+	want := make(map[string]*big.Float, len(endpoints))
+	for _, endpoint := range endpoints {
+		input := endpoint.(map[string]any)
+		level := big.NewFloat(-1)
+		if configured, ok := input["gzip_level"].(int); ok {
+			level = big.NewFloat(float64(configured))
+		}
+		want[input["name"].(string)] = level
+	}
 	var models []tftypes.Value
-	if err := attrs[block].As(&models); err != nil || len(models) != len(endpoints) {
+	if err := attrs[block].As(&models); err != nil || len(models) != len(want) {
 		t.Fatalf("missing %s gzip hints", block)
 	}
-	for i, model := range models {
-		input := endpoints[i].(map[string]any)
+	var names []string
+	for _, model := range models {
 		var fields map[string]tftypes.Value
 		if err := model.As(&fields); err != nil {
 			t.Fatal(err)
 		}
 		var name string
-		if err := fields["name"].As(&name); err != nil || name != input["name"] {
+		if err := fields["name"].As(&name); err != nil || want[name] == nil {
 			t.Fatalf("%s endpoint name hint not preserved", block)
 		}
-		want := big.NewFloat(-1)
-		if level, ok := input["gzip_level"].(int); ok {
-			want = big.NewFloat(float64(level))
-		}
-		if !fields["gzip_level"].Equal(tftypes.NewValue(tftypes.Number, want)) {
-			t.Fatalf("%s gzip_level hint was not preserved", block)
+		names = append(names, name)
+		if !fields["gzip_level"].Equal(tftypes.NewValue(tftypes.Number, want[name])) {
+			t.Fatalf("%s gzip_level hint was not preserved for %s", block, name)
 		}
 		for field, value := range fields {
 			if field != "name" && field != "gzip_level" && !value.IsNull() {
 				t.Fatalf("%s field %s was copied instead of refreshed", block, field)
 			}
 		}
+	}
+	if !slices.IsSorted(names) {
+		t.Fatalf("%s gzip hints are not sorted by name: %v", block, names)
 	}
 }
 
