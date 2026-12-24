@@ -22,18 +22,10 @@ resource "fastly_service_compute" "compute" {
 
   image_optimizer_default_settings {}
   logging_logentries {}
-  logging_ftp {}
-  logging_sftp {}
-  logging_datadog {}
-  logging_loggly {}
-  logging_grafanacloudlogs {}
-  logging_scalyr {}
-  logging_newrelic {}
-  logging_newrelicotlp {}
-  logging_heroku {}
-  logging_honeycomb {}
-  logging_logshuttle {}
-  logging_fos {}
+  backend {
+    name            = "origin"
+    error_threshold = 2
+  }
 }
 
 resource "fastly_configstore" "store" {

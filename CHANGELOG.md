@@ -6,6 +6,7 @@
 
 ### ENHANCEMENTS:
 
+- feat(migration): migrate the remaining logging endpoints when migrating `fastly_service_compute` to `fastly_service_compute_auto`, moving credentials into `authentication` ([#306](https://github.com/fastly/terraform-provider-fastly-beta/pull/306))
 - build(migration): publish signed `fastly-tf-migrate` archives for macOS, Linux and Windows in each provider release, verified before release with a checksum, version and offline migration check, and add an installation guide ([#305](https://github.com/fastly/terraform-provider-fastly-beta/pull/305))
 - test(migration): verify end-to-end migration of a project that also uses another Terraform provider, of VCL and Compute projects resumed after `migrate --write` or a discarded plan, and of projects where a blocked migration must leave configuration, lock file and state unchanged ([#304](https://github.com/fastly/terraform-provider-fastly-beta/pull/304))
 - feat(migration): rename data sources that changed type (such as `fastly_compute_acls` to `fastly_acls`) together with their references, rewrite renamed result fields, and block `fastly_datacenters` lookups that index `pops` by position and arguments the target no longer accepts, leaving the project unchanged ([#299](https://github.com/fastly/terraform-provider-fastly-beta/pull/299))
@@ -18,6 +19,7 @@
 
 ### BUG FIXES:
 
+- fix(migration): block `error_threshold` on Compute backends, and NGWAF workspace rule fields that the selected rule type does not support, instead of writing configuration that fails `terraform validate` ([#306](https://github.com/fastly/terraform-provider-fastly-beta/pull/306))
 - fix(migration): keep `gzip_level` for FTP, SFTP, Fastly Object Storage and storage logging endpoints when moving SDKv2 service state, as HTTPS already did, so an explicit `0` or a codec no longer causes a service update after migration ([#307](https://github.com/fastly/terraform-provider-fastly-beta/pull/307))
 - fix(migration): withhold the HCL diff when NGWAF alert integrations set `key` or `webhook`, or a healthcheck sets `headers`, so their values no longer appear in `fastly-tf-migrate` output ([#303](https://github.com/fastly/terraform-provider-fastly-beta/pull/303))
 - fix(migration): migrate `product_enablement` blocks that set `name`, which previously blocked migration with "must be a boolean or null" ([#303](https://github.com/fastly/terraform-provider-fastly-beta/pull/303))

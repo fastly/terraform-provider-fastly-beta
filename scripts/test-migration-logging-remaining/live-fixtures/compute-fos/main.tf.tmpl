@@ -1,0 +1,52 @@
+# Disposable SDKv2 Compute service, never a customer service.
+terraform {
+  required_providers {
+    fastly = {
+      source  = "fastly/fastly"
+      version = "= @LEGACY_PROVIDER_VERSION@"
+    }
+  }
+}
+
+variable "test_service_name" {
+  type = string
+}
+
+variable "test_fos_bucket" {
+  type = string
+}
+
+variable "test_fos_region" {
+  type = string
+}
+
+data "fastly_package_hash" "pkg" {
+  filename = "package.tar.gz"
+}
+
+resource "fastly_service_compute" "demo" {
+  name          = var.test_service_name
+  force_destroy = true
+
+  domain {
+    name = "${var.test_service_name}.fastly-example.com"
+  }
+
+  backend {
+    name    = "origin"
+    address = "origin.fastly-example.com"
+    port    = 443
+  }
+
+  package {
+    filename         = "package.tar.gz"
+    source_code_hash = data.fastly_package_hash.pkg.hash
+  }
+
+  logging_fos {
+    name        = "fos-live"
+    bucket_name = var.test_fos_bucket
+    region      = var.test_fos_region
+    path        = "migration/${var.test_service_name}/"
+  }
+}

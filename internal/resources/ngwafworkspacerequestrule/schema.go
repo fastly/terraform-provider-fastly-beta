@@ -20,7 +20,8 @@ const RuleType = "request"
 const DefaultRequestLogging = "sampled"
 
 var (
-	actionTypes          = []string{"allow", "block", "add_signal", "browser_challenge", "verify_token", "dynamic_challenge", "deception"}
+	// ActionTypes lists the action types this rule accepts.
+	ActionTypes          = []string{"allow", "block", "add_signal", "browser_challenge", "verify_token", "dynamic_challenge", "deception"}
 	requestLoggingValues = []string{"sampled", "none"}
 )
 
@@ -53,6 +54,6 @@ func resourceAttributes() map[string]schema.Attribute {
 
 func resourceBlocks() map[string]schema.Block {
 	blocks := ngwafrule.ConditionBlocks()
-	blocks["action"] = ngwafrule.ActionBlock(actionTypes, 1, 2)
+	blocks["action"] = ngwafrule.ActionBlock(ActionTypes, 1, 2)
 	return blocks
 }

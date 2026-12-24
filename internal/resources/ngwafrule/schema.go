@@ -258,6 +258,24 @@ func ConditionBlocks(planModifiers ...planmodifier.List) map[string]schema.Block
 // present and built separately.
 var actionFieldNames = []string{"signal", "allow_interactive", "deception_type", "redirect_url", "response_code"}
 
+// ActionAttributeNames returns the optional attributes the action block of a
+// rule accepting the allowed action types declares, at account scope when
+// account is true. ActionBlock, AccountActionBlock and SignalActionBlock all
+// declare exactly these, so any other attribute is an unsupported argument.
+func ActionAttributeNames(allowed []string, account bool) []string {
+	allowedFields := actionFields
+	if account {
+		allowedFields = accountActionFields
+	}
+	var names []string
+	for _, field := range actionFieldNames {
+		if anyActionTypeAccepts(field, allowed, allowedFields) {
+			names = append(names, field)
+		}
+	}
+	return names
+}
+
 // ActionBlock is the action block for workspace-scoped rule types whose valid
 // actions span more than one action shape. allowed is that rule type's action
 // `type` enum; minItems/maxItems are how many actions it must declare. It

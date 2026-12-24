@@ -3,65 +3,14 @@ package migrate
 import (
 	"fmt"
 	"path/filepath"
-	"strconv"
-	"strings"
 
 	"github.com/hashicorp/hcl/v2"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
-	"github.com/zclconf/go-cty/cty"
 
+	"github.com/fastly/terraform-provider-fastly-beta/internal/migration/analyze"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/migration/compatibility"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/migration/rewrite"
 )
-
-// ngwafRemoval drops a legacy attribute the target type does not have.
-// When value is set, the attribute may only be dropped if it is that literal:
-// any other value would carry meaning the target cannot represent.
-type ngwafRemoval struct {
-	parents []string
-	name    string
-	value   *string
-}
-
-var (
-	ngwafExcludeSignal   = "exclude_signal"
-	ngwafTemplatedSignal = "templated_signal"
-	ngwafEmpty           = ""
-)
-
-// ngwafRemovals lists, per target type, the legacy attributes to drop. The
-// split discriminator `type` is dropped from every split target; it already
-// selected the target type.
-var ngwafRemovals = func() map[string][]ngwafRemoval {
-	discriminator := ngwafRemoval{name: "type"}
-	requestLogging := ngwafRemoval{name: "request_logging"}
-	removals := map[string][]ngwafRemoval{
-		"fastly_ngwaf_request_rule":           {discriminator},
-		"fastly_ngwaf_workspace_request_rule": {discriminator},
-		"fastly_ngwaf_signal_rule": {
-			discriminator, requestLogging,
-			{parents: []string{"action"}, name: "type", value: &ngwafExcludeSignal},
-		},
-		"fastly_ngwaf_workspace_signal_rule": {
-			discriminator, requestLogging,
-			{parents: []string{"action"}, name: "type", value: &ngwafExcludeSignal},
-		},
-		"fastly_ngwaf_workspace_rate_limit_rule": {discriminator, requestLogging},
-		// The legacy provider never sent applies_to; account signals always
-		// apply to every workspace, so any value is safe to drop.
-		"fastly_ngwaf_signal": {{name: "applies_to"}},
-		"fastly_ngwaf_workspace_templated_signal_rule": {
-			discriminator, requestLogging,
-			{name: "description", value: &ngwafEmpty},
-			{parents: []string{"action"}, name: "type", value: &ngwafTemplatedSignal},
-		},
-	}
-	for _, kind := range []string{"ip", "string", "country", "wildcard", "signal"} {
-		removals["fastly_ngwaf_"+kind+"_list"] = []ngwafRemoval{discriminator}
-		removals["fastly_ngwaf_workspace_"+kind+"_list"] = []ngwafRemoval{discriminator}
-	}
-	return removals
-}()
 
 func compileNGWAFResource(key resourceKey, actions []selectedAction, index moduleIndex) ([]rewrite.Edit, *Move, []Issue) {
 	var issues []Issue
@@ -102,20 +51,18 @@ func compileNGWAFResource(key resourceKey, actions []selectedAction, index modul
 		return nil, nil, issues
 	}
 
+	for _, message := range analyze.CheckNGWAF(block, target) {
+		issue(resourceRule.ID, message)
+	}
+
 	var edits []rewrite.Edit
-	for _, removal := range ngwafRemovals[target] {
-		message, present := checkNGWAFRemoval(block, removal)
-		if message != "" {
-			issue(resourceRule.ID, message)
-			continue
+	for _, removal := range analyze.NGWAFRemovals(target) {
+		if removal.Present(block) {
+			edits = append(edits, rewrite.RemoveAttribute{
+				File: key.file, ResourceType: key.typ, ResourceName: key.name,
+				Parents: removal.Parents, Attribute: removal.Name,
+			})
 		}
-		if !present {
-			continue
-		}
-		edits = append(edits, rewrite.RemoveAttribute{
-			File: key.file, ResourceType: key.typ, ResourceName: key.name,
-			Parents: removal.parents, Attribute: removal.name,
-		})
 	}
 
 	var authentication []rewrite.ObjectField
@@ -153,51 +100,6 @@ func compileNGWAFResource(key resourceKey, actions []selectedAction, index modul
 		})
 	}
 	return edits, &Move{Module: module, From: fromAddress, To: toAddress}, nil
-}
-
-// checkNGWAFRemoval returns why an attribute cannot be dropped safely, or "",
-// and whether the attribute appears at all.
-func checkNGWAFRemoval(resource *hclsyntax.Block, removal ngwafRemoval) (string, bool) {
-	path := strings.Join(append(append([]string(nil), removal.parents...), removal.name), ".")
-	bodies := []*hclsyntax.Body{resource.Body}
-	for _, parent := range removal.parents {
-		var next []*hclsyntax.Body
-		for _, body := range bodies {
-			for _, child := range body.Blocks {
-				if child.Type == "dynamic" && len(child.Labels) == 1 && child.Labels[0] == parent {
-					return fmt.Sprintf("dynamic %q blocks cannot be migrated: %s must be removed from each generated block", parent, path), false
-				}
-				if child.Type == parent {
-					next = append(next, child.Body)
-				}
-			}
-		}
-		bodies = next
-	}
-	present := false
-	for _, body := range bodies {
-		attr := body.Attributes[removal.name]
-		if attr == nil {
-			continue
-		}
-		present = true
-		if removal.value == nil {
-			continue
-		}
-		value, known := ngwafLiteralString(attr.Expr)
-		if !known || value != *removal.value {
-			return fmt.Sprintf("%s must be the literal %s to migrate; the target resource cannot represent another value", path, strconv.Quote(*removal.value)), false
-		}
-	}
-	return "", present
-}
-
-func ngwafLiteralString(expr hclsyntax.Expression) (string, bool) {
-	value, diags := expr.Value(nil)
-	if diags.HasErrors() || !value.IsKnown() || value.IsNull() || value.Type() != cty.String {
-		return "", false
-	}
-	return value.AsString(), true
 }
 
 func ngwafSourceBlock(source []byte, key resourceKey) (*hclsyntax.Block, error) {

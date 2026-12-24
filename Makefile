@@ -14,7 +14,7 @@ OVERRIDES_FILE := $(BIN_DIR)/developer_overrides.tfrc
 GOLANGCI_LINT_VERSION := v2.12.2
 GOLANGCI_LINT := $(BIN_DIR)/golangci-lint
 
-.PHONY: fmt build build-migrator dev-overrides clean test-unit test-migrator test-acc test-baseline generate-docs validate-docs docs test-lifecycle-cdn test-lifecycle-compute test-lifecycle test-migration-vcl test-migration-vcl-resume test-migration-vcl-blocked test-migration-compute test-migration-compute-resume test-migration-compute-blocked test-migration-ngwaf test-migration-products test-migration-schemas test-migration-references test-migration-other-providers test-migration-domains test-migration-compute-acl test-migration-configstore-entries-config test-migration-configstore-entries-live test-migration-cdn-acl-entries-config test-migration-cdn-acl-entries-live test-migration-dictionary-items-config test-migration-dictionary-items-live test-migration-compute-acl-entries-config test-migration-compute-acl-entries-live test-migration-compute-acl-unmanaged-live test-migration-backend-tls test-migration-logging-tls-config test-migration-logging-storage-config test-migration-data-sources-config test-migration-logging-storage-live test-migration-logging-remaining-config test-migration-logging-remaining-live test-migration-fos-live test-migration-compute-newrelicotlp-live test-migration-snippets-config test-migration-snippets test-migration-rate-limiter-config test-migration-rate-limiter-live test-migration-cdn-containers-config test-migration-cdn-containers-live test-migration-traffic-config test-migration-traffic test-migration-settings test-migration-settings-defaults test-migration-backend-iam-config test-migration-backend-iam-live lint install-linter check-linter-version release-check help
+.PHONY: fmt build build-migrator dev-overrides clean test-unit test-migrator test-acc test-baseline generate-docs validate-docs docs test-lifecycle-cdn test-lifecycle-compute test-lifecycle test-migration-vcl test-migration-vcl-resume test-migration-vcl-blocked test-migration-compute test-migration-compute-resume test-migration-compute-blocked test-migration-ngwaf test-migration-products test-migration-schemas test-migration-references test-migration-other-providers test-migration-domains test-migration-compute-acl test-migration-configstore-entries-config test-migration-configstore-entries-live test-migration-cdn-acl-entries-config test-migration-cdn-acl-entries-live test-migration-dictionary-items-config test-migration-dictionary-items-live test-migration-compute-acl-entries-config test-migration-compute-acl-entries-live test-migration-compute-acl-unmanaged-live test-migration-backend-tls test-migration-logging-tls-config test-migration-logging-storage-config test-migration-data-sources-config test-migration-logging-storage-live test-migration-logging-remaining-config test-migration-logging-remaining-live test-migration-fos-live test-migration-compute-newrelicotlp-live test-migration-compute-logging-live test-migration-compute-fos-live test-migration-snippets-config test-migration-snippets test-migration-rate-limiter-config test-migration-rate-limiter-live test-migration-cdn-containers-config test-migration-cdn-containers-live test-migration-traffic-config test-migration-traffic test-migration-settings test-migration-settings-defaults test-migration-backend-iam-config test-migration-backend-iam-live lint install-linter check-linter-version release-check help
 
 help:
 	@echo "Available targets:"
@@ -60,6 +60,8 @@ help:
 	@echo "  make test-migration-logging-remaining-live - Run opt-in live Papertrail CDN migration test"
 	@echo "  make test-migration-fos-live - Run opt-in live FOS CDN migration test (requires entitlement and test bucket)"
 	@echo "  make test-migration-compute-newrelicotlp-live - Run opt-in live Compute New Relic OTLP migration test (requires FASTLY_API_TOKEN)"
+	@echo "  make test-migration-compute-logging-live - Run opt-in live Compute credential logging migration test (requires FASTLY_API_TOKEN)"
+	@echo "  make test-migration-compute-fos-live - Run opt-in live FOS Compute migration test (requires entitlement and test bucket)"
 	@echo "  make test-migration-logging-storage-live - Run live S3 CDN/Compute migrations (FASTLY_API_TOKEN only; dummy S3 credentials, no delivery)"
 	@echo "  make test-migration-snippets-config - Validate migrated custom VCL and snippet HCL offline"
 	@echo "  make test-migration-snippets - Run live custom VCL and snippet migration (requires FASTLY_API_TOKEN)"
@@ -269,6 +271,12 @@ test-migration-fos-live:
 
 test-migration-compute-newrelicotlp-live:
 	@./scripts/test-migration-logging-remaining/live.sh compute-newrelicotlp
+
+test-migration-compute-logging-live:
+	@./scripts/test-migration-logging-remaining/live.sh compute-logging
+
+test-migration-compute-fos-live:
+	@./scripts/test-migration-logging-remaining/live.sh compute-fos
 
 test-migration-logging-remaining-config:
 	@./scripts/test-migration-logging-remaining/validate.sh

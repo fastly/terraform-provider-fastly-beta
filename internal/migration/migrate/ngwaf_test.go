@@ -191,6 +191,242 @@ func TestPlanNGWAFRejectsBeforeWriting(t *testing.T) {
 			contains: `dynamic "action" blocks cannot be migrated`,
 		},
 		{
+			name:     "signal rule with a request rule action field",
+			source:   signalRule("  action {\n    type         = \"exclude_signal\"\n    signal       = \"XSS\"\n    redirect_url = \"https://example.com\"\n  }"),
+			contains: "action.redirect_url is not supported by fastly_ngwaf_workspace_signal_rule; remove it",
+		},
+		{
+			name:     "signal rule action missing signal",
+			source:   signalRule("  action {\n    type = \"exclude_signal\"\n  }"),
+			contains: `action.signal is required by fastly_ngwaf_workspace_signal_rule for action type "exclude_signal"`,
+		},
+		{
+			name:     "signal rule action with an empty signal",
+			source:   signalRule("  action {\n    type   = \"exclude_signal\"\n    signal = \"\"\n  }"),
+			contains: `action.signal is required by fastly_ngwaf_workspace_signal_rule for action type "exclude_signal"`,
+		},
+		{
+			name:     "signal rule action with a null redirect",
+			source:   signalRule("  action {\n    type         = \"exclude_signal\"\n    signal       = \"XSS\"\n    redirect_url = null\n  }"),
+			contains: "action.redirect_url is not supported by fastly_ngwaf_workspace_signal_rule; remove it",
+		},
+		{
+			name: "account request rule action with a null response code",
+			source: `resource "fastly_ngwaf_account_rule" "r" {
+  type        = "request"
+  description = "rule"
+  enabled     = true
+  applies_to  = ["*"]
+
+  condition {
+    field    = "path"
+    operator = "equals"
+    value    = "/"
+  }
+
+  action {
+    type          = "block"
+    response_code = null
+  }
+}
+`,
+			contains: "action.response_code is not supported by fastly_ngwaf_request_rule; remove it",
+		},
+		{
+			name: "request rule allow action with a redirect",
+			source: `resource "fastly_ngwaf_workspace_rule" "r" {
+  workspace_id = "ws"
+  type         = "request"
+  description  = "rule"
+  enabled      = true
+
+  condition {
+    field    = "path"
+    operator = "equals"
+    value    = "/"
+  }
+
+  action {
+    type         = "allow"
+    redirect_url = "https://example.com"
+  }
+}
+`,
+			contains: `action.redirect_url is not supported by fastly_ngwaf_workspace_request_rule for action type "allow"`,
+		},
+		{
+			name: "account request rule block action with a redirect",
+			source: `resource "fastly_ngwaf_account_rule" "r" {
+  type        = "request"
+  description = "rule"
+  enabled     = true
+  applies_to  = ["*"]
+
+  condition {
+    field    = "path"
+    operator = "equals"
+    value    = "/"
+  }
+
+  action {
+    type         = "block"
+    redirect_url = "https://example.com"
+  }
+}
+`,
+			contains: "action.redirect_url is not supported by fastly_ngwaf_request_rule; remove it",
+		},
+		{
+			name: "request rule with an exclude_signal action",
+			source: `resource "fastly_ngwaf_workspace_rule" "r" {
+  workspace_id = "ws"
+  type         = "request"
+  description  = "rule"
+  enabled      = true
+
+  condition {
+    field    = "path"
+    operator = "equals"
+    value    = "/"
+  }
+
+  action {
+    type   = "exclude_signal"
+    signal = "XSS"
+  }
+}
+`,
+			contains: `action.type "exclude_signal" is not supported by fastly_ngwaf_workspace_request_rule`,
+		},
+		{
+			name: "request rule add_signal action missing signal",
+			source: `resource "fastly_ngwaf_workspace_rule" "r" {
+  workspace_id = "ws"
+  type         = "request"
+  description  = "rule"
+  enabled      = true
+
+  condition {
+    field    = "path"
+    operator = "equals"
+    value    = "/"
+  }
+
+  action {
+    type = "add_signal"
+  }
+}
+`,
+			contains: `action.signal is required by fastly_ngwaf_workspace_request_rule for action type "add_signal"`,
+		},
+		{
+			name: "account request rule with a workspace-only action",
+			source: `resource "fastly_ngwaf_account_rule" "r" {
+  type        = "request"
+  description = "rule"
+  enabled     = true
+  applies_to  = ["*"]
+
+  condition {
+    field    = "path"
+    operator = "equals"
+    value    = "/"
+  }
+
+  action {
+    type = "verify_token"
+  }
+}
+`,
+			contains: `action.type "verify_token" is not supported by fastly_ngwaf_request_rule`,
+		},
+		{
+			name: "signal rule with a rate limit",
+			source: signalRule("  action {\n    type   = \"exclude_signal\"\n    signal = \"XSS\"\n  }\n\n" +
+				"  rate_limit {\n    signal    = \"site.sig\"\n    threshold = 10\n    interval  = 60\n    duration  = 300\n\n    client_identifiers {\n      type = \"ip\"\n    }\n  }"),
+			contains: "rate_limit is not supported by fastly_ngwaf_workspace_signal_rule",
+		},
+		{
+			name: "request rule with a rate limit",
+			source: `resource "fastly_ngwaf_workspace_rule" "r" {
+  workspace_id = "ws"
+  type         = "request"
+  description  = "rule"
+  enabled      = true
+
+  condition {
+    field    = "path"
+    operator = "equals"
+    value    = "/"
+  }
+
+  action {
+    type = "block"
+  }
+
+  rate_limit {
+    signal    = "site.sig"
+    threshold = 10
+    interval  = 60
+    duration  = 300
+
+    client_identifiers {
+      type = "ip"
+    }
+  }
+}
+`,
+			contains: "rate_limit is not supported by fastly_ngwaf_workspace_request_rule",
+		},
+		{
+			name: "request rule with a dynamic rate limit",
+			source: `resource "fastly_ngwaf_workspace_rule" "r" {
+  workspace_id = "ws"
+  type         = "request"
+  description  = "rule"
+  enabled      = true
+
+  condition {
+    field    = "path"
+    operator = "equals"
+    value    = "/"
+  }
+
+  action {
+    type = "block"
+  }
+
+  dynamic "rate_limit" {
+    for_each = []
+    content {
+      signal    = "site.sig"
+      threshold = 10
+      interval  = 60
+      duration  = 300
+    }
+  }
+}
+`,
+			contains: "rate_limit is not supported by fastly_ngwaf_workspace_request_rule",
+		},
+		{
+			name: "templated signal rule with a response code",
+			source: `resource "fastly_ngwaf_workspace_rule" "r" {
+  workspace_id = "ws"
+  type         = "templated_signal"
+  description  = ""
+  enabled      = true
+
+  action {
+    type          = "templated_signal"
+    signal        = "LOGINATTEMPT"
+    response_code = 403
+  }
+}
+`,
+			contains: "action.response_code is not supported by fastly_ngwaf_workspace_templated_signal_rule; remove it",
+		},
+		{
 			name: "templated signal rule with a description",
 			source: `resource "fastly_ngwaf_workspace_rule" "r" {
   workspace_id = "ws"

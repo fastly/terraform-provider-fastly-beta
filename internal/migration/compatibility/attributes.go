@@ -313,6 +313,17 @@ var attributeRules = []Rule{
 		Notes:          "`error_threshold` is not present on the CDN Auto backend model; a configured value cannot be preserved.",
 	},
 	{
+		ID:             "compute-backend-error-threshold",
+		Kind:           ConstructAttribute,
+		Family:         FamilyCompute,
+		Legacy:         "fastly_service_compute.backend.error_threshold",
+		Support:        SupportUnsupported,
+		HCL:            HCLReject,
+		State:          StateNone,
+		ImportIdentity: ImportNone,
+		Notes:          "`error_threshold` is not present on the Compute Auto backend model; a configured value cannot be preserved.",
+	},
+	{
 		ID:             "cdn-backend-ssl-client-cert",
 		Kind:           ConstructAttribute,
 		Family:         FamilyCDN,

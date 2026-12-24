@@ -220,6 +220,14 @@ the migration before any write:
   rule `action.type` other than `templated_signal`, or a templated signal
   `description` other than `""`, since the target cannot represent them;
 - `dynamic "action"` blocks on signal or templated signal rules;
+- `rate_limit` on a request, signal or templated signal rule;
+- a literal `action.type` the selected rule type does not accept, such as
+  `exclude_signal` on a request rule;
+- an action that omits or leaves empty a field its type requires, such as
+  `signal`, or sets a field its type does not accept, such as `redirect_url`
+  on an `allow` action. Signal and account rule actions have no
+  `redirect_url` or `response_code` at all, so setting either blocks the
+  migration even when the value is `null`;
 - references to outputs a target drops, such as `type` or account-list and
   account-signal `applies_to`, and indexed account-rule `applies_to`, which
   is now a set.
@@ -467,13 +475,14 @@ no-op plan.
 The VCL-07 migration provides reviewed HCL authentication rewrites and
 legacy format defaults for 14 logging endpoints, including SDKv2 10.3.0
 `logging_fos`. Sumo Logic also pins its legacy `message_type = "classic"`.
-`logging_logentries` remains unsupported. This ticket does not enable
-Compute FOS or unreviewed Compute token/password migrations.
+`logging_logentries` remains unsupported.
 
-Compute `logging_newrelicotlp` migrates automatically: `token` moves into
-`authentication`, and `format`, `format_version`, `placement` and
-`response_condition`, which had no Compute effect, are removed whatever their
-values. The other Compute token and password endpoints stay blocked.
+The same 14 endpoints migrate automatically in Compute services. Credentials
+move into `authentication` as they do for VCL, and Compute has no log format
+to pin. For `logging_newrelicotlp`, `format`, `format_version`, `placement`
+and `response_condition`, which had no Compute effect, are removed whatever
+their values. The other Compute endpoints never accepted these fields, so
+the CLI rejects them there.
 
 See [LOGGING_ENDPOINT_COVERAGE.md](LOGGING_ENDPOINT_COVERAGE.md) for the
 complete 29-type inventory, prerequisites, offline and live verification

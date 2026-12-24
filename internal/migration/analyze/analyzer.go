@@ -807,6 +807,9 @@ func (a *Analyzer) analyzeResource(
 		strings.HasPrefix(resourceType, "fastly_ngwaf_") ||
 		strings.HasPrefix(resourceType, "fastly_ai_runtime_control_")) &&
 		rule.Support == compatibility.SupportAutomatic {
+		if strings.HasPrefix(resourceType, "fastly_ngwaf_") {
+			analyzeNGWAF(state, block, rule)
+		}
 		a.analyzeStandaloneBody(state, block.Body, resourceType, resourceName)
 		return
 	}

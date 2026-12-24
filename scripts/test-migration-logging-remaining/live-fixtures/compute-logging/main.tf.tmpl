@@ -1,0 +1,112 @@
+# Disposable SDKv2 Compute service with inert credential logging endpoints.
+terraform {
+  required_providers {
+    fastly = {
+      source  = "fastly/fastly"
+      version = "= @LEGACY_PROVIDER_VERSION@"
+    }
+  }
+}
+
+variable "test_service_name" {
+  type = string
+}
+
+# Synthetic value; no logs are delivered and no receiver account is used.
+variable "test_credential" {
+  type      = string
+  sensitive = true
+  default   = "synthetic-logging-credential"
+}
+
+data "fastly_package_hash" "pkg" {
+  filename = "package.tar.gz"
+}
+
+resource "fastly_service_compute" "demo" {
+  name          = var.test_service_name
+  force_destroy = true
+
+  domain {
+    name = "${var.test_service_name}.fastly-example.com"
+  }
+
+  backend {
+    name    = "origin"
+    address = "origin.fastly-example.com"
+    port    = 443
+  }
+
+  package {
+    filename         = "package.tar.gz"
+    source_code_hash = data.fastly_package_hash.pkg.hash
+  }
+
+  # The service receives no traffic, so no endpoint is ever contacted.
+  logging_datadog {
+    name   = "datadog-live"
+    token  = var.test_credential
+    region = "EU1"
+  }
+
+  logging_ftp {
+    name     = "ftp-live"
+    address  = "ftp.fastly-example.com"
+    user     = "log-user"
+    password = var.test_credential
+    path     = "/logs/"
+    period   = 600
+  }
+
+  logging_sftp {
+    name            = "sftp-live"
+    address         = "sftp.fastly-example.com"
+    user            = "log-user"
+    password        = var.test_credential
+    path            = "/logs/"
+    ssh_known_hosts = "sftp.fastly-example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEmuNYPrqg9tjqfR14ye3Pvsm9sjIx6EJwm5tMXIMaN1"
+  }
+
+  logging_loggly {
+    name  = "loggly-live"
+    token = var.test_credential
+  }
+
+  logging_grafanacloudlogs {
+    name  = "grafanacloudlogs-live"
+    url   = "https://logs-prod-us-central1.grafana.net"
+    user  = "123456"
+    index = "{\"service\":\"migration-test\"}"
+    token = var.test_credential
+  }
+
+  logging_scalyr {
+    name   = "scalyr-live"
+    token  = var.test_credential
+    region = "EU"
+  }
+
+  logging_newrelic {
+    name   = "newrelic-live"
+    token  = var.test_credential
+    region = "EU"
+  }
+
+  logging_heroku {
+    name  = "heroku-live"
+    token = var.test_credential
+    url   = "https://1.us.logplex.io/logs"
+  }
+
+  logging_honeycomb {
+    name    = "honeycomb-live"
+    dataset = "migration-test"
+    token   = var.test_credential
+  }
+
+  logging_logshuttle {
+    name  = "logshuttle-live"
+    token = var.test_credential
+    url   = "https://logs.fastly-example.com/logshuttle"
+  }
+}
