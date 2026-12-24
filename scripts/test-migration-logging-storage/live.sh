@@ -301,12 +301,13 @@ ACCESS_KEY_SENSITIVITY_ONLY='
 def sensitive_paths: [paths(. == true)];
 def access_key_sensitivity_only:
   .change.actions == ["update"] and .change.before == .change.after and
-  (.change.before_sensitive | sensitive_paths) as $before |
-  (.change.after_sensitive | sensitive_paths) as $after |
-  ($before - $after) == [] and ($after - $before) != [] and
-  all(($after - $before)[];
-      length == 4 and .[0] == "logging_s3" and (.[1] | type) == "number" and
-      .[2] == "authentication" and .[3] == "access_key");'
+  # "as" binds more loosely than "and", so the bindings need parentheses.
+  ((.change.before_sensitive | sensitive_paths) as $before |
+   (.change.after_sensitive | sensitive_paths) as $after |
+   ($before - $after) == [] and ($after - $before) != [] and
+   all(($after - $before)[];
+       length == 4 and .[0] == "logging_s3" and (.[1] | type) == "number" and
+       .[2] == "authentication" and .[3] == "access_key"));'
 if ! jq -e --arg target "$TARGET_ADDRESS" "$ACCESS_KEY_SENSITIVITY_ONLY"'
   [.resource_changes[]?
    | select(.mode=="managed" and (

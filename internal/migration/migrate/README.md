@@ -317,8 +317,10 @@ migration-only update. Explicit expressions are preserved; if a format
 expression resolves to null, check the effective default manually. Historical
 schema fixtures establish value types, not historical default values.
 Compute has no VCL format, placement or response-condition fields.
-HTTPS state moves copy only names and gzip-level hints to disambiguate
-the API's zero versus the unset `-1` sentinel on the first refresh. Explicit
+State moves copy only names and gzip-level hints for every logging endpoint
+with a `gzip_level` (HTTPS, FTP, SFTP, Fastly Object Storage and the storage
+endpoints). This tells the API's zero apart from the unset `-1` sentinel, and
+keeps `-1` when a codec makes the API choose its own level. Explicit
 legacy `gzip_level = -1`, incompatible compression combinations, unsupported
 literal Kafka options, blank/unsupported VCL options, and literal non-HTTPS
 Elasticsearch URLs are rejected. Omit the gzip sentinel rather than setting
