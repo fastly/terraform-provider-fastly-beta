@@ -2,6 +2,16 @@
 
 ### BREAKING:
 
+### ENHANCEMENTS:
+
+### BUG FIXES:
+
+### Dependencies:
+
+## 0.4.0 (December 24, 2026)
+
+### BREAKING:
+
 - breaking(ngwaf_signal): remove `applies_to` from `fastly_ngwaf_signal` and the `fastly_ngwaf_signals` data source, as account signals always apply to all workspaces, and drop it in the related migrator ([#296](https://github.com/fastly/terraform-provider-fastly-beta/pull/296))
 
 ### ENHANCEMENTS:
@@ -31,6 +41,7 @@
 - fix(migration): verify the source provider for standalone domain moves, reject conflicting generated addresses, and identify services that require explicit activation or staging ([#292](https://github.com/fastly/terraform-provider-fastly-beta/pull/292))
 
 ### Dependencies:
+
 - build(deps): `github.com/hashicorp/hcl/v2` from 2.25.0 to 2.26.0 ([#301](https://github.com/fastly/terraform-provider-fastly-beta/pull/301))
 - build(deps): `github.com/urfave/cli/v3` from 3.14.0 to 3.15.2 ([#301](https://github.com/fastly/terraform-provider-fastly-beta/pull/301))
 - build(deps): `golang.org/x/crypto` from 0.60.0 to 0.61.0 ([#301](https://github.com/fastly/terraform-provider-fastly-beta/pull/301))
