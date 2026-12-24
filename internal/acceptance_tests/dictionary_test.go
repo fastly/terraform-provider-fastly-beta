@@ -12,7 +12,7 @@ import (
 func TestAccFastlyServiceCDNAuto_withDictionary(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	dictionaryName := fmt.Sprintf("dict_%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -48,7 +48,7 @@ func TestAccFastlyServiceCDNAuto_withDictionary(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withMultipleDictionaries(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	dictionaryName1 := fmt.Sprintf("dict_1_%s", acctest.RandString(10))
 	dictionaryName2 := fmt.Sprintf("dict_2_%s", acctest.RandString(10))
 
@@ -80,7 +80,7 @@ func TestAccFastlyServiceCDNAuto_withMultipleDictionaries(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withDictionaryUpdate(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	dictionaryName := fmt.Sprintf("dict_%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -124,7 +124,7 @@ func TestAccFastlyServiceCDNAuto_withDictionaryUpdate(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withWriteOnlyDictionaryForceDestroy(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	dictionaryName := fmt.Sprintf("dict_%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -180,7 +180,7 @@ func TestAccFastlyServiceCDNAuto_withWriteOnlyDictionaryForceDestroy(t *testing.
 func TestAccFastlyServiceCDNAuto_withDictionaryForceDestroy(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	dictionaryName := fmt.Sprintf("dict_%s", acctest.RandString(10))
 	dictionaryNameUpdated := fmt.Sprintf("dict_updated_%s", acctest.RandString(10))
 
@@ -231,7 +231,7 @@ func TestAccFastlyServiceCDNAuto_withDictionaryForceDestroy(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_withDictionary(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	dictionaryName := fmt.Sprintf("dict_%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -266,7 +266,7 @@ func TestAccFastlyServiceComputeAuto_withDictionary(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_withDictionaryForceDestroy(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	dictionaryName := fmt.Sprintf("dict_%s", acctest.RandString(10))
 	dictionaryNameUpdated := fmt.Sprintf("dict_updated_%s", acctest.RandString(10))
 

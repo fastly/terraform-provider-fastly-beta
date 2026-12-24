@@ -11,7 +11,7 @@ tell Git about your signing key.
 1. Merge all PRs intended for the release.
 1. Rebase latest remote main branch locally (`git pull --rebase origin main`).
 1. Update the `version` constraint in `examples/provider/provider.tf` to the new release version.
-1. Ensure the code is release-ready (`make release-check`), which runs the build, lint, baseline test suite, and generates/validates docs. Requires `FASTLY_API_TOKEN` to be set, since the baseline test suite makes real API calls.
+1. Ensure the code is release-ready (`make release-check`), which runs the build, unit tests (including the migrator golden tests), the `fastly-tf-migrate` build, lint, the baseline test suite, and generates/validates docs. Requires `FASTLY_API_TOKEN` to be set, since the baseline test suite makes real API calls.
 1. Open a new PR to update CHANGELOG ([example](https://github.com/fastly/terraform-provider-fastly/pull/498/files)).
     - We utilize [Semantic Versioning](https://semver.org/) and only include relevant/significant changes within the CHANGELOG.
 1. 🚨 Ensure any _removals_ are considered a BREAKING CHANGE and must be published in a major release.

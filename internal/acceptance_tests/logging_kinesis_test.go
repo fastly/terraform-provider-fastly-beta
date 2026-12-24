@@ -18,7 +18,7 @@ import (
 func TestAccFastlyServiceLoggingKinesis_basic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("kinesis-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -56,7 +56,7 @@ func TestAccFastlyServiceLoggingKinesis_basic(t *testing.T) {
 func TestAccFastlyServiceLoggingKinesis_emptyFormat(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("kinesis-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -79,7 +79,7 @@ func TestAccFastlyServiceLoggingKinesis_emptyFormat(t *testing.T) {
 func TestAccFastlyServiceLoggingKinesis_missingAuthentication(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("kinesis-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -97,7 +97,7 @@ func TestAccFastlyServiceLoggingKinesis_missingAuthentication(t *testing.T) {
 func TestAccFastlyServiceLoggingKinesis_update(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("kinesis-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -134,7 +134,7 @@ func TestAccFastlyServiceLoggingKinesis_update(t *testing.T) {
 func TestAccFastlyServiceLoggingKinesis_importBasic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("kinesis-logger-%s", acctest.RandString(10))
 
 	var serviceID string
@@ -180,7 +180,7 @@ func TestAccFastlyServiceLoggingKinesis_importBasic(t *testing.T) {
 func TestAccFastlyServiceLoggingKinesis_clearToDefaults(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("kinesis-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -229,7 +229,7 @@ func TestAccFastlyServiceLoggingKinesis_clearToDefaults(t *testing.T) {
 func TestAccFastlyServiceLoggingKinesis_placementUnsetVsNone(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("kinesis-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -279,7 +279,7 @@ func TestAccFastlyServiceLoggingKinesis_placementUnsetVsNone(t *testing.T) {
 func TestAccFastlyServiceLoggingKinesis_versionUpdateInPlace(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("kinesis-logger-%s", acctest.RandString(10))
 
 	var serviceID string

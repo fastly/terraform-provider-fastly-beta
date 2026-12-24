@@ -17,7 +17,7 @@ import (
 func TestAccFastlyServiceDirector_basic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	directorName := fmt.Sprintf("director-%s", acctest.RandString(10))
 
@@ -56,7 +56,7 @@ func TestAccFastlyServiceDirector_basic(t *testing.T) {
 func TestAccFastlyServiceDirector_update(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	directorName := fmt.Sprintf("director-%s", acctest.RandString(10))
 
@@ -115,7 +115,7 @@ func TestAccFastlyServiceDirector_computeServiceRejected(t *testing.T) {
 func TestAccFastlyServiceDirector_lockedVersion(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	directorName := fmt.Sprintf("director-%s", acctest.RandString(10))
 
@@ -171,7 +171,7 @@ func TestAccFastlyServiceDirector_lockedVersion(t *testing.T) {
 func TestAccFastlyServiceDirector_importBasic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	directorName := fmt.Sprintf("director-%s", acctest.RandString(10))
 
@@ -216,7 +216,7 @@ func TestAccFastlyServiceDirector_importBasic(t *testing.T) {
 func TestAccFastlyServiceDirector_nameForcesReplace(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	directorName1 := fmt.Sprintf("director-%s", acctest.RandString(10))
 	directorName2 := fmt.Sprintf("director-%s", acctest.RandString(10))

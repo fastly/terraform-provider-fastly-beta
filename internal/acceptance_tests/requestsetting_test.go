@@ -17,7 +17,7 @@ import (
 func TestAccFastlyServiceRequestSetting_basic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	requestSettingName := fmt.Sprintf("request-setting-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -55,7 +55,7 @@ func TestAccFastlyServiceRequestSetting_basic(t *testing.T) {
 func TestAccFastlyServiceRequestSetting_update(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	requestSettingName := fmt.Sprintf("request-setting-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -98,7 +98,7 @@ func TestAccFastlyServiceRequestSetting_update(t *testing.T) {
 func TestAccFastlyServiceRequestSetting_clearOptionalEnums(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	requestSettingName := fmt.Sprintf("request-setting-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -139,7 +139,7 @@ func TestAccFastlyServiceRequestSetting_clearOptionalEnums(t *testing.T) {
 func TestAccFastlyServiceRequestSetting_withRequestCondition(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	requestSettingName := fmt.Sprintf("request-setting-%s", acctest.RandString(10))
 	conditionName := fmt.Sprintf("condition-%s", acctest.RandString(10))
 
@@ -184,7 +184,7 @@ func TestAccFastlyServiceRequestSetting_computeServiceRejected(t *testing.T) {
 func TestAccFastlyServiceRequestSetting_lockedVersion(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	requestSettingName := fmt.Sprintf("request-setting-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -239,7 +239,7 @@ func TestAccFastlyServiceRequestSetting_lockedVersion(t *testing.T) {
 func TestAccFastlyServiceRequestSetting_importBasic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	requestSettingName := fmt.Sprintf("request-setting-%s", acctest.RandString(10))
 
 	var serviceID string
@@ -283,7 +283,7 @@ func TestAccFastlyServiceRequestSetting_importBasic(t *testing.T) {
 func TestAccFastlyServiceRequestSetting_nameForcesReplace(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	requestSettingName1 := fmt.Sprintf("request-setting-%s", acctest.RandString(10))
 	requestSettingName2 := fmt.Sprintf("request-setting-%s", acctest.RandString(10))
 
@@ -314,7 +314,7 @@ func TestAccFastlyServiceRequestSetting_nameForcesReplace(t *testing.T) {
 func TestAccFastlyServiceRequestSetting_delete(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	requestSettingName := fmt.Sprintf("request-setting-%s", acctest.RandString(10))
 
 	var serviceID string

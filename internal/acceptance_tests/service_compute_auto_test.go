@@ -14,7 +14,7 @@ import (
 func TestAccFastlyServiceComputeAuto_basic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { PreCheck(t) },
@@ -44,7 +44,7 @@ func TestAccFastlyServiceComputeAuto_basic(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_withBackend(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -79,7 +79,7 @@ func TestAccFastlyServiceComputeAuto_withBackend(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_survivesPartialCreateFailure(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-pkg-recover-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -114,7 +114,7 @@ func TestAccFastlyServiceComputeAuto_survivesPartialCreateFailure(t *testing.T) 
 func TestAccFastlyServiceComputeAuto_withResourceLink(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	kvStoreName := fmt.Sprintf("tf-test-kv-%s", acctest.RandString(10))
 	linkName := fmt.Sprintf("tf_test_link_%s", acctest.RandString(10))
 
@@ -144,7 +144,7 @@ func TestAccFastlyServiceComputeAuto_withResourceLink(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_resourceLinkRename(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	kvStoreName := fmt.Sprintf("tf-test-kv-%s", acctest.RandString(10))
 	linkName := fmt.Sprintf("tf_test_link_%s", acctest.RandString(10))
 	linkNameRenamed := fmt.Sprintf("tf_test_link_renamed_%s", acctest.RandString(10))
@@ -185,7 +185,7 @@ func TestAccFastlyServiceComputeAuto_resourceLinkRename(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_resourceLinkRetarget(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	kvStoreName1 := fmt.Sprintf("tf-test-kv-1-%s", acctest.RandString(10))
 	kvStoreName2 := fmt.Sprintf("tf-test-kv-2-%s", acctest.RandString(10))
 	linkName := fmt.Sprintf("tf_test_link_%s", acctest.RandString(10))
@@ -230,7 +230,7 @@ func TestAccFastlyServiceComputeAuto_resourceLinkRetarget(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_resourceLinkRemove(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	kvStoreName := fmt.Sprintf("tf-test-kv-%s", acctest.RandString(10))
 	linkName := fmt.Sprintf("tf_test_link_%s", acctest.RandString(10))
 
@@ -280,7 +280,7 @@ func TestAccFastlyServiceComputeAuto_resourceLinkRemove(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_resourceLinkImport(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	kvStoreName := fmt.Sprintf("tf-test-kv-%s", acctest.RandString(10))
 	linkName := fmt.Sprintf("tf_test_link_%s", acctest.RandString(10))
 
@@ -309,7 +309,7 @@ func TestAccFastlyServiceComputeAuto_resourceLinkImport(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_withACLResourceLink(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	aclName := fmt.Sprintf("tf_test_acl_%s", acctest.RandString(10))
 	linkName := fmt.Sprintf("tf_test_link_%s", acctest.RandString(10))
 
@@ -339,7 +339,7 @@ func TestAccFastlyServiceComputeAuto_withACLResourceLink(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_ACLResourceLinkRename(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	aclName := fmt.Sprintf("tf_test_acl_%s", acctest.RandString(10))
 	linkName := fmt.Sprintf("tf_test_link_%s", acctest.RandString(10))
 	linkNameRenamed := fmt.Sprintf("tf_test_link_renamed_%s", acctest.RandString(10))
@@ -380,7 +380,7 @@ func TestAccFastlyServiceComputeAuto_ACLResourceLinkRename(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_ACLResourceLinkRetarget(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	aclName1 := fmt.Sprintf("tf_test_acl_1_%s", acctest.RandString(10))
 	aclName2 := fmt.Sprintf("tf_test_acl_2_%s", acctest.RandString(10))
 	linkName := fmt.Sprintf("tf_test_link_%s", acctest.RandString(10))
@@ -425,7 +425,7 @@ func TestAccFastlyServiceComputeAuto_ACLResourceLinkRetarget(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_ACLResourceLinkRemove(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	aclName := fmt.Sprintf("tf_test_acl_%s", acctest.RandString(10))
 	linkName := fmt.Sprintf("tf_test_link_%s", acctest.RandString(10))
 
@@ -475,7 +475,7 @@ func TestAccFastlyServiceComputeAuto_ACLResourceLinkRemove(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_ACLResourceLinkImport(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	aclName := fmt.Sprintf("tf_test_acl_%s", acctest.RandString(10))
 	linkName := fmt.Sprintf("tf_test_link_%s", acctest.RandString(10))
 
@@ -505,7 +505,7 @@ func TestAccFastlyServiceComputeAuto_update(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
 	serviceNameUpdated := fmt.Sprintf("tf-test-updated-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { PreCheck(t) },
@@ -543,7 +543,7 @@ func TestAccFastlyServiceComputeAuto_update(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_multipleBackends(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { PreCheck(t) },
@@ -566,8 +566,8 @@ func TestAccFastlyServiceComputeAuto_multipleBackends(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_preservesBackendAndDomainOrder(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainBName := fmt.Sprintf("b-%s.example.com", acctest.RandString(10))
-	domainAName := fmt.Sprintf("a-%s.example.com", acctest.RandString(10))
+	domainBName := fmt.Sprintf("b-%s.fastly-example.com", acctest.RandString(10))
+	domainAName := fmt.Sprintf("a-%s.fastly-example.com", acctest.RandString(10))
 	config := ConfigComputeAutoUnsortedBackendAndDomainBlocks(serviceName, domainBName, domainAName)
 	reversedConfig := ConfigComputeAutoReversedBackendAndDomainBlocks(serviceName, domainBName, domainAName)
 
@@ -623,7 +623,7 @@ func TestAccFastlyServiceComputeAuto_preservesBackendAndDomainOrder(t *testing.T
 func TestAccFastlyServiceComputeAuto_import(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { PreCheck(t) },
@@ -652,7 +652,7 @@ func TestAccFastlyServiceComputeAuto_import(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_packageImportRefreshesHash(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { PreCheck(t) },

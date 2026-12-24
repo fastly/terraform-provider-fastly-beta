@@ -167,7 +167,7 @@ func TestAccFastlyServiceCDNAuto_forEach(t *testing.T) {
 	cli := newTerraformCLI(t, "service_cdn_auto_for_each")
 
 	prefix := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	dom := func() string { return fmt.Sprintf("%s.example.com", acctest.RandString(10)) }
+	dom := func() string { return fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10)) }
 	writeVars := func(name string, domains map[string]string) string {
 		var b strings.Builder
 		fmt.Fprintf(&b, "prefix = %q\ndomains = {\n", prefix)
@@ -208,7 +208,7 @@ func TestAccFastlyServiceCDNAuto_importBlock(t *testing.T) {
 	cli := newTerraformCLI(t, "service_cdn_auto_import_block")
 
 	name := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	cli.writeFile("inputs.tfvars", fmt.Sprintf("name   = %q\ndomain = %q\n", name, fmt.Sprintf("%s.example.com", acctest.RandString(10))))
+	cli.writeFile("inputs.tfvars", fmt.Sprintf("name   = %q\ndomain = %q\n", name, fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))))
 	vars := "inputs.tfvars"
 
 	cli.must("init")
@@ -238,7 +238,7 @@ func TestAccFastlyServiceComputeAuto_importBlock(t *testing.T) {
 	cli := newTerraformCLI(t, "service_compute_auto_import_block")
 
 	name := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	cli.writeFile("inputs.tfvars", fmt.Sprintf("name         = %q\ndomain       = %q\npackage_path = %q\n", name, fmt.Sprintf("%s.example.com", acctest.RandString(10)), GetPackagePath()))
+	cli.writeFile("inputs.tfvars", fmt.Sprintf("name         = %q\ndomain       = %q\npackage_path = %q\n", name, fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10)), GetPackagePath()))
 	vars := "inputs.tfvars"
 
 	cli.must("init")

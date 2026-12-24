@@ -16,7 +16,7 @@ import (
 func TestAccFastlyServiceCDNAuto_withLoggingGrafanaCloudLogs(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("grafanacloudlogs-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -70,7 +70,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingGrafanaCloudLogs(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_loggingGrafanaCloudLogsEmptyFormat(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("grafanacloudlogs-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -88,7 +88,7 @@ func TestAccFastlyServiceCDNAuto_loggingGrafanaCloudLogsEmptyFormat(t *testing.T
 func TestAccFastlyServiceCDNAuto_withLoggingGrafanaCloudLogsUpdate(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("grafanacloudlogs-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -135,7 +135,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingGrafanaCloudLogsUpdate(t *testing.T)
 func TestAccFastlyServiceCDNAuto_withLoggingGrafanaCloudLogsRemoved(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("grafanacloudlogs-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -173,7 +173,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingGrafanaCloudLogsRemoved(t *testing.T
 func TestAccFastlyServiceCDNAuto_loggingGrafanaCloudLogsPlacementUnsetVsNone(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("grafanacloudlogs-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -231,7 +231,7 @@ func TestAccFastlyServiceCDNAuto_loggingGrafanaCloudLogsPlacementUnsetVsNone(t *
 func TestAccFastlyServiceCDNAuto_withMultipleLoggingGrafanaCloudLogs(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName1 := fmt.Sprintf("grafanacloudlogs-logger-1-%s", acctest.RandString(10))
 	loggerName2 := fmt.Sprintf("grafanacloudlogs-logger-2-%s", acctest.RandString(10))
 
@@ -267,7 +267,7 @@ func TestAccFastlyServiceCDNAuto_withMultipleLoggingGrafanaCloudLogs(t *testing.
 func TestAccFastlyServiceCDNAuto_withBackendAndLoggingGrafanaCloudLogs(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	loggerName := fmt.Sprintf("grafanacloudlogs-logger-%s", acctest.RandString(10))
 
@@ -299,7 +299,7 @@ func TestAccFastlyServiceCDNAuto_withBackendAndLoggingGrafanaCloudLogs(t *testin
 func TestAccFastlyServiceComputeAuto_withLoggingGrafanaCloudLogs(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("grafanacloudlogs-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -340,7 +340,7 @@ func TestAccFastlyServiceComputeAuto_withLoggingGrafanaCloudLogs(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_loggingGrafanaCloudLogsRejectsVCLOnlyFields(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("grafanacloudlogs-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{

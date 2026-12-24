@@ -24,7 +24,7 @@ const (
 func TestAccFastlyBotManagement_lifecycle(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	workspaceName := fmt.Sprintf("tf-test-bot-management-%s", acctest.RandString(10))
 

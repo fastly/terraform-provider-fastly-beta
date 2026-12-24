@@ -3,7 +3,7 @@ resource "fastly_service_cdn_auto" "service" {
   force_destroy = true
 
   domain {
-    name = "${var.subdomain}.example.com"
+    name = "${var.subdomain}.fastly-example.com"
   }
 
   dynamic "backend" {

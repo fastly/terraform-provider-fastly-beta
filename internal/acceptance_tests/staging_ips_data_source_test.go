@@ -12,7 +12,7 @@ func TestAccFastlyDataSourceStagingIPs_Config(t *testing.T) {
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf-test-staging-ips-ds-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{

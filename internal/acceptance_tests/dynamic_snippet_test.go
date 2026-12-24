@@ -18,7 +18,7 @@ func TestAccFastlyServiceCDNAuto_withDynamicSnippet(t *testing.T) {
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf-test-dynamic-snippet-auto-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	snippetName := fmt.Sprintf("dynamic_%s", acctest.RandString(10))
 
@@ -49,7 +49,7 @@ func TestAccFastlyServiceCDNAuto_withDynamicSnippetMetadataUpdate(t *testing.T) 
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf-test-dynamic-snippet-auto-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	snippetName := fmt.Sprintf("dynamic_%s", acctest.RandString(10))
 
@@ -85,7 +85,7 @@ func TestAccFastlyServiceDynamicSnippetContent_create(t *testing.T) {
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf-test-dynamic-snippet-content-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	snippetName := fmt.Sprintf("dynamic_%s", acctest.RandString(10))
 	content := dynamicSnippetBoilerplate("one")
@@ -113,7 +113,7 @@ func TestAccFastlyServiceDynamicSnippetContent_updateDoesNotCloneService(t *test
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf-test-dynamic-snippet-content-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	snippetName := fmt.Sprintf("dynamic_%s", acctest.RandString(10))
 	contentOne := dynamicSnippetBoilerplate("one")
@@ -148,7 +148,7 @@ func TestAccFastlyServiceDynamicSnippetContent_import(t *testing.T) {
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf-test-dynamic-snippet-content-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	snippetName := fmt.Sprintf("dynamic_%s", acctest.RandString(10))
 	content := dynamicSnippetBoilerplate("import")
@@ -178,7 +178,7 @@ func TestAccFastlyServiceDynamicSnippetContent_deleteManageSnippetsTrue(t *testi
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf-test-dynamic-snippet-content-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	snippetName := fmt.Sprintf("dynamic_%s", acctest.RandString(10))
 	content := dynamicSnippetBoilerplate("delete")
@@ -204,7 +204,7 @@ func TestAccFastlyServiceDynamicSnippetContent_deleteManageSnippetsFalse(t *test
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf-test-dynamic-snippet-content-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	snippetName := fmt.Sprintf("dynamic_%s", acctest.RandString(10))
 	content := dynamicSnippetBoilerplate("delete")
@@ -230,7 +230,7 @@ func TestAccFastlyServiceCDNAuto_createsWithDynamicSnippetIncludedByMainVCL(t *t
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf-test-dynamic-snippet-seed-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	snippetName := fmt.Sprintf("dynamic_%s", acctest.RandString(10))
 	vclName := fmt.Sprintf("main_%s", acctest.RandString(10))
@@ -273,8 +273,8 @@ func TestAccFastlyServiceCDNAuto_unrelatedUpdateDoesNotResetSeparatelyManagedDyn
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf-test-dynamic-snippet-content-%s", acctest.RandString(10))
-	domainNameOne := fmt.Sprintf("%s.example.com", acctest.RandString(10))
-	domainNameTwo := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainNameOne := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
+	domainNameTwo := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	snippetName := fmt.Sprintf("dynamic_%s", acctest.RandString(10))
 	content := dynamicSnippetBoilerplate("unrelated-update")
@@ -344,7 +344,7 @@ func TestAccFastlyServiceCDNAuto_withRegularAndDynamicSnippetNameConflict(t *tes
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf-test-dynamic-snippet-conflict-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	snippetName := fmt.Sprintf("shared_%s", acctest.RandString(10))
 	filePath := writeSnippetFile(t, "dynamic-conflict.vcl", snippetBoilerplate("conflict"))

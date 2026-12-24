@@ -16,7 +16,7 @@ import (
 func TestAccFastlyServiceRateLimiter_basic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	rateLimiterName := fmt.Sprintf("ratelimiter-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -51,7 +51,7 @@ func TestAccFastlyServiceRateLimiter_basic(t *testing.T) {
 func TestAccFastlyServiceRateLimiter_update(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	rateLimiterName := fmt.Sprintf("ratelimiter-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -91,7 +91,7 @@ func TestAccFastlyServiceRateLimiter_update(t *testing.T) {
 func TestAccFastlyServiceRateLimiter_clearingResponseRecreates(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	rateLimiterName := fmt.Sprintf("ratelimiter-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -148,7 +148,7 @@ func TestAccFastlyServiceRateLimiter_computeServiceRejected(t *testing.T) {
 func TestAccFastlyServiceRateLimiter_lockedVersion(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	rateLimiterName := fmt.Sprintf("ratelimiter-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -203,7 +203,7 @@ func TestAccFastlyServiceRateLimiter_lockedVersion(t *testing.T) {
 func TestAccFastlyServiceRateLimiter_importBasic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	rateLimiterName := fmt.Sprintf("ratelimiter-%s", acctest.RandString(10))
 
 	var serviceID string

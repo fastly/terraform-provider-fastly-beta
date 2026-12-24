@@ -142,7 +142,7 @@ func TestAccFastlyAlert_domainsScoped(t *testing.T) {
 
 	suffix := acctest.RandString(10)
 	serviceName := fmt.Sprintf("tf-test-%s", suffix)
-	domainName := fmt.Sprintf("%s.example.com", suffix)
+	domainName := fmt.Sprintf("%s.fastly-example.com", suffix)
 	alertName := fmt.Sprintf("tf-test-alert-%s", suffix)
 
 	resource.Test(t, resource.TestCase{

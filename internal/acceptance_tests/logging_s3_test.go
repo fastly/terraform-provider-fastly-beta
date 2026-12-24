@@ -19,7 +19,7 @@ import (
 func TestAccFastlyServiceLoggingS3_basic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("s3-logger-%s", acctest.RandString(10))
 	bucketName := fmt.Sprintf("tf-test-bucket-%s", acctest.RandString(10))
 
@@ -48,7 +48,7 @@ func TestAccFastlyServiceLoggingS3_basic(t *testing.T) {
 func TestAccFastlyServiceLoggingS3_emptyFormat(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("s3-logger-%s", acctest.RandString(10))
 	bucketName := fmt.Sprintf("tf-test-bucket-%s", acctest.RandString(10))
 
@@ -69,7 +69,7 @@ func TestAccFastlyServiceLoggingS3_emptyFormat(t *testing.T) {
 func TestAccFastlyServiceLoggingS3_emptyTimestampFormat(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("s3-logger-%s", acctest.RandString(10))
 	bucketName := fmt.Sprintf("tf-test-bucket-%s", acctest.RandString(10))
 
@@ -90,7 +90,7 @@ func TestAccFastlyServiceLoggingS3_emptyTimestampFormat(t *testing.T) {
 func TestAccFastlyServiceLoggingS3_emptyDomain(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("s3-logger-%s", acctest.RandString(10))
 	bucketName := fmt.Sprintf("tf-test-bucket-%s", acctest.RandString(10))
 
@@ -109,7 +109,7 @@ func TestAccFastlyServiceLoggingS3_emptyDomain(t *testing.T) {
 func TestAccFastlyServiceLoggingS3_update(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("s3-logger-%s", acctest.RandString(10))
 	bucketName := fmt.Sprintf("tf-test-bucket-%s", acctest.RandString(10))
 
@@ -157,7 +157,7 @@ func TestAccFastlyServiceLoggingS3_update(t *testing.T) {
 func TestAccFastlyServiceLoggingS3_iamRole(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("s3-logger-%s", acctest.RandString(10))
 	bucketName := fmt.Sprintf("tf-test-bucket-%s", acctest.RandString(10))
 
@@ -190,7 +190,7 @@ func TestAccFastlyServiceLoggingS3_iamRole(t *testing.T) {
 func TestAccFastlyServiceLoggingS3_credentialSwitchClearsKeys(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("s3-logger-%s", acctest.RandString(10))
 	bucketName := fmt.Sprintf("tf-test-bucket-%s", acctest.RandString(10))
 
@@ -267,7 +267,7 @@ func TestAccFastlyServiceLoggingS3_authEnvDefaults(t *testing.T) {
 func TestAccFastlyServiceLoggingS3_allAttr(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("s3-logger-%s", acctest.RandString(10))
 	bucketName := fmt.Sprintf("tf-test-bucket-%s", acctest.RandString(10))
 
@@ -303,7 +303,7 @@ func TestAccFastlyServiceLoggingS3_allAttr(t *testing.T) {
 func TestAccFastlyServiceLoggingS3_clearToDefaults(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("s3-logger-%s", acctest.RandString(10))
 	bucketName := fmt.Sprintf("tf-test-bucket-%s", acctest.RandString(10))
 
@@ -364,7 +364,7 @@ func TestAccFastlyServiceLoggingS3_clearToDefaults(t *testing.T) {
 func TestAccFastlyServiceLoggingS3_placementUnsetVsNone(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("s3-logger-%s", acctest.RandString(10))
 	bucketName := fmt.Sprintf("tf-test-bucket-%s", acctest.RandString(10))
 
@@ -410,7 +410,7 @@ func TestAccFastlyServiceLoggingS3_placementUnsetVsNone(t *testing.T) {
 func TestAccFastlyServiceLoggingS3_importBasic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("s3-logger-%s", acctest.RandString(10))
 	bucketName := fmt.Sprintf("tf-test-bucket-%s", acctest.RandString(10))
 
@@ -462,7 +462,7 @@ func TestAccFastlyServiceLoggingS3_importBasic(t *testing.T) {
 func TestAccFastlyServiceLoggingS3_compressionCodec(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("s3-logger-%s", acctest.RandString(10))
 	bucketName := fmt.Sprintf("tf-test-bucket-%s", acctest.RandString(10))
 
@@ -502,7 +502,7 @@ func TestAccFastlyServiceLoggingS3_compressionCodec(t *testing.T) {
 func TestAccFastlyServiceLoggingS3_gzipCodec(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("s3-logger-%s", acctest.RandString(10))
 	bucketName := fmt.Sprintf("tf-test-bucket-%s", acctest.RandString(10))
 
@@ -529,7 +529,7 @@ func TestAccFastlyServiceLoggingS3_gzipCodec(t *testing.T) {
 func TestAccFastlyServiceLoggingS3_gzipLevelRange(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("s3-logger-%s", acctest.RandString(10))
 	bucketName := fmt.Sprintf("tf-test-bucket-%s", acctest.RandString(10))
 
@@ -552,7 +552,7 @@ func TestAccFastlyServiceLoggingS3_gzipLevelRange(t *testing.T) {
 func TestAccFastlyServiceLoggingS3_gzipLevelSentinelRejected(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("s3-logger-%s", acctest.RandString(10))
 	bucketName := fmt.Sprintf("tf-test-bucket-%s", acctest.RandString(10))
 
@@ -574,7 +574,7 @@ func TestAccFastlyServiceLoggingS3_gzipLevelSentinelRejected(t *testing.T) {
 func TestAccFastlyServiceLoggingS3_codecConflict(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("s3-logger-%s", acctest.RandString(10))
 	bucketName := fmt.Sprintf("tf-test-bucket-%s", acctest.RandString(10))
 
@@ -765,7 +765,7 @@ func CheckLoggingS3ExistsInFastly(serviceName, loggerName string, version int) r
 func TestAccFastlyServiceLoggingS3_versionUpdateInPlace(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("s3-logger-%s", acctest.RandString(10))
 	bucketName := fmt.Sprintf("tf-test-bucket-%s", acctest.RandString(10))
 

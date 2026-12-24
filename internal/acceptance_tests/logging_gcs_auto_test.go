@@ -16,7 +16,7 @@ import (
 func TestAccFastlyServiceCDNAuto_withLoggingGCS(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("gcs-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -63,7 +63,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingGCS(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withLoggingGCSUpdate(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("gcs-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -115,7 +115,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingGCSUpdate(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_loggingGCSAccountNameToEmailSecretKey(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("gcs-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -160,7 +160,7 @@ func TestAccFastlyServiceCDNAuto_loggingGCSAccountNameToEmailSecretKey(t *testin
 func TestAccFastlyServiceCDNAuto_withLoggingGCSRemoved(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("gcs-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -197,7 +197,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingGCSRemoved(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_loggingGCSPlacementUnsetVsNone(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("gcs-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -254,7 +254,7 @@ func TestAccFastlyServiceCDNAuto_loggingGCSPlacementUnsetVsNone(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withMultipleLoggingGCS(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName1 := fmt.Sprintf("gcs-logger-1-%s", acctest.RandString(10))
 	loggerName2 := fmt.Sprintf("gcs-logger-2-%s", acctest.RandString(10))
 
@@ -289,7 +289,7 @@ func TestAccFastlyServiceCDNAuto_withMultipleLoggingGCS(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withBackendAndLoggingGCS(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	loggerName := fmt.Sprintf("gcs-logger-%s", acctest.RandString(10))
 
@@ -321,7 +321,7 @@ func TestAccFastlyServiceCDNAuto_withBackendAndLoggingGCS(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_withLoggingGCS(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("gcs-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -362,7 +362,7 @@ func TestAccFastlyServiceComputeAuto_withLoggingGCS(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_loggingGCSRejectsVCLOnlyFields(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("gcs-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{

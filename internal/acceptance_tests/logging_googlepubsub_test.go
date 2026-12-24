@@ -17,7 +17,7 @@ import (
 func TestAccFastlyServiceLoggingGooglePubSub_basic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("pubsub-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -58,7 +58,7 @@ func TestAccFastlyServiceLoggingGooglePubSub_basic(t *testing.T) {
 func TestAccFastlyServiceLoggingGooglePubSub_placementUnsetVsNone(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("pubsub-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -109,7 +109,7 @@ func TestAccFastlyServiceLoggingGooglePubSub_placementUnsetVsNone(t *testing.T) 
 // this test needs the env vars set for its own duration only.
 func TestAccFastlyServiceLoggingGooglePubSub_authEnvDefaults(t *testing.T) {
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("pubsub-logger-%s", acctest.RandString(10))
 
 	t.Setenv("FASTLY_GOOGLE_SERVICE_ACCOUNT_NAME", "test-service-account")
@@ -145,7 +145,7 @@ func TestAccFastlyServiceLoggingGooglePubSub_authEnvDefaults(t *testing.T) {
 // this test needs the env vars set for its own duration only.
 func TestAccFastlyServiceLoggingGooglePubSub_authEnvDefaultsDeprecatedFallback(t *testing.T) {
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("pubsub-logger-%s", acctest.RandString(10))
 
 	t.Setenv("FASTLY_GOOGLE_SERVICE_ACCOUNT_NAME", "")
@@ -174,7 +174,7 @@ func TestAccFastlyServiceLoggingGooglePubSub_authEnvDefaultsDeprecatedFallback(t
 func TestAccFastlyServiceLoggingGooglePubSub_update(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("pubsub-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -215,7 +215,7 @@ func TestAccFastlyServiceLoggingGooglePubSub_update(t *testing.T) {
 func TestAccFastlyServiceLoggingGooglePubSub_accountNameToEmailSecretKey(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("pubsub-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -254,7 +254,7 @@ func TestAccFastlyServiceLoggingGooglePubSub_accountNameToEmailSecretKey(t *test
 func TestAccFastlyServiceLoggingGooglePubSub_importBasic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("pubsub-logger-%s", acctest.RandString(10))
 
 	var serviceID string

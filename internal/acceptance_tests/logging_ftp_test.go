@@ -18,7 +18,7 @@ import (
 func TestAccFastlyServiceLoggingFTP_basic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("ftp-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -59,7 +59,7 @@ func TestAccFastlyServiceLoggingFTP_basic(t *testing.T) {
 func TestAccFastlyServiceLoggingFTP_emptyFormat(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("ftp-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -79,7 +79,7 @@ func TestAccFastlyServiceLoggingFTP_emptyFormat(t *testing.T) {
 func TestAccFastlyServiceLoggingFTP_emptyTimestampFormat(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("ftp-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -97,7 +97,7 @@ func TestAccFastlyServiceLoggingFTP_emptyTimestampFormat(t *testing.T) {
 func TestAccFastlyServiceLoggingFTP_update(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("ftp-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -133,7 +133,7 @@ func TestAccFastlyServiceLoggingFTP_update(t *testing.T) {
 func TestAccFastlyServiceLoggingFTP_importBasic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("ftp-logger-%s", acctest.RandString(10))
 
 	var serviceID string
@@ -179,7 +179,7 @@ func TestAccFastlyServiceLoggingFTP_importBasic(t *testing.T) {
 func TestAccFastlyServiceLoggingFTP_clearToDefaults(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("ftp-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -221,7 +221,7 @@ func TestAccFastlyServiceLoggingFTP_clearToDefaults(t *testing.T) {
 func TestAccFastlyServiceLoggingFTP_placementUnsetVsNone(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("ftp-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -271,7 +271,7 @@ func TestAccFastlyServiceLoggingFTP_placementUnsetVsNone(t *testing.T) {
 func TestAccFastlyServiceLoggingFTP_versionUpdateInPlace(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("ftp-logger-%s", acctest.RandString(10))
 
 	var serviceID string

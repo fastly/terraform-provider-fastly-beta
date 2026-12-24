@@ -16,7 +16,7 @@ import (
 func TestAccFastlyServiceCDNAuto_withLoggingLogshuttle(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("logshuttle-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -62,7 +62,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingLogshuttle(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withLoggingLogshuttleUpdate(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("logshuttle-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -108,7 +108,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingLogshuttleUpdate(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withLoggingLogshuttleRemoved(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("logshuttle-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -145,7 +145,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingLogshuttleRemoved(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_loggingLogshuttlePlacementUnsetVsNone(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("logshuttle-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -203,7 +203,7 @@ func TestAccFastlyServiceCDNAuto_loggingLogshuttlePlacementUnsetVsNone(t *testin
 func TestAccFastlyServiceCDNAuto_withMultipleLoggingLogshuttle(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName1 := fmt.Sprintf("logshuttle-logger-1-%s", acctest.RandString(10))
 	loggerName2 := fmt.Sprintf("logshuttle-logger-2-%s", acctest.RandString(10))
 
@@ -239,7 +239,7 @@ func TestAccFastlyServiceCDNAuto_withMultipleLoggingLogshuttle(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withBackendAndLoggingLogshuttle(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	loggerName := fmt.Sprintf("logshuttle-logger-%s", acctest.RandString(10))
 
@@ -271,7 +271,7 @@ func TestAccFastlyServiceCDNAuto_withBackendAndLoggingLogshuttle(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_withLoggingLogshuttle(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("logshuttle-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -310,7 +310,7 @@ func TestAccFastlyServiceComputeAuto_withLoggingLogshuttle(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_loggingLogshuttleRejectsVCLOnlyFields(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("logshuttle-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{

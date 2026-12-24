@@ -16,7 +16,7 @@ import (
 func TestAccFastlyServiceCDNAuto_withLoggingKinesis(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("kinesis-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -63,7 +63,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingKinesis(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withLoggingKinesisUpdate(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("kinesis-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -110,7 +110,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingKinesisUpdate(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withLoggingKinesisRemoved(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("kinesis-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -147,7 +147,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingKinesisRemoved(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_loggingKinesisPlacementUnsetVsNone(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("kinesis-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -204,7 +204,7 @@ func TestAccFastlyServiceCDNAuto_loggingKinesisPlacementUnsetVsNone(t *testing.T
 func TestAccFastlyServiceCDNAuto_withMultipleLoggingKinesis(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName1 := fmt.Sprintf("kinesis-logger-1-%s", acctest.RandString(10))
 	loggerName2 := fmt.Sprintf("kinesis-logger-2-%s", acctest.RandString(10))
 
@@ -240,7 +240,7 @@ func TestAccFastlyServiceCDNAuto_withMultipleLoggingKinesis(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withBackendAndLoggingKinesis(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	loggerName := fmt.Sprintf("kinesis-logger-%s", acctest.RandString(10))
 
@@ -272,7 +272,7 @@ func TestAccFastlyServiceCDNAuto_withBackendAndLoggingKinesis(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_withLoggingKinesis(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("kinesis-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -311,7 +311,7 @@ func TestAccFastlyServiceComputeAuto_withLoggingKinesis(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_loggingKinesisRejectsVCLOnlyFields(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("kinesis-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{

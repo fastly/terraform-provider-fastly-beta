@@ -12,7 +12,7 @@ import (
 func TestAccFastlyServiceCDNAuto_basic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { PreCheck(t) },
@@ -42,7 +42,7 @@ func TestAccFastlyServiceCDNAuto_basic(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withBackend(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -85,8 +85,8 @@ func TestAccFastlyServiceCDNAuto_update(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
 	serviceNameUpdated := fmt.Sprintf("tf-test-updated-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
-	domainNameUpdated := fmt.Sprintf("%s-updated.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
+	domainNameUpdated := fmt.Sprintf("%s-updated.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { PreCheck(t) },
@@ -136,7 +136,7 @@ func TestAccFastlyServiceCDNAuto_update(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_multipleBackends(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { PreCheck(t) },
@@ -174,8 +174,8 @@ func TestAccFastlyServiceCDNAuto_multipleBackends(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_preservesBackendAndDomainOrder(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainBName := fmt.Sprintf("b-%s.example.com", acctest.RandString(10))
-	domainAName := fmt.Sprintf("a-%s.example.com", acctest.RandString(10))
+	domainBName := fmt.Sprintf("b-%s.fastly-example.com", acctest.RandString(10))
+	domainAName := fmt.Sprintf("a-%s.fastly-example.com", acctest.RandString(10))
 	config := ConfigCDNAutoUnsortedBackendAndDomainBlocks(serviceName, domainBName, domainAName)
 	reversedConfig := ConfigCDNAutoReversedBackendAndDomainBlocks(serviceName, domainBName, domainAName)
 
@@ -231,7 +231,7 @@ func TestAccFastlyServiceCDNAuto_preservesBackendAndDomainOrder(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withGzip(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	gzipName := fmt.Sprintf("gzip-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -283,7 +283,7 @@ func TestAccFastlyServiceCDNAuto_withGzip(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_multipleGzips(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	gzipName1 := fmt.Sprintf("gzip-a-%s", acctest.RandString(10))
 	gzipName2 := fmt.Sprintf("gzip-b-%s", acctest.RandString(10))
 
@@ -313,7 +313,7 @@ func TestAccFastlyServiceCDNAuto_multipleGzips(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_gzipEmptyLists(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	gzipName := fmt.Sprintf("gzip-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -345,7 +345,7 @@ func TestAccFastlyServiceCDNAuto_gzipEmptyLists(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_gzipRemovedValuesCleared(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	gzipName := fmt.Sprintf("gzip-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -405,7 +405,7 @@ func TestAccFastlyServiceCDNAuto_gzipRemovedValuesCleared(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withCondition(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	conditionName := fmt.Sprintf("condition-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -457,7 +457,7 @@ func TestAccFastlyServiceCDNAuto_withCondition(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_multipleConditions(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	conditionName1 := fmt.Sprintf("condition-a-%s", acctest.RandString(10))
 	conditionName2 := fmt.Sprintf("condition-b-%s", acctest.RandString(10))
 
@@ -490,7 +490,7 @@ func TestAccFastlyServiceCDNAuto_multipleConditions(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_conditionTypeChange(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	conditionName := fmt.Sprintf("condition-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -526,7 +526,7 @@ func TestAccFastlyServiceCDNAuto_conditionTypeChange(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_backendWithRequestCondition(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	conditionName := fmt.Sprintf("condition-%s", acctest.RandString(10))
 
@@ -563,7 +563,7 @@ func TestAccFastlyServiceCDNAuto_backendWithRequestCondition(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_gzipWithCacheCondition(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	gzipName := fmt.Sprintf("gzip-%s", acctest.RandString(10))
 	conditionName := fmt.Sprintf("condition-%s", acctest.RandString(10))
 
@@ -589,7 +589,7 @@ func TestAccFastlyServiceCDNAuto_gzipWithCacheCondition(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withCacheSetting(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	cacheSettingName := fmt.Sprintf("cache-setting-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -638,7 +638,7 @@ func TestAccFastlyServiceCDNAuto_withCacheSetting(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_cacheSettingMinimal(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	cacheSettingName := fmt.Sprintf("cache-setting-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -670,7 +670,7 @@ func TestAccFastlyServiceCDNAuto_cacheSettingMinimal(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_cacheSettingUpdated(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	cacheSettingName := fmt.Sprintf("cache-setting-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -723,7 +723,7 @@ func TestAccFastlyServiceCDNAuto_cacheSettingUpdated(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_multipleCacheSettings(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	cacheSettingName1 := fmt.Sprintf("cache-setting-a-%s", acctest.RandString(10))
 	cacheSettingName2 := fmt.Sprintf("cache-setting-b-%s", acctest.RandString(10))
 
@@ -754,7 +754,7 @@ func TestAccFastlyServiceCDNAuto_multipleCacheSettings(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_cacheSettingWithCacheCondition(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	cacheSettingName := fmt.Sprintf("cache-setting-%s", acctest.RandString(10))
 	conditionName := fmt.Sprintf("condition-%s", acctest.RandString(10))
 
@@ -780,7 +780,7 @@ func TestAccFastlyServiceCDNAuto_cacheSettingWithCacheCondition(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withRequestSetting(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	requestSettingName := fmt.Sprintf("request-setting-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -835,7 +835,7 @@ func TestAccFastlyServiceCDNAuto_withRequestSetting(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_requestSettingMinimal(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	requestSettingName := fmt.Sprintf("request-setting-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -873,7 +873,7 @@ func TestAccFastlyServiceCDNAuto_requestSettingMinimal(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_requestSettingUpdated(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	requestSettingName := fmt.Sprintf("request-setting-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -930,7 +930,7 @@ func TestAccFastlyServiceCDNAuto_requestSettingUpdated(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_multipleRequestSettings(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	requestSettingName1 := fmt.Sprintf("request-setting-a-%s", acctest.RandString(10))
 	requestSettingName2 := fmt.Sprintf("request-setting-b-%s", acctest.RandString(10))
 	conditionName1 := fmt.Sprintf("condition-a-%s", acctest.RandString(10))
@@ -963,7 +963,7 @@ func TestAccFastlyServiceCDNAuto_multipleRequestSettings(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_requestSettingInvalidAction(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	requestSettingName := fmt.Sprintf("request-setting-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -987,7 +987,7 @@ func TestAccFastlyServiceCDNAuto_requestSettingInvalidAction(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_requestSettingWithRequestCondition(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	requestSettingName := fmt.Sprintf("request-setting-%s", acctest.RandString(10))
 	conditionName := fmt.Sprintf("condition-%s", acctest.RandString(10))
 
@@ -1013,7 +1013,7 @@ func TestAccFastlyServiceCDNAuto_requestSettingWithRequestCondition(t *testing.T
 func TestAccFastlyServiceCDNAuto_withResponseObject(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	responseObjectName := fmt.Sprintf("response-object-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -1063,7 +1063,7 @@ func TestAccFastlyServiceCDNAuto_withResponseObject(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_responseObjectMinimal(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	responseObjectName := fmt.Sprintf("response-object-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -1099,7 +1099,7 @@ func TestAccFastlyServiceCDNAuto_responseObjectMinimal(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_responseObjectUpdated(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	responseObjectName := fmt.Sprintf("response-object-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -1156,7 +1156,7 @@ func TestAccFastlyServiceCDNAuto_responseObjectUpdated(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_multipleResponseObjects(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	responseObjectName1 := fmt.Sprintf("response-object-a-%s", acctest.RandString(10))
 	responseObjectName2 := fmt.Sprintf("response-object-b-%s", acctest.RandString(10))
 
@@ -1187,7 +1187,7 @@ func TestAccFastlyServiceCDNAuto_multipleResponseObjects(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_responseObjectWithConditions(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	responseObjectName := fmt.Sprintf("response-object-%s", acctest.RandString(10))
 	requestConditionName := fmt.Sprintf("request-condition-%s", acctest.RandString(10))
 	cacheConditionName := fmt.Sprintf("cache-condition-%s", acctest.RandString(10))
@@ -1214,7 +1214,7 @@ func TestAccFastlyServiceCDNAuto_responseObjectWithConditions(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_responseObjectWithConditionsRemoved(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	responseObjectName := fmt.Sprintf("response-object-%s", acctest.RandString(10))
 	requestConditionName := fmt.Sprintf("request-condition-%s", acctest.RandString(10))
 	cacheConditionName := fmt.Sprintf("cache-condition-%s", acctest.RandString(10))
@@ -1250,7 +1250,7 @@ func TestAccFastlyServiceCDNAuto_responseObjectWithConditionsRemoved(t *testing.
 func TestAccFastlyServiceCDNAuto_importWithResponseObject(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	responseObjectName := fmt.Sprintf("response-object-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -1279,7 +1279,7 @@ func TestAccFastlyServiceCDNAuto_importWithResponseObject(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withRateLimiter(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	rateLimiterName := fmt.Sprintf("rate-limiter-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -1337,7 +1337,7 @@ func TestAccFastlyServiceCDNAuto_withRateLimiter(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_rateLimiterResponseCleared(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	rateLimiterName := fmt.Sprintf("rate-limiter-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -1376,7 +1376,7 @@ func TestAccFastlyServiceCDNAuto_rateLimiterResponseCleared(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_rateLimiterMinimal(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	rateLimiterName := fmt.Sprintf("rate-limiter-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -1412,7 +1412,7 @@ func TestAccFastlyServiceCDNAuto_rateLimiterMinimal(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_rateLimiterUpdated(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	rateLimiterName := fmt.Sprintf("rate-limiter-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -1456,7 +1456,7 @@ func TestAccFastlyServiceCDNAuto_rateLimiterUpdated(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_multipleRateLimiters(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	rateLimiterName1 := fmt.Sprintf("rate-limiter-a-%s", acctest.RandString(10))
 	rateLimiterName2 := fmt.Sprintf("rate-limiter-b-%s", acctest.RandString(10))
 
@@ -1491,7 +1491,7 @@ func TestAccFastlyServiceCDNAuto_multipleRateLimiters(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_rateLimiterWithResponseObject(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	rateLimiterName := fmt.Sprintf("rate-limiter-%s", acctest.RandString(10))
 	responseObjectName := fmt.Sprintf("response-object-%s", acctest.RandString(10))
 
@@ -1521,7 +1521,7 @@ func TestAccFastlyServiceCDNAuto_rateLimiterWithResponseObject(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withDirector(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	directorName := fmt.Sprintf("director-%s", acctest.RandString(10))
 
@@ -1600,7 +1600,7 @@ func TestAccFastlyServiceCDNAuto_withDirector(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_directorTypeResetOnOmit(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendNameA := fmt.Sprintf("backend-a-%s", acctest.RandString(10))
 	backendNameB := fmt.Sprintf("backend-b-%s", acctest.RandString(10))
 	backendNameC := fmt.Sprintf("backend-c-%s", acctest.RandString(10))
@@ -1647,7 +1647,7 @@ func TestAccFastlyServiceCDNAuto_directorTypeResetOnOmit(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_directorNegativeRetries(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	directorName := fmt.Sprintf("director-%s", acctest.RandString(10))
 
@@ -1666,7 +1666,7 @@ func TestAccFastlyServiceCDNAuto_directorNegativeRetries(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_directorBackendSwap(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName1 := fmt.Sprintf("backend-a-%s", acctest.RandString(10))
 	backendName2 := fmt.Sprintf("backend-b-%s", acctest.RandString(10))
 	directorName := fmt.Sprintf("director-%s", acctest.RandString(10))
@@ -1706,7 +1706,7 @@ func TestAccFastlyServiceCDNAuto_directorBackendSwap(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_importWithDirector(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	directorName := fmt.Sprintf("director-%s", acctest.RandString(10))
 
@@ -1736,7 +1736,7 @@ func TestAccFastlyServiceCDNAuto_importWithDirector(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_rateLimiterWithDictionary(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	rateLimiterName := fmt.Sprintf("rate-limiter-%s", acctest.RandString(10))
 	dictionaryName := fmt.Sprintf("dict_%s", acctest.RandString(10))
 
@@ -1777,7 +1777,7 @@ func TestAccFastlyServiceCDNAuto_rateLimiterWithDictionary(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_rateLimiterDictionaryRemoved(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	rateLimiterName := fmt.Sprintf("rate-limiter-%s", acctest.RandString(10))
 	dictionaryName := fmt.Sprintf("dict_%s", acctest.RandString(10))
 
@@ -1819,7 +1819,7 @@ func TestAccFastlyServiceCDNAuto_rateLimiterDictionaryRemoved(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_rateLimiterDictionaryRemovedTogether(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	rateLimiterName := fmt.Sprintf("rate-limiter-%s", acctest.RandString(10))
 	dictionaryName := fmt.Sprintf("dict_%s", acctest.RandString(10))
 
@@ -1857,7 +1857,7 @@ func TestAccFastlyServiceCDNAuto_rateLimiterDictionaryRemovedTogether(t *testing
 func TestAccFastlyServiceCDNAuto_importWithRateLimiter(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	rateLimiterName := fmt.Sprintf("rate-limiter-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -1886,7 +1886,7 @@ func TestAccFastlyServiceCDNAuto_importWithRateLimiter(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_importWithCacheSetting(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	cacheSettingName := fmt.Sprintf("cache-setting-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -1915,7 +1915,7 @@ func TestAccFastlyServiceCDNAuto_importWithCacheSetting(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_importWithRequestSetting(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	requestSettingName := fmt.Sprintf("request-setting-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -1944,7 +1944,7 @@ func TestAccFastlyServiceCDNAuto_importWithRequestSetting(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_import(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { PreCheck(t) },
@@ -1970,7 +1970,7 @@ func TestAccFastlyServiceCDNAuto_import(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_importWithGzip(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	gzipName := fmt.Sprintf("gzip-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -1999,7 +1999,7 @@ func TestAccFastlyServiceCDNAuto_importWithGzip(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_backendSSLEnablePQKEX(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	const res = "fastly_service_cdn_auto.test"
 

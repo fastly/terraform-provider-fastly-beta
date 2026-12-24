@@ -24,7 +24,7 @@ const testNGWAFWorkspaceID = "7JFbo4RNA0OKdFWC04r6B3"
 func TestAccFastlyProductEnablement_cdnBasic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -88,7 +88,7 @@ func TestAccFastlyProductEnablement_cdnBasic(t *testing.T) {
 func TestAccFastlyProductEnablement_cdnLifecycle(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -136,7 +136,7 @@ func TestAccFastlyProductEnablement_cdnLifecycle(t *testing.T) {
 func TestAccFastlyProductEnablement_computeBasic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { PreCheck(t) },
@@ -186,7 +186,7 @@ func TestAccFastlyProductEnablement_computeBasic(t *testing.T) {
 func TestAccFastlyProductEnablement_invalidFanoutOnCDN(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { PreCheck(t) },
@@ -209,7 +209,7 @@ func TestAccFastlyProductEnablement_invalidFanoutOnCDN(t *testing.T) {
 func TestAccFastlyProductEnablement_invalidFanoutOnCDNExistingService(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { PreCheck(t) },
@@ -237,7 +237,7 @@ func TestAccFastlyProductEnablement_invalidFanoutOnCDNExistingService(t *testing
 func TestAccFastlyProductEnablement_invalidBrotliCompressionOnCompute(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { PreCheck(t) },
@@ -260,7 +260,7 @@ func TestAccFastlyProductEnablement_invalidBrotliCompressionOnCompute(t *testing
 func TestAccFastlyProductEnablement_invalidImageOptimizerOnCompute(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { PreCheck(t) },
@@ -281,7 +281,7 @@ func TestAccFastlyProductEnablement_invalidImageOptimizerOnCompute(t *testing.T)
 func TestAccFastlyProductEnablement_invalidNGWAFTrafficRampOnCompute(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { PreCheck(t) },
@@ -304,7 +304,7 @@ func TestAccFastlyProductEnablement_invalidNGWAFTrafficRampOnCompute(t *testing.
 func TestAccFastlyProductEnablement_invalidContentGuard(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { PreCheck(t) },
@@ -326,7 +326,7 @@ func TestAccFastlyProductEnablement_invalidContentGuard(t *testing.T) {
 func TestAccFastlyProductEnablement_invalidDDoSMode(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { PreCheck(t) },
@@ -347,7 +347,7 @@ func TestAccFastlyProductEnablement_invalidDDoSMode(t *testing.T) {
 func TestAccFastlyProductEnablement_invalidNGWAFTrafficRampRange(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { PreCheck(t) },
@@ -369,7 +369,7 @@ func TestAccFastlyProductEnablement_invalidNGWAFTrafficRampRange(t *testing.T) {
 func TestAccFastlyProductEnablement_ddosModeUpdateOnly(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -405,7 +405,7 @@ func TestAccFastlyProductEnablement_ddosModeUpdateOnly(t *testing.T) {
 func TestAccFastlyProductEnablement_botManagementUpdateContentGuard(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -442,7 +442,7 @@ func TestAccFastlyProductEnablement_botManagementUpdateContentGuard(t *testing.T
 func TestAccFastlyProductEnablement_ngwafUpdateWorkspaceAndRamp(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -480,7 +480,7 @@ func TestAccFastlyProductEnablement_ngwafUpdateWorkspaceAndRamp(t *testing.T) {
 func TestAccFastlyProductEnablement_ddosEnabledToggle(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -541,7 +541,7 @@ func TestAccFastlyProductEnablement_ddosEnabledToggle(t *testing.T) {
 func TestAccFastlyProductEnablement_botManagementEnabledToggle(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -602,7 +602,7 @@ func TestAccFastlyProductEnablement_botManagementEnabledToggle(t *testing.T) {
 func TestAccFastlyProductEnablement_ngwafEnabledToggle(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -665,8 +665,8 @@ func TestAccFastlyProductEnablement_serviceIDForcesReplace(t *testing.T) {
 	t.Parallel()
 	serviceName1 := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
 	serviceName2 := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName1 := fmt.Sprintf("%s.example.com", acctest.RandString(10))
-	domainName2 := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName1 := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
+	domainName2 := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { PreCheck(t) },
@@ -703,7 +703,7 @@ func TestAccFastlyProductEnablement_serviceIDForcesReplace(t *testing.T) {
 func TestAccFastlyProductEnablement_simpleProductEnabledToggle(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{

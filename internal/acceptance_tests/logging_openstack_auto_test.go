@@ -16,7 +16,7 @@ import (
 func TestAccFastlyServiceCDNAuto_withLoggingOpenStack(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("openstack-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -63,7 +63,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingOpenStack(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withLoggingOpenStackUpdate(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("openstack-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -108,7 +108,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingOpenStackUpdate(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withLoggingOpenStackRemoved(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("openstack-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -145,7 +145,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingOpenStackRemoved(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_loggingOpenStackPlacementUnsetVsNone(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("openstack-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -203,7 +203,7 @@ func TestAccFastlyServiceCDNAuto_loggingOpenStackPlacementUnsetVsNone(t *testing
 func TestAccFastlyServiceCDNAuto_withMultipleLoggingOpenStack(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName1 := fmt.Sprintf("openstack-logger-1-%s", acctest.RandString(10))
 	loggerName2 := fmt.Sprintf("openstack-logger-2-%s", acctest.RandString(10))
 
@@ -239,7 +239,7 @@ func TestAccFastlyServiceCDNAuto_withMultipleLoggingOpenStack(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withBackendAndLoggingOpenStack(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	loggerName := fmt.Sprintf("openstack-logger-%s", acctest.RandString(10))
 
@@ -271,7 +271,7 @@ func TestAccFastlyServiceCDNAuto_withBackendAndLoggingOpenStack(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_withLoggingOpenStack(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("openstack-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -312,7 +312,7 @@ func TestAccFastlyServiceComputeAuto_withLoggingOpenStack(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_loggingOpenStackRejectsVCLOnlyFields(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("openstack-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{

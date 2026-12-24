@@ -84,7 +84,7 @@ help:
 	@echo "  make test-migration-compute-blocked - Run the Compute migration after a blocked attempt leaves the live project unchanged (requires FASTLY_API_TOKEN)"
 	@echo "  make test-migration-ngwaf    - Run NGWAF live migration test through the CLI (requires FASTLY_API_TOKEN)"
 	@echo "  make test-lifecycle          - Run all lifecycle tests (requires FASTLY_API_TOKEN)"
-	@echo "  make release-check           - Run build, lint, test-baseline, and docs (requires FASTLY_API_TOKEN)"
+	@echo "  make release-check           - Run build, unit tests, migrator build, lint, test-baseline, and docs (requires FASTLY_API_TOKEN)"
 
 fmt:
 	@echo "==> Formatting Go code..."
@@ -433,10 +433,13 @@ test-lifecycle:
 
 release-check:
 	@echo "==> Running release check..."
-	@build_status=0; lint_status=0; baseline_status=0; docs_status=0; \
+	@build_status=0; unit_status=0; lint_status=0; baseline_status=0; docs_status=0; \
 	build_start=$$(date +%s); \
 	$(MAKE) --no-print-directory build || build_status=$$?; \
 	build_end=$$(date +%s); \
+	unit_start=$$(date +%s); \
+	{ $(MAKE) --no-print-directory test-unit && $(MAKE) --no-print-directory build-migrator; } || unit_status=$$?; \
+	unit_end=$$(date +%s); \
 	lint_start=$$(date +%s); \
 	$(MAKE) --no-print-directory lint || lint_status=$$?; \
 	lint_end=$$(date +%s); \
@@ -455,6 +458,11 @@ release-check:
 	else \
 		printf "  %-28s %-2s (%ss, exit %s)\n" "Build" "✗" "$$((build_end - build_start))" "$$build_status"; \
 	fi; \
+	if [ $$unit_status -eq 0 ]; then \
+		printf "  %-28s %-2s (%ss)\n" "Unit tests + migrator build" "✓" "$$((unit_end - unit_start))"; \
+	else \
+		printf "  %-28s %-2s (%ss, exit %s)\n" "Unit tests + migrator build" "✗" "$$((unit_end - unit_start))" "$$unit_status"; \
+	fi; \
 	if [ $$lint_status -eq 0 ]; then \
 		printf "  %-28s %-2s (%ss)\n" "Lint" "✓" "$$((lint_end - lint_start))"; \
 	else \
@@ -471,7 +479,7 @@ release-check:
 		printf "  %-28s %-2s (%ss, exit %s)\n" "Docs" "✗" "$$((docs_end - docs_start))" "$$docs_status"; \
 	fi; \
 	echo "==================================================================="; \
-	if [ $$build_status -eq 0 ] && [ $$lint_status -eq 0 ] && [ $$baseline_status -eq 0 ] && [ $$docs_status -eq 0 ]; then \
+	if [ $$build_status -eq 0 ] && [ $$unit_status -eq 0 ] && [ $$lint_status -eq 0 ] && [ $$baseline_status -eq 0 ] && [ $$docs_status -eq 0 ]; then \
 		echo "  Result: RELEASE CHECK PASSED"; \
 		echo "==================================================================="; \
 		exit 0; \

@@ -16,7 +16,7 @@ import (
 func TestAccFastlyServiceCDNAuto_withLoggingBigQuery(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("bigquery-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -63,7 +63,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingBigQuery(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withLoggingBigQueryUpdate(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("bigquery-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -113,7 +113,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingBigQueryUpdate(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_loggingBigQueryAccountNameToEmailSecretKey(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("bigquery-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -158,7 +158,7 @@ func TestAccFastlyServiceCDNAuto_loggingBigQueryAccountNameToEmailSecretKey(t *t
 func TestAccFastlyServiceCDNAuto_withLoggingBigQueryRemoved(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("bigquery-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -195,7 +195,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingBigQueryRemoved(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_loggingBigQueryPlacementUnsetVsNone(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("bigquery-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -252,7 +252,7 @@ func TestAccFastlyServiceCDNAuto_loggingBigQueryPlacementUnsetVsNone(t *testing.
 func TestAccFastlyServiceCDNAuto_withMultipleLoggingBigQuery(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName1 := fmt.Sprintf("bigquery-logger-1-%s", acctest.RandString(10))
 	loggerName2 := fmt.Sprintf("bigquery-logger-2-%s", acctest.RandString(10))
 
@@ -288,7 +288,7 @@ func TestAccFastlyServiceCDNAuto_withMultipleLoggingBigQuery(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withBackendAndLoggingBigQuery(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	loggerName := fmt.Sprintf("bigquery-logger-%s", acctest.RandString(10))
 
@@ -320,7 +320,7 @@ func TestAccFastlyServiceCDNAuto_withBackendAndLoggingBigQuery(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_withLoggingBigQuery(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("bigquery-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -361,7 +361,7 @@ func TestAccFastlyServiceComputeAuto_withLoggingBigQuery(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_loggingBigQueryRejectsVCLOnlyFields(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("bigquery-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{

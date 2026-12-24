@@ -15,7 +15,7 @@ import (
 func TestAccFastlyServiceCDNACLEntries_create(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	aclName := fmt.Sprintf("acl_%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -43,7 +43,7 @@ func TestAccFastlyServiceCDNACLEntries_create(t *testing.T) {
 func TestAccFastlyServiceCDNACLEntries_update(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	aclName := fmt.Sprintf("acl_%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -72,7 +72,7 @@ func TestAccFastlyServiceCDNACLEntries_update(t *testing.T) {
 func TestAccFastlyServiceCDNACLEntries_delete(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	aclName := fmt.Sprintf("acl_%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -106,7 +106,7 @@ func TestAccFastlyServiceCDNACLEntries_delete(t *testing.T) {
 func TestAccFastlyServiceCDNACLEntries_coexistsWithExternalEntries(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	aclName := fmt.Sprintf("acl_%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -195,7 +195,7 @@ func TestAccFastlyServiceCDNACLEntries_coexistsWithExternalEntries(t *testing.T)
 func TestAccFastlyServiceCDNACLEntries_manyEntries(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	aclName := fmt.Sprintf("acl_%s", acctest.RandString(10))
 	entryCount := 250
 
@@ -223,7 +223,7 @@ func TestAccFastlyServiceCDNACLEntries_manyEntries(t *testing.T) {
 func TestAccFastlyServiceCDNACLEntries_omittedOptionalFields(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	aclName := fmt.Sprintf("acl_%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -256,7 +256,7 @@ func TestAccFastlyServiceCDNACLEntries_omittedOptionalFields(t *testing.T) {
 func TestAccFastlyServiceCDNACLEntries_sameIPDifferentSubnet(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	aclName := fmt.Sprintf("acl_%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -289,7 +289,7 @@ func TestAccFastlyServiceCDNACLEntries_sameIPDifferentSubnet(t *testing.T) {
 func TestAccFastlyServiceCDNACLEntries_modifyExistingEntry(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	aclName := fmt.Sprintf("acl_%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{

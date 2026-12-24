@@ -93,7 +93,7 @@ func TestAccFastlyServiceCDNAuto_withSnippet(t *testing.T) {
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf-test-snippet-auto-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	snippetName := fmt.Sprintf("snippet_%s", acctest.RandString(10))
 	content := snippetBoilerplate("one")
@@ -128,7 +128,7 @@ func TestAccFastlyServiceCDNAuto_withSnippetContentUpdate(t *testing.T) {
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf-test-snippet-auto-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	snippetName := fmt.Sprintf("snippet_%s", acctest.RandString(10))
 	contentOne := snippetBoilerplate("one")
@@ -173,7 +173,7 @@ func TestAccFastlyServiceCDNAuto_withMultipleSnippets(t *testing.T) {
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf-test-snippet-auto-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	snippetNameOne := fmt.Sprintf("recv_%s", acctest.RandString(10))
 	snippetNameTwo := fmt.Sprintf("deliver_%s", acctest.RandString(10))
@@ -206,7 +206,7 @@ func TestAccFastlyServiceCDNAuto_withDuplicateSnippetNames(t *testing.T) {
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf-test-snippet-auto-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	fileOne := writeSnippetFile(t, "duplicate-one.vcl", snippetBoilerplate("duplicate-one"))
 	fileTwo := writeSnippetFile(t, "duplicate-two.vcl", snippetBoilerplate("duplicate-two"))
@@ -228,7 +228,7 @@ func TestAccFastlyServiceCDNAuto_withInvalidSnippetType(t *testing.T) {
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf-test-snippet-auto-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	filePath := writeSnippetFile(t, "invalid-type.vcl", snippetBoilerplate("invalid-type"))
 

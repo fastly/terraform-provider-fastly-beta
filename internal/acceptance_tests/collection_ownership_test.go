@@ -20,7 +20,7 @@ import (
 func TestAccFastlyServiceCDNACLEntries_emptyOwnershipNeverAdopts(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	aclName := fmt.Sprintf("acl_%s", acctest.RandString(10))
 	entries := "fastly_service_cdn_acl_entries.test"
 
@@ -72,7 +72,7 @@ func TestAccFastlyServiceCDNACLEntries_emptyOwnershipNeverAdopts(t *testing.T) {
 func TestAccFastlyServiceCDNACLEntries_ownedEntryDeletedRemotely(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	aclName := fmt.Sprintf("acl_%s", acctest.RandString(10))
 	entries := "fastly_service_cdn_acl_entries.test"
 
@@ -128,7 +128,7 @@ func TestAccFastlyServiceCDNACLEntries_ownedEntryDeletedRemotely(t *testing.T) {
 func TestAccFastlyServiceCDNACLEntries_importAdoptsExternalEntries(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	aclName := fmt.Sprintf("acl_%s", acctest.RandString(10))
 	entries := "fastly_service_cdn_acl_entries.test"
 
@@ -251,7 +251,7 @@ func TestAccFastlyConfigStoreItems_emptyOwnershipNeverAdopts(t *testing.T) {
 func TestAccFastlyServiceDictionaryItems_emptyOwnershipNeverAdopts(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	dictionaryName := fmt.Sprintf("dict_%s", acctest.RandString(10))
 	items := "fastly_service_dictionary_items.items"
 	external := map[string]string{

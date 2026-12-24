@@ -12,7 +12,7 @@ func TestAccFastlyDataSourceDictionaries_Config(t *testing.T) {
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf-test-dictionaries-ds-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	dictionaryName1 := fmt.Sprintf("dict_1_%s", acctest.RandString(10))
 	dictionaryName2 := fmt.Sprintf("dict_2_%s", acctest.RandString(10))
 
