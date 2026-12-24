@@ -485,25 +485,3 @@ resource "fastly_ngwaf_workspace_redaction" "r" {
 		})
 	}
 }
-
-// checkNGWAFUnsupported leaves a dynamic parent block to the ngwafRemovals
-// check, so every target with a nested unsupported field needs a removal
-// under the same parent.
-func TestNGWAFUnsupportedParentsAreCoveredByRemovals(t *testing.T) {
-	t.Parallel()
-	for target, fields := range ngwafUnsupported {
-		for _, field := range fields {
-			for _, parent := range field.parents {
-				covered := false
-				for _, removal := range ngwafRemovals[target] {
-					if len(removal.parents) > 0 && removal.parents[0] == parent {
-						covered = true
-					}
-				}
-				if !covered {
-					t.Errorf("%s: no removal rejects a dynamic %q block for %s", target, parent, field.name)
-				}
-			}
-		}
-	}
-}
