@@ -90,7 +90,7 @@ func TestAccFastlyServiceDomain_multipleDomains(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
 	domain1Name := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
-	domain2Name := fmt.Sprintf("www.%s.example.com", acctest.RandString(10))
+	domain2Name := fmt.Sprintf("www.%s.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { PreCheck(t) },
@@ -135,7 +135,7 @@ func TestAccFastlyServiceDomain_importBasic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
 	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
-	additionalDomainName := fmt.Sprintf("www.%s.example.com", acctest.RandString(10))
+	additionalDomainName := fmt.Sprintf("www.%s.fastly-example.com", acctest.RandString(10))
 
 	var serviceID string
 	var versionNumber string
@@ -181,7 +181,7 @@ func TestAccFastlyServiceDomain_importWithSubdomain(t *testing.T) {
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
 	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	// Domain with multiple levels to ensure proper parsing
-	subdomainName := fmt.Sprintf("api.v2.staging.%s.example.com", acctest.RandString(10))
+	subdomainName := fmt.Sprintf("api.v2.staging.%s.fastly-example.com", acctest.RandString(10))
 
 	var serviceID string
 	var versionNumber string

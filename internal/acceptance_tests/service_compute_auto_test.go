@@ -566,8 +566,8 @@ func TestAccFastlyServiceComputeAuto_multipleBackends(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_preservesBackendAndDomainOrder(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainBName := fmt.Sprintf("b-%s.example.com", acctest.RandString(10))
-	domainAName := fmt.Sprintf("a-%s.example.com", acctest.RandString(10))
+	domainBName := fmt.Sprintf("b-%s.fastly-example.com", acctest.RandString(10))
+	domainAName := fmt.Sprintf("a-%s.fastly-example.com", acctest.RandString(10))
 	config := ConfigComputeAutoUnsortedBackendAndDomainBlocks(serviceName, domainBName, domainAName)
 	reversedConfig := ConfigComputeAutoReversedBackendAndDomainBlocks(serviceName, domainBName, domainAName)
 

@@ -86,7 +86,7 @@ func TestAccFastlyServiceCDNAuto_update(t *testing.T) {
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
 	serviceNameUpdated := fmt.Sprintf("tf-test-updated-%s", acctest.RandString(10))
 	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
-	domainNameUpdated := fmt.Sprintf("%s-updated.example.com", acctest.RandString(10))
+	domainNameUpdated := fmt.Sprintf("%s-updated.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { PreCheck(t) },
@@ -174,8 +174,8 @@ func TestAccFastlyServiceCDNAuto_multipleBackends(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_preservesBackendAndDomainOrder(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainBName := fmt.Sprintf("b-%s.example.com", acctest.RandString(10))
-	domainAName := fmt.Sprintf("a-%s.example.com", acctest.RandString(10))
+	domainBName := fmt.Sprintf("b-%s.fastly-example.com", acctest.RandString(10))
+	domainAName := fmt.Sprintf("a-%s.fastly-example.com", acctest.RandString(10))
 	config := ConfigCDNAutoUnsortedBackendAndDomainBlocks(serviceName, domainBName, domainAName)
 	reversedConfig := ConfigCDNAutoReversedBackendAndDomainBlocks(serviceName, domainBName, domainAName)
 
