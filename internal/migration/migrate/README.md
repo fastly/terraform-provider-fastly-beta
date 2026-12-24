@@ -224,6 +224,9 @@ the migration before any write:
   request, signal or templated signal rule, and `action.allow_interactive`,
   `action.deception_type`, `action.redirect_url` or `action.response_code` on
   a signal or templated signal rule;
+- a literal `action.type` the selected rule type does not accept, such as
+  `exclude_signal` on a request rule, or an action that omits a field its
+  type requires, such as `signal`;
 - references to outputs a target drops, such as `type` or account-list and
   account-signal `applies_to`, and indexed account-rule `applies_to`, which
   is now a set.

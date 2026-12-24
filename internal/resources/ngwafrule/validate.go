@@ -203,6 +203,12 @@ var actionRequiredFields = map[string][]string{
 	"templated_signal":  {"signal"},
 }
 
+// RequiredActionFields returns the field names an action of actionType must
+// set.
+func RequiredActionFields(actionType string) []string {
+	return slices.Clone(actionRequiredFields[actionType])
+}
+
 // MissingRequiredActionFields returns, for each action index, the names of
 // required fields that action's type declares but leaves unset.
 func MissingRequiredActionFields(actions []ActionModel) map[int][]string {

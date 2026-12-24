@@ -18,7 +18,8 @@ import (
 const RuleType = "rate_limit"
 
 var (
-	actionTypes           = []string{"block_signal", "log_request", "browser_challenge", "dynamic_challenge", "deception"}
+	// ActionTypes lists the action types this rule accepts.
+	ActionTypes           = []string{"block_signal", "log_request", "browser_challenge", "dynamic_challenge", "deception"}
 	rateLimitIntervals    = []int64{60, 600, 3600}
 	rateLimitDurationMin  = int64(300)
 	rateLimitDurationMax  = int64(86400)
@@ -63,7 +64,7 @@ func resourceAttributes() map[string]schema.Attribute {
 
 func resourceBlocks() map[string]schema.Block {
 	blocks := ngwafrule.ConditionBlocks()
-	blocks["action"] = ngwafrule.ActionBlock(actionTypes, 1, 1)
+	blocks["action"] = ngwafrule.ActionBlock(ActionTypes, 1, 1)
 	blocks["rate_limit"] = rateLimitBlock()
 	return blocks
 }

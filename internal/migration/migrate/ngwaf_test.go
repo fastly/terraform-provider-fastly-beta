@@ -196,6 +196,75 @@ func TestPlanNGWAFRejectsBeforeWriting(t *testing.T) {
 			contains: "action.redirect_url is not supported by fastly_ngwaf_workspace_signal_rule",
 		},
 		{
+			name:     "signal rule action missing signal",
+			source:   signalRule("  action {\n    type = \"exclude_signal\"\n  }"),
+			contains: `action.signal is required by fastly_ngwaf_workspace_signal_rule for action type "exclude_signal"`,
+		},
+		{
+			name: "request rule with an exclude_signal action",
+			source: `resource "fastly_ngwaf_workspace_rule" "r" {
+  workspace_id = "ws"
+  type         = "request"
+  description  = "rule"
+  enabled      = true
+
+  condition {
+    field    = "path"
+    operator = "equals"
+    value    = "/"
+  }
+
+  action {
+    type   = "exclude_signal"
+    signal = "XSS"
+  }
+}
+`,
+			contains: `action.type "exclude_signal" is not supported by fastly_ngwaf_workspace_request_rule`,
+		},
+		{
+			name: "request rule add_signal action missing signal",
+			source: `resource "fastly_ngwaf_workspace_rule" "r" {
+  workspace_id = "ws"
+  type         = "request"
+  description  = "rule"
+  enabled      = true
+
+  condition {
+    field    = "path"
+    operator = "equals"
+    value    = "/"
+  }
+
+  action {
+    type = "add_signal"
+  }
+}
+`,
+			contains: `action.signal is required by fastly_ngwaf_workspace_request_rule for action type "add_signal"`,
+		},
+		{
+			name: "account request rule with a workspace-only action",
+			source: `resource "fastly_ngwaf_account_rule" "r" {
+  type        = "request"
+  description = "rule"
+  enabled     = true
+  applies_to  = ["*"]
+
+  condition {
+    field    = "path"
+    operator = "equals"
+    value    = "/"
+  }
+
+  action {
+    type = "verify_token"
+  }
+}
+`,
+			contains: `action.type "verify_token" is not supported by fastly_ngwaf_request_rule`,
+		},
+		{
 			name: "signal rule with a rate limit",
 			source: signalRule("  action {\n    type   = \"exclude_signal\"\n    signal = \"XSS\"\n  }\n\n" +
 				"  rate_limit {\n    signal    = \"site.sig\"\n    threshold = 10\n    interval  = 60\n    duration  = 300\n\n    client_identifiers {\n      type = \"ip\"\n    }\n  }"),

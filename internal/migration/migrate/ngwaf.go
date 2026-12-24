@@ -3,6 +3,7 @@ package migrate
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -12,6 +13,13 @@ import (
 
 	"github.com/fastly/terraform-provider-fastly-beta/internal/migration/compatibility"
 	"github.com/fastly/terraform-provider-fastly-beta/internal/migration/rewrite"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/ngwafrequestrule"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/ngwafrule"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/ngwafsignalrule"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/ngwafworkspaceratelimitrule"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/ngwafworkspacerequestrule"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/ngwafworkspacesignalrule"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/ngwafworkspacetemplatedsignalrule"
 )
 
 // ngwafRemoval drops a legacy attribute the target type does not have.
@@ -82,6 +90,62 @@ var ngwafUnsupported = func() map[string][]ngwafRemoval {
 		"fastly_ngwaf_workspace_templated_signal_rule": signalActions,
 	}
 }()
+
+// ngwafActionTypes lists, per rule target, the action types the target
+// accepts. The shared SDKv2 rule schema accepted any action type and left its
+// required fields optional, so both are checked before writing.
+var ngwafActionTypes = map[string][]string{
+	"fastly_ngwaf_request_rule":                    ngwafrequestrule.ActionTypes,
+	"fastly_ngwaf_signal_rule":                     {ngwafsignalrule.ActionType},
+	"fastly_ngwaf_workspace_request_rule":          ngwafworkspacerequestrule.ActionTypes,
+	"fastly_ngwaf_workspace_rate_limit_rule":       ngwafworkspaceratelimitrule.ActionTypes,
+	"fastly_ngwaf_workspace_signal_rule":           {ngwafworkspacesignalrule.ActionType},
+	"fastly_ngwaf_workspace_templated_signal_rule": {ngwafworkspacetemplatedsignalrule.ActionType},
+}
+
+// checkNGWAFActions returns why the literal action blocks of resource are
+// invalid for target. Expressions and dynamic blocks are left to the target
+// provider, which validates them once their values are known.
+func checkNGWAFActions(resource *hclsyntax.Block, target string) []string {
+	allowed := ngwafActionTypes[target]
+	if allowed == nil {
+		return nil
+	}
+	var messages []string
+	for _, action := range resource.Body.Blocks {
+		if action.Type != "action" {
+			continue
+		}
+		actionType := allowed[0]
+		if len(allowed) > 1 {
+			attr := action.Body.Attributes["type"]
+			if attr == nil {
+				continue
+			}
+			value, known := ngwafLiteralString(attr.Expr)
+			if !known {
+				continue
+			}
+			if !slices.Contains(allowed, value) {
+				messages = append(messages, fmt.Sprintf("action.type %s is not supported by %s; use one of %s before migrating",
+					strconv.Quote(value), target, strings.Join(allowed, ", ")))
+				continue
+			}
+			actionType = value
+		}
+		for _, field := range ngwafrule.RequiredActionFields(actionType) {
+			attr := action.Body.Attributes[field]
+			if attr != nil {
+				if value, diags := attr.Expr.Value(nil); diags.HasErrors() || !value.IsKnown() || !value.IsNull() {
+					continue
+				}
+			}
+			messages = append(messages, fmt.Sprintf("action.%s is required by %s for action type %s; set it before migrating",
+				field, target, strconv.Quote(actionType)))
+		}
+	}
+	return messages
+}
 
 // checkNGWAFUnsupported returns why a field blocks migration to target, or "".
 func checkNGWAFUnsupported(resource *hclsyntax.Block, field ngwafRemoval, target string) string {
@@ -156,6 +220,9 @@ func compileNGWAFResource(key resourceKey, actions []selectedAction, index modul
 		if message := checkNGWAFUnsupported(block, field, target); message != "" {
 			issue(resourceRule.ID, message)
 		}
+	}
+	for _, message := range checkNGWAFActions(block, target) {
+		issue(resourceRule.ID, message)
 	}
 
 	var edits []rewrite.Edit
