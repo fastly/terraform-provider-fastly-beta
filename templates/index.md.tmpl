@@ -23,6 +23,9 @@ Read these first:
   during the beta testing period, and how to send us feedback.
 - [HCL Syntax Changes](guides/hcl_syntax_changes.md): what changed from the
   legacy provider, and how to translate a configuration.
+- [Installing fastly-tf-migrate](guides/migration_cli_install.md): how to
+  download, verify and run the CLI that rewrites a `fastly/fastly`
+  configuration for this provider.
 
 -> **Note:** The `-beta` suffix shown in this provider's name and navigation refers only to its Registry distribution during the beta program. Resource and data source type names are unaffected and keep their standard `fastly_` prefix (e.g. `fastly_service_cdn_auto`), with no `-beta` in the name.
 

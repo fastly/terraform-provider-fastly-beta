@@ -19,6 +19,14 @@ tell Git about your signing key.
 1. Rebase latest remote main branch locally (`git pull --rebase origin main`).
 1. Create a new signed tag: `tag=vX.Y.Z && git tag -s $tag -m $tag && git push origin $tag`.
     - Triggers a [GitHub Action](https://github.com/fastly/terraform-provider-fastly-beta/blob/main/.github/workflows/release.yml) that produces a 'draft' release.
-1. Copy/paste CHANGELOG into the [draft release](https://github.com/fastly/terraform-provider-fastly-beta/releases).
+1. Wait for the release workflow to succeed. After uploading the draft, it downloads the `fastly-tf-migrate` archives, verifies their checksums and signature, runs `fastly-tf-migrate version`, and runs an offline migration. 🚨 Do not publish a draft whose workflow failed.
+1. Copy/paste CHANGELOG into the [draft release](https://github.com/fastly/terraform-provider-fastly-beta/releases), followed by this section (replace `vX.Y.Z`):
+
+    ```markdown
+    ## fastly-tf-migrate
+
+    The `fastly-tf-migrate_*` archives in this release contain `fastly-tf-migrate` vX.Y.Z, built for provider vX.Y.Z.
+    See [Installing fastly-tf-migrate](https://registry.terraform.io/providers/fastly/fastly-beta/latest/docs/guides/migration_cli_install) for download, verification and installation steps.
+    ```
 1. Publish draft release.
     - Triggers a [GitHub Webhook](https://github.com/fastly/terraform-provider-fastly-beta/settings/hooks) that produces a release on the [terraform registry](https://registry.terraform.io/providers/fastly/fastly-beta/latest).
