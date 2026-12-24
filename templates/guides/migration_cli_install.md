@@ -39,11 +39,16 @@ Download the archive for your platform, plus the `SHA256SUMS` file and its
 
 The checksum file is the one Terraform uses to verify the provider, and it is
 signed with the same key the Terraform Registry lists for this provider.
+Import that key from the Registry once, then verify the signature and the
+archive's checksum. This needs `curl`, `jq` and `gpg`.
 
 ```shell
 VERSION=0.4.0
 ARCHIVE=fastly-tf-migrate_${VERSION}_linux_amd64.tar.gz
 SUMS=terraform-provider-fastly-beta_${VERSION}_SHA256SUMS
+
+curl -fsSL "https://registry.terraform.io/v1/providers/fastly/fastly-beta/${VERSION}/download/linux/amd64" |
+  jq -r '.signing_keys.gpg_public_keys[].ascii_armor' | gpg --import
 
 gpg --verify "${SUMS}.sig" "${SUMS}"
 grep -F "  ${ARCHIVE}" "${SUMS}" | sha256sum -c -
@@ -74,5 +79,5 @@ fastly-tf-migrate migrate --write    # apply them, keeping private backups
 
 `fastly-tf-migrate migrate --write` never changes Terraform state or Fastly.
 Review the result with `terraform plan` before applying. See
-[HCL Syntax Changes](hcl_syntax_changes) for how configuration differs between
+[HCL Syntax Changes](hcl_syntax_changes.md) for how configuration differs between
 the two providers.

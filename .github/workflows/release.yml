@@ -64,7 +64,7 @@ jobs:
         run: |
           release_id=$(gh api "repos/${GITHUB_REPOSITORY}/releases" --paginate \
             --jq '.[] | select(.draft) | "\(.id) \(.tag_name)"' |
-            awk -v tag="$TAG" '$2 == tag { print $1; exit }')
+            awk -v tag="$TAG" '$2 == tag && !id { id = $1 } END { if (id) print id }')
           if [ -z "$release_id" ]; then
             echo "no draft release found for $TAG" >&2
             exit 1
