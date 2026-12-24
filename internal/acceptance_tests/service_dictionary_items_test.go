@@ -11,7 +11,7 @@ import (
 func TestAccFastlyServiceDictionaryItems_lifecycle(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	dictionaryName := fmt.Sprintf("dict_%s", acctest.RandString(10))
 
 	managedV1 := map[string]string{
@@ -121,7 +121,7 @@ func TestAccFastlyServiceDictionaryItems_lifecycle(t *testing.T) {
 func TestAccFastlyServiceDictionaryItems_import(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	dictionaryName := fmt.Sprintf("dict_%s", acctest.RandString(10))
 	items := map[string]string{
 		"key1": "value1",

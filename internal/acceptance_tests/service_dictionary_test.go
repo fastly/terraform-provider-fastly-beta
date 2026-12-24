@@ -16,7 +16,7 @@ import (
 func TestAccFastlyServiceDictionary_basic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	dictionaryName := fmt.Sprintf("dict_%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -46,7 +46,7 @@ func TestAccFastlyServiceDictionary_basic(t *testing.T) {
 func TestAccFastlyServiceDictionary_writeOnly(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	dictionaryName := fmt.Sprintf("dict_%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -92,7 +92,7 @@ func TestAccFastlyServiceDictionary_computeService(t *testing.T) {
 func TestAccFastlyServiceDictionary_import(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	dictionaryName := fmt.Sprintf("dict_%s", acctest.RandString(10))
 
 	var serviceID string
@@ -137,7 +137,7 @@ func TestAccFastlyServiceDictionary_import(t *testing.T) {
 func TestAccFastlyServiceDictionary_importWithUnderscores(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	dictionaryName := fmt.Sprintf("dict_%s_with_underscores", acctest.RandString(10))
 
 	var serviceID string
@@ -185,7 +185,7 @@ func TestAccFastlyServiceDictionary_importWithUnderscores(t *testing.T) {
 func TestAccFastlyServiceDictionary_versionUpdateInPlace(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	dictionaryName := fmt.Sprintf("dict_%s", acctest.RandString(10))
 
 	var serviceID string
@@ -278,7 +278,7 @@ func TestAccFastlyServiceDictionary_versionUpdateInPlace(t *testing.T) {
 func TestAccFastlyServiceDictionary_versionUpdateMissingInTarget(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	dictionaryName := fmt.Sprintf("dict_%s", acctest.RandString(10))
 
 	var serviceID string
@@ -337,7 +337,7 @@ func TestAccFastlyServiceDictionary_versionUpdateMissingInTarget(t *testing.T) {
 func TestAccFastlyServiceDictionary_forceDestroyOnlyChange(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	dictionaryName := fmt.Sprintf("dict_%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{

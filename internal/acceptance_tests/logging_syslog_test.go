@@ -18,7 +18,7 @@ import (
 func TestAccFastlyServiceLoggingSyslog_basic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("syslog-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -57,7 +57,7 @@ func TestAccFastlyServiceLoggingSyslog_basic(t *testing.T) {
 func TestAccFastlyServiceLoggingSyslog_emptyFormat(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("syslog-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -75,7 +75,7 @@ func TestAccFastlyServiceLoggingSyslog_emptyFormat(t *testing.T) {
 func TestAccFastlyServiceLoggingSyslog_update(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("syslog-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -112,7 +112,7 @@ func TestAccFastlyServiceLoggingSyslog_update(t *testing.T) {
 func TestAccFastlyServiceLoggingSyslog_importBasic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("syslog-logger-%s", acctest.RandString(10))
 
 	var serviceID string
@@ -158,7 +158,7 @@ func TestAccFastlyServiceLoggingSyslog_importBasic(t *testing.T) {
 func TestAccFastlyServiceLoggingSyslog_clearToDefaults(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("syslog-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -202,7 +202,7 @@ func TestAccFastlyServiceLoggingSyslog_clearToDefaults(t *testing.T) {
 func TestAccFastlyServiceLoggingSyslog_placementUnsetVsNone(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("syslog-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -252,7 +252,7 @@ func TestAccFastlyServiceLoggingSyslog_placementUnsetVsNone(t *testing.T) {
 func TestAccFastlyServiceLoggingSyslog_versionUpdateInPlace(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("syslog-logger-%s", acctest.RandString(10))
 
 	var serviceID string

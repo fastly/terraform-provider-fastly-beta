@@ -157,10 +157,10 @@ setup_test_environment() {
 fastly_api_token  = "$FASTLY_API_TOKEN"
 service_1_name    = "$TEST_SERVICE_1_NAME"
 service_1_version = 1
-service_1_domain  = "test-svc1-$$.example.com"
+service_1_domain  = "test-svc1-$$.fastly-example.com"
 service_2_name    = "$TEST_SERVICE_2_NAME"
 service_2_version = 1
-service_2_domain  = "test-svc2-$$.example.com"
+service_2_domain  = "test-svc2-$$.fastly-example.com"
 EOF
 
     # Create .terraformrc for local provider
@@ -541,12 +541,12 @@ test_clone_from_latest_and_version_writes() {
 fastly_api_token     = "$FASTLY_API_TOKEN"
 service_1_name       = "$TEST_SERVICE_1_NAME"
 service_1_version    = 4
-service_1_domain     = "test-svc1-$$.example.com"
-service_1_new_domain = "test-svc1-new-$$.example.com"
+service_1_domain     = "test-svc1-$$.fastly-example.com"
+service_1_new_domain = "test-svc1-new-$$.fastly-example.com"
 service_1_new_backend = "new-backend.example.com"
 service_2_name       = "$TEST_SERVICE_2_NAME"
 service_2_version    = 2
-service_2_domain     = "test-svc2-$$.example.com"
+service_2_domain     = "test-svc2-$$.fastly-example.com"
 EOF
 
     log_info "Running terraform plan to update version and add new domain and backend..."

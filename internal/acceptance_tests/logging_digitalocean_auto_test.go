@@ -16,7 +16,7 @@ import (
 func TestAccFastlyServiceCDNAuto_withLoggingDigitalOcean(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("digitalocean-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -63,7 +63,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingDigitalOcean(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withLoggingDigitalOceanUpdate(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("digitalocean-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -109,7 +109,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingDigitalOceanUpdate(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withLoggingDigitalOceanRemoved(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("digitalocean-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -146,7 +146,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingDigitalOceanRemoved(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_loggingDigitalOceanPlacementUnsetVsNone(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("digitalocean-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -204,7 +204,7 @@ func TestAccFastlyServiceCDNAuto_loggingDigitalOceanPlacementUnsetVsNone(t *test
 func TestAccFastlyServiceCDNAuto_withMultipleLoggingDigitalOcean(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName1 := fmt.Sprintf("digitalocean-logger-1-%s", acctest.RandString(10))
 	loggerName2 := fmt.Sprintf("digitalocean-logger-2-%s", acctest.RandString(10))
 
@@ -240,7 +240,7 @@ func TestAccFastlyServiceCDNAuto_withMultipleLoggingDigitalOcean(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withBackendAndLoggingDigitalOcean(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	loggerName := fmt.Sprintf("digitalocean-logger-%s", acctest.RandString(10))
 
@@ -272,7 +272,7 @@ func TestAccFastlyServiceCDNAuto_withBackendAndLoggingDigitalOcean(t *testing.T)
 func TestAccFastlyServiceComputeAuto_withLoggingDigitalOcean(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("digitalocean-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -313,7 +313,7 @@ func TestAccFastlyServiceComputeAuto_withLoggingDigitalOcean(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_loggingDigitalOceanRejectsVCLOnlyFields(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("digitalocean-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{

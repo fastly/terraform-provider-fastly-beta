@@ -18,7 +18,7 @@ import (
 func TestAccFastlyServiceLoggingNewRelic_basic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("newrelic-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -56,7 +56,7 @@ func TestAccFastlyServiceLoggingNewRelic_basic(t *testing.T) {
 func TestAccFastlyServiceLoggingNewRelic_emptyFormat(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("newrelic-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -74,7 +74,7 @@ func TestAccFastlyServiceLoggingNewRelic_emptyFormat(t *testing.T) {
 func TestAccFastlyServiceLoggingNewRelic_update(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("newrelic-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -109,7 +109,7 @@ func TestAccFastlyServiceLoggingNewRelic_update(t *testing.T) {
 func TestAccFastlyServiceLoggingNewRelic_importBasic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("newrelic-logger-%s", acctest.RandString(10))
 
 	var serviceID string
@@ -155,7 +155,7 @@ func TestAccFastlyServiceLoggingNewRelic_importBasic(t *testing.T) {
 func TestAccFastlyServiceLoggingNewRelic_clearToDefaults(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("newrelic-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -197,7 +197,7 @@ func TestAccFastlyServiceLoggingNewRelic_clearToDefaults(t *testing.T) {
 func TestAccFastlyServiceLoggingNewRelic_placementUnsetVsNone(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("newrelic-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -247,7 +247,7 @@ func TestAccFastlyServiceLoggingNewRelic_placementUnsetVsNone(t *testing.T) {
 func TestAccFastlyServiceLoggingNewRelic_versionUpdateInPlace(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("newrelic-logger-%s", acctest.RandString(10))
 
 	var serviceID string

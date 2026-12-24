@@ -80,7 +80,7 @@ func TestAccFastlyAuditLogEventMapping_scopedToService(t *testing.T) {
 	suffix := acctest.RandString(10)
 	name := fmt.Sprintf("tf-test-mapping-%s", suffix)
 	config := joinBlocks(
-		ConfigCDNAutoWithBackend(fmt.Sprintf("tf-test-service-%s", suffix), fmt.Sprintf("tf-test-%s.example.com", suffix), "tf-test-backend"),
+		ConfigCDNAutoWithBackend(fmt.Sprintf("tf-test-service-%s", suffix), fmt.Sprintf("tf-test-%s.fastly-example.com", suffix), "tf-test-backend"),
 		ConfigAuditLogEventMapping(fmt.Sprintf("tf-test-integration-%s", suffix), name, "scoped to a service", "vcl", "[fastly_service_cdn_auto.test.id]", `["backend.delete"]`),
 	)
 

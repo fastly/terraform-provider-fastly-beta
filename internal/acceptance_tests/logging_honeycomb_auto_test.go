@@ -16,7 +16,7 @@ import (
 func TestAccFastlyServiceCDNAuto_withLoggingHoneycomb(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("honeycomb-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -63,7 +63,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingHoneycomb(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withLoggingHoneycombUpdate(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("honeycomb-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -110,7 +110,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingHoneycombUpdate(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withLoggingHoneycombRemoved(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("honeycomb-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -145,7 +145,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingHoneycombRemoved(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_withLoggingHoneycomb(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("honeycomb-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -186,7 +186,7 @@ func TestAccFastlyServiceComputeAuto_withLoggingHoneycomb(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_loggingHoneycombRejectsVCLOnlyFields(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("honeycomb-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{

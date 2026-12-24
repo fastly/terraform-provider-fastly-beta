@@ -12,7 +12,7 @@ import (
 func TestAccFastlyServiceLoggingFOS_basic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("fos-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -46,7 +46,7 @@ func TestAccFastlyServiceLoggingFOS_basic(t *testing.T) {
 func TestAccFastlyServiceLoggingFOS_update(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("fos-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -106,7 +106,7 @@ func TestAccFastlyServiceLoggingFOS_compute(t *testing.T) {
 func TestAccFastlyServiceLoggingFOS_codecConflict(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("fos-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{

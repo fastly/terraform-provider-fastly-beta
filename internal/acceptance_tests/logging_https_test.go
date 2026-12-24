@@ -18,7 +18,7 @@ import (
 func TestAccFastlyServiceLoggingHTTPS_basic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("https-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -60,7 +60,7 @@ func TestAccFastlyServiceLoggingHTTPS_basic(t *testing.T) {
 func TestAccFastlyServiceLoggingHTTPS_update(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("https-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -105,7 +105,7 @@ func TestAccFastlyServiceLoggingHTTPS_update(t *testing.T) {
 func TestAccFastlyServiceLoggingHTTPS_importBasic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("https-logger-%s", acctest.RandString(10))
 
 	var serviceID string
@@ -151,7 +151,7 @@ func TestAccFastlyServiceLoggingHTTPS_importBasic(t *testing.T) {
 func TestAccFastlyServiceLoggingHTTPS_clearToDefaults(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("https-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -200,7 +200,7 @@ func TestAccFastlyServiceLoggingHTTPS_clearToDefaults(t *testing.T) {
 func TestAccFastlyServiceLoggingHTTPS_placementUnsetVsNone(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("https-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -250,7 +250,7 @@ func TestAccFastlyServiceLoggingHTTPS_placementUnsetVsNone(t *testing.T) {
 func TestAccFastlyServiceLoggingHTTPS_versionUpdateInPlace(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("https-logger-%s", acctest.RandString(10))
 
 	var serviceID string
@@ -338,7 +338,7 @@ func TestAccFastlyServiceLoggingHTTPS_versionUpdateInPlace(t *testing.T) {
 func TestAccFastlyServiceLoggingHTTPS_gzipCodecConflict(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("https-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{

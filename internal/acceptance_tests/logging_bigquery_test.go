@@ -18,7 +18,7 @@ import (
 func TestAccFastlyServiceLoggingBigQuery_basic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("bigquery-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -60,7 +60,7 @@ func TestAccFastlyServiceLoggingBigQuery_basic(t *testing.T) {
 func TestAccFastlyServiceLoggingBigQuery_emptyFormat(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("bigquery-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -87,7 +87,7 @@ func TestAccFastlyServiceLoggingBigQuery_emptyFormat(t *testing.T) {
 // this test needs the env vars set for its own duration only.
 func TestAccFastlyServiceLoggingBigQuery_authEnvDefaults(t *testing.T) {
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("bigquery-logger-%s", acctest.RandString(10))
 
 	t.Setenv("FASTLY_GOOGLE_SERVICE_ACCOUNT_NAME", "test-service-account")
@@ -124,7 +124,7 @@ func TestAccFastlyServiceLoggingBigQuery_authEnvDefaults(t *testing.T) {
 // this test needs the env vars set for its own duration only.
 func TestAccFastlyServiceLoggingBigQuery_authEnvDefaultsDeprecatedFallback(t *testing.T) {
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("bigquery-logger-%s", acctest.RandString(10))
 
 	t.Setenv("FASTLY_GOOGLE_SERVICE_ACCOUNT_NAME", "")
@@ -153,7 +153,7 @@ func TestAccFastlyServiceLoggingBigQuery_authEnvDefaultsDeprecatedFallback(t *te
 func TestAccFastlyServiceLoggingBigQuery_update(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("bigquery-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -198,7 +198,7 @@ func TestAccFastlyServiceLoggingBigQuery_update(t *testing.T) {
 func TestAccFastlyServiceLoggingBigQuery_accountNameToEmailSecretKey(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("bigquery-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -237,7 +237,7 @@ func TestAccFastlyServiceLoggingBigQuery_accountNameToEmailSecretKey(t *testing.
 func TestAccFastlyServiceLoggingBigQuery_importBasic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("bigquery-logger-%s", acctest.RandString(10))
 
 	var serviceID string
@@ -283,7 +283,7 @@ func TestAccFastlyServiceLoggingBigQuery_importBasic(t *testing.T) {
 func TestAccFastlyServiceLoggingBigQuery_clearToDefaults(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("bigquery-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -325,7 +325,7 @@ func TestAccFastlyServiceLoggingBigQuery_clearToDefaults(t *testing.T) {
 func TestAccFastlyServiceLoggingBigQuery_placementUnsetVsNone(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("bigquery-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -375,7 +375,7 @@ func TestAccFastlyServiceLoggingBigQuery_placementUnsetVsNone(t *testing.T) {
 func TestAccFastlyServiceLoggingBigQuery_versionUpdateInPlace(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("bigquery-logger-%s", acctest.RandString(10))
 
 	var serviceID string

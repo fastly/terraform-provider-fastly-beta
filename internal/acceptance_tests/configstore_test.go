@@ -68,7 +68,7 @@ func TestAccFastlyConfigStore_computeAutoResourceLink(t *testing.T) {
 	storeName := fmt.Sprintf("tf_test_configstore_%s", acctest.RandString(10))
 	storeNameUpdated := fmt.Sprintf("tf_test_configstore_updated_%s", acctest.RandString(10))
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	linkName := fmt.Sprintf("config_store_link_%s", acctest.RandString(10))
 	var storeID string
 

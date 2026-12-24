@@ -15,7 +15,7 @@ import (
 func TestAccFastlyServiceCDNAuto_withLoggingBlobStorage(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("blobstorage-logger-%s", acctest.RandString(10))
 	containerName := fmt.Sprintf("tf-test-container-%s", acctest.RandString(10))
 
@@ -55,7 +55,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingBlobStorage(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withLoggingBlobStorageUpdate(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("blobstorage-logger-%s", acctest.RandString(10))
 	containerName := fmt.Sprintf("tf-test-container-%s", acctest.RandString(10))
 
@@ -115,7 +115,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingBlobStorageUpdate(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withLoggingBlobStorageGzipCodec(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("blobstorage-logger-%s", acctest.RandString(10))
 	containerName := fmt.Sprintf("tf-test-container-%s", acctest.RandString(10))
 
@@ -148,7 +148,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingBlobStorageGzipCodec(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withMultipleLoggingBlobStorage(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName1 := fmt.Sprintf("blobstorage-logger-1-%s", acctest.RandString(10))
 	loggerName2 := fmt.Sprintf("blobstorage-logger-2-%s", acctest.RandString(10))
 	containerName := fmt.Sprintf("tf-test-container-%s", acctest.RandString(10))
@@ -184,7 +184,7 @@ func TestAccFastlyServiceCDNAuto_withMultipleLoggingBlobStorage(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withBackendAndLoggingBlobStorage(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	loggerName := fmt.Sprintf("blobstorage-logger-%s", acctest.RandString(10))
 	containerName := fmt.Sprintf("tf-test-container-%s", acctest.RandString(10))
@@ -217,7 +217,7 @@ func TestAccFastlyServiceCDNAuto_withBackendAndLoggingBlobStorage(t *testing.T) 
 func TestAccFastlyServiceComputeAuto_withLoggingBlobStorage(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("blobstorage-logger-%s", acctest.RandString(10))
 	containerName := fmt.Sprintf("tf-test-container-%s", acctest.RandString(10))
 
@@ -251,7 +251,7 @@ func TestAccFastlyServiceComputeAuto_withLoggingBlobStorage(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_loggingBlobStorageRejectsVCLOnlyFields(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("blobstorage-logger-%s", acctest.RandString(10))
 	containerName := fmt.Sprintf("tf-test-container-%s", acctest.RandString(10))
 

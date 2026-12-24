@@ -6,6 +6,8 @@
 
 ### ENHANCEMENTS:
 
+- build(release): run unit tests, including the migrator golden tests, and the `fastly-tf-migrate` build in `make release-check`
+- test: use `fastly-example.com` for service domains in acceptance and lifecycle tests, because the test account can no longer claim `example.com` domains
 - feat(migration): migrate the remaining logging endpoints when migrating `fastly_service_compute` to `fastly_service_compute_auto`, moving credentials into `authentication` ([#306](https://github.com/fastly/terraform-provider-fastly-beta/pull/306))
 - build(migration): publish signed `fastly-tf-migrate` archives for macOS, Linux and Windows in each provider release, verified before release with a checksum, version and offline migration check, and add an installation guide ([#305](https://github.com/fastly/terraform-provider-fastly-beta/pull/305))
 - test(migration): verify end-to-end migration of a project that also uses another Terraform provider, of VCL and Compute projects resumed after `migrate --write` or a discarded plan, and of projects where a blocked migration must leave configuration, lock file and state unchanged ([#304](https://github.com/fastly/terraform-provider-fastly-beta/pull/304))

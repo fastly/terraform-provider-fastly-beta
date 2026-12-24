@@ -16,7 +16,7 @@ import (
 func TestAccFastlyServiceCDNAuto_withLoggingNewRelicOTLP(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("newrelic-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -56,7 +56,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingNewRelicOTLP(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withLoggingNewRelicOTLPUpdate(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("newrelic-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -105,7 +105,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingNewRelicOTLPUpdate(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_loggingNewRelicOTLPPlacementUnsetVsNone(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("newrelic-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -162,7 +162,7 @@ func TestAccFastlyServiceCDNAuto_loggingNewRelicOTLPPlacementUnsetVsNone(t *test
 func TestAccFastlyServiceCDNAuto_withMultipleLoggingNewRelicOTLP(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName1 := fmt.Sprintf("newrelic-logger-1-%s", acctest.RandString(10))
 	loggerName2 := fmt.Sprintf("newrelic-logger-2-%s", acctest.RandString(10))
 
@@ -198,7 +198,7 @@ func TestAccFastlyServiceCDNAuto_withMultipleLoggingNewRelicOTLP(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withBackendAndLoggingNewRelicOTLP(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	loggerName := fmt.Sprintf("newrelic-logger-%s", acctest.RandString(10))
 
@@ -230,7 +230,7 @@ func TestAccFastlyServiceCDNAuto_withBackendAndLoggingNewRelicOTLP(t *testing.T)
 func TestAccFastlyServiceComputeAuto_withLoggingNewRelicOTLP(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("newrelic-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -264,7 +264,7 @@ func TestAccFastlyServiceComputeAuto_withLoggingNewRelicOTLP(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_loggingNewRelicOTLPRejectsVCLOnlyFields(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("newrelic-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{

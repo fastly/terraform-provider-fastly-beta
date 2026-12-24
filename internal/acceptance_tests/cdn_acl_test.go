@@ -16,7 +16,7 @@ import (
 func TestAccFastlyServiceCDNAuto_withACL(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	aclName := fmt.Sprintf("acl_%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -55,7 +55,7 @@ func TestAccFastlyServiceCDNAuto_withACL(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withMultipleACLs(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	aclName1 := fmt.Sprintf("acl_1_%s", acctest.RandString(10))
 	aclName2 := fmt.Sprintf("acl_2_%s", acctest.RandString(10))
 
@@ -94,7 +94,7 @@ func TestAccFastlyServiceCDNAuto_withMultipleACLs(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withBackendAndACL(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	aclName := fmt.Sprintf("acl_%s", acctest.RandString(10))
 
@@ -132,7 +132,7 @@ func TestAccFastlyServiceCDNAuto_withBackendAndACL(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withACLUpdate(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	aclName := fmt.Sprintf("acl_%s", acctest.RandString(10))
 	aclNameUpdated := fmt.Sprintf("acl_updated_%s", acctest.RandString(10))
 
@@ -169,7 +169,7 @@ func TestAccFastlyServiceCDNAuto_withACLUpdate(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withACLForceDestroy(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	aclName := fmt.Sprintf("acl_%s", acctest.RandString(10))
 	aclNameUpdated := fmt.Sprintf("acl_updated_%s", acctest.RandString(10))
 
@@ -220,7 +220,7 @@ func TestAccFastlyServiceCDNAuto_withACLForceDestroy(t *testing.T) {
 func TestAccFastlyServiceCDNACL_import(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	aclName := fmt.Sprintf("acl_%s", acctest.RandString(10))
 
 	var serviceID string
@@ -270,7 +270,7 @@ func TestAccFastlyServiceCDNACL_import(t *testing.T) {
 func TestAccFastlyServiceCDNACL_versionUpdateInPlace(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	aclName := fmt.Sprintf("acl_%s", acctest.RandString(10))
 
 	var serviceID string
@@ -362,7 +362,7 @@ func TestAccFastlyServiceCDNACL_versionUpdateInPlace(t *testing.T) {
 func TestAccFastlyServiceCDNACL_forceDestroyOnlyChange(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	aclName := fmt.Sprintf("acl_%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -418,7 +418,7 @@ func TestAccFastlyServiceCDNACL_computeServiceRejected(t *testing.T) {
 func TestAccFastlyServiceCDNACL_importWithUnderscores(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	aclName := fmt.Sprintf("acl_%s_with_underscores", acctest.RandString(10))
 
 	var serviceID string

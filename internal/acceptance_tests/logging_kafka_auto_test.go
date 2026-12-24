@@ -16,7 +16,7 @@ import (
 func TestAccFastlyServiceCDNAuto_withLoggingKafka(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("kafka-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -63,7 +63,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingKafka(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withLoggingKafkaUpdate(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("kafka-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -112,7 +112,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingKafkaUpdate(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withLoggingKafkaRemoved(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("kafka-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -149,7 +149,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingKafkaRemoved(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_loggingKafkaPlacementUnsetVsNone(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("kafka-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -206,7 +206,7 @@ func TestAccFastlyServiceCDNAuto_loggingKafkaPlacementUnsetVsNone(t *testing.T) 
 func TestAccFastlyServiceCDNAuto_withMultipleLoggingKafka(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName1 := fmt.Sprintf("kafka-logger-1-%s", acctest.RandString(10))
 	loggerName2 := fmt.Sprintf("kafka-logger-2-%s", acctest.RandString(10))
 
@@ -242,7 +242,7 @@ func TestAccFastlyServiceCDNAuto_withMultipleLoggingKafka(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withBackendAndLoggingKafka(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	loggerName := fmt.Sprintf("kafka-logger-%s", acctest.RandString(10))
 
@@ -274,7 +274,7 @@ func TestAccFastlyServiceCDNAuto_withBackendAndLoggingKafka(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_withLoggingKafka(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("kafka-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -314,7 +314,7 @@ func TestAccFastlyServiceComputeAuto_withLoggingKafka(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_loggingKafkaRejectsVCLOnlyFields(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("kafka-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{

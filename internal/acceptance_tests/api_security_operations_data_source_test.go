@@ -12,7 +12,7 @@ func TestAccFastlyAPISecurityOperationsDataSource_basic(t *testing.T) {
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf_test_apisec_ops_ds_%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("tf-test-%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("tf-test-%s.fastly-example.com", acctest.RandString(10))
 	path := "/v1/things"
 
 	resource.Test(t, resource.TestCase{

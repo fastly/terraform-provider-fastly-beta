@@ -42,7 +42,7 @@ func TestAccFastlyTLSPlatformCertificate_lifecycle(t *testing.T) {
 	}
 
 	suffix := acctest.RandString(10)
-	domain := fmt.Sprintf("tf-test-%s.example.com", suffix)
+	domain := fmt.Sprintf("tf-test-%s.fastly-example.com", suffix)
 
 	leafCertPEM, leafKeyPEM, rootCertPEM := newSelfSignedTestCertificate(t, domain)
 	registerTestPrivateKey(t, client, leafKeyPEM, fmt.Sprintf("tf-test-platform-cert-%s", suffix))
@@ -105,7 +105,7 @@ func TestAccFastlyDataSourceTLSPlatformCertificate_byID(t *testing.T) {
 	}
 
 	suffix := acctest.RandString(10)
-	domain := fmt.Sprintf("tf-test-%s.example.com", suffix)
+	domain := fmt.Sprintf("tf-test-%s.fastly-example.com", suffix)
 	leafCertPEM, leafKeyPEM, rootCertPEM := newSelfSignedTestCertificate(t, domain)
 	registerTestPrivateKey(t, client, leafKeyPEM, fmt.Sprintf("tf-test-platform-cert-ds-%s", suffix))
 
@@ -138,7 +138,7 @@ func TestAccFastlyDataSourceTLSPlatformCertificate_byDomain(t *testing.T) {
 	}
 
 	suffix := acctest.RandString(10)
-	domain := fmt.Sprintf("tf-test-%s.example.com", suffix)
+	domain := fmt.Sprintf("tf-test-%s.fastly-example.com", suffix)
 	leafCertPEM, leafKeyPEM, rootCertPEM := newSelfSignedTestCertificate(t, domain)
 	registerTestPrivateKey(t, client, leafKeyPEM, fmt.Sprintf("tf-test-platform-cert-ds-domain-%s", suffix))
 
@@ -169,7 +169,7 @@ func TestAccFastlyDataSourceTLSPlatformCertificateIDs(t *testing.T) {
 	}
 
 	suffix := acctest.RandString(10)
-	domain := fmt.Sprintf("tf-test-%s.example.com", suffix)
+	domain := fmt.Sprintf("tf-test-%s.fastly-example.com", suffix)
 	leafCertPEM, leafKeyPEM, rootCertPEM := newSelfSignedTestCertificate(t, domain)
 	registerTestPrivateKey(t, client, leafKeyPEM, fmt.Sprintf("tf-test-platform-cert-ds-ids-%s", suffix))
 

@@ -19,7 +19,7 @@ func TestAccProvider_ConfigureWithAPIToken(t *testing.T) {
 	}
 
 	serviceName := fmt.Sprintf("tf-test-provider-token-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("tf-test-%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("tf-test-%s.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { PreCheck(t) },
@@ -45,7 +45,7 @@ func TestAccProvider_ConfigureWithEnvVar(t *testing.T) {
 	}
 
 	serviceName := fmt.Sprintf("tf-test-provider-env-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("tf-test-%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("tf-test-%s.fastly-example.com", acctest.RandString(10))
 
 	// Verify env var is set (PreCheck does this but being explicit for this test)
 	if os.Getenv("FASTLY_API_TOKEN") == "" {
@@ -76,7 +76,7 @@ func TestAccProvider_MissingToken(t *testing.T) {
 	}
 
 	serviceName := fmt.Sprintf("tf-test-provider-missing-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("tf-test-%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("tf-test-%s.fastly-example.com", acctest.RandString(10))
 
 	// Save original env var
 	originalToken := os.Getenv("FASTLY_API_TOKEN")
@@ -108,7 +108,7 @@ func TestAccProvider_InvalidToken(t *testing.T) {
 	}
 
 	serviceName := fmt.Sprintf("tf-test-provider-invalid-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("tf-test-%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("tf-test-%s.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
@@ -129,7 +129,7 @@ func TestAccProvider_ExplicitTokenOverridesEnvVar(t *testing.T) {
 	}
 
 	serviceName := fmt.Sprintf("tf-test-provider-override-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("tf-test-%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("tf-test-%s.fastly-example.com", acctest.RandString(10))
 
 	// Verify env var is set
 	validToken := os.Getenv("FASTLY_API_TOKEN")
@@ -240,7 +240,7 @@ func TestAccProvider_ExplicitAPIEndpoint(t *testing.T) {
 	}
 
 	serviceName := fmt.Sprintf("tf-test-provider-endpoint-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("tf-test-%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("tf-test-%s.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { PreCheck(t) },
@@ -265,7 +265,7 @@ func TestAccProvider_InsecureAPIEndpoint(t *testing.T) {
 	}
 
 	serviceName := fmt.Sprintf("tf-test-provider-insecure-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("tf-test-%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("tf-test-%s.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
@@ -287,7 +287,7 @@ func TestAccProvider_UnresolvableAPIEndpoint(t *testing.T) {
 	}
 
 	serviceName := fmt.Sprintf("tf-test-provider-unresolvable-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("tf-test-%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("tf-test-%s.fastly-example.com", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),

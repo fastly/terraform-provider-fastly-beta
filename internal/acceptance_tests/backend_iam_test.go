@@ -40,7 +40,7 @@ func testIAMExternalID(t *testing.T) string {
 func TestAccFastlyServiceBackend_iamCDN(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	externalID := testIAMExternalID(t)
 	const res = "fastly_service_backend.origin"
@@ -117,7 +117,7 @@ func TestAccFastlyServiceBackend_iamCompute(t *testing.T) {
 func TestAccFastlyServiceBackend_iamValidation(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 
 	cases := []struct {
@@ -163,7 +163,7 @@ func TestAccFastlyServiceBackend_iamValidation(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_backendIAM(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	externalID := testIAMExternalID(t)
 	const res = "fastly_service_cdn_auto.test"
@@ -205,7 +205,7 @@ func TestAccFastlyServiceCDNAuto_backendIAM(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_backendIAM(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	externalID := testIAMExternalID(t)
 	const res = "fastly_service_compute_auto.test"

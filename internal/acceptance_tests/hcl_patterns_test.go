@@ -18,7 +18,7 @@ const cdnAutoResource = "fastly_service_cdn_auto.test"
 func TestAccFastlyServiceCDNAuto_externalVariables(t *testing.T) {
 	t.Parallel()
 	name := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domain := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domain := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	one := [][2]string{{"origin-1", "origin-1.example.com"}}
 	two := [][2]string{{"origin-1", "origin-1.example.com"}, {"origin-2", "origin-2.example.com"}}
 
@@ -59,8 +59,8 @@ func TestAccFastlyServiceCDNAuto_externalVariables(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_dynamicBlocks(t *testing.T) {
 	t.Parallel()
 	name := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	d1 := fmt.Sprintf("%s.example.com", acctest.RandString(10))
-	d2 := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	d1 := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
+	d2 := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	b1 := [2]string{"origin-1", "origin-1.example.com"}
 	b2 := [2]string{"origin-2", "origin-2.example.com"}
 	b3 := [2]string{"origin-3", "origin-3.example.com"}
@@ -106,7 +106,7 @@ func TestAccFastlyServiceCDNAuto_dynamicBlocks(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_dynamicBlocksUnknownAtPlan(t *testing.T) {
 	t.Parallel()
 	name := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domain := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domain := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	cfg := ConfigCDNAutoDynamicUnknownAtPlan(name, domain)
 
 	resource.Test(t, resource.TestCase{
@@ -142,9 +142,9 @@ func stringList(vals ...string) config.Variable {
 func TestAccFastlyServiceCDNAuto_count(t *testing.T) {
 	t.Parallel()
 	prefix := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	d0 := fmt.Sprintf("%s.example.com", acctest.RandString(10))
-	d1 := fmt.Sprintf("%s.example.com", acctest.RandString(10))
-	d2 := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	d0 := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
+	d1 := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
+	d2 := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 
 	step := func(domains ...string) resource.TestStep {
 		checks := []resource.TestCheckFunc{}
@@ -187,7 +187,7 @@ func TestAccFastlyServiceCDNAuto_count(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_conditionalNulls(t *testing.T) {
 	t.Parallel()
 	name := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domain := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domain := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	res := cdnAutoResource
 
 	vars := func(extra config.Variables) config.Variables {
@@ -319,7 +319,7 @@ func TestAccFastlyNGWAFWorkspaceRequestRule_nestedDynamicBlocks(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_importBlockPlansNoop(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	defaults := ConfigCDNAutoImportDefaults(serviceName, domainName, "")
 	cleanup := ConfigCDNAutoImportDefaults(serviceName, domainName, "  force_destroy = true")
 
@@ -438,7 +438,7 @@ func referenceVars(name, domain string, backends [][2]string, conditions, health
 func TestAccFastlyServiceCDNAuto_dynamicBlockReferences(t *testing.T) {
 	t.Parallel()
 	name := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domain := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domain := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	one := [][2]string{{"origin-1", "origin-1.example.com"}}
 	two := [][2]string{{"origin-1", "origin-1.example.com"}, {"origin-2", "origin-2.example.com"}}
 

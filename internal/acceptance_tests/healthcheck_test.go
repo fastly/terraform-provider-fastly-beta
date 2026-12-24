@@ -17,7 +17,7 @@ import (
 func TestAccFastlyServiceCDNAuto_withHealthCheck(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	healthCheckName := fmt.Sprintf("hc_%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -63,7 +63,7 @@ func TestAccFastlyServiceCDNAuto_withHealthCheck(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withHealthCheckEmptyHeaders(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	healthCheckName := fmt.Sprintf("hc_%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -91,7 +91,7 @@ func TestAccFastlyServiceCDNAuto_withHealthCheckEmptyHeaders(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withMultipleHealthChecks(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	healthCheckName1 := fmt.Sprintf("hc_1_%s", acctest.RandString(10))
 	healthCheckName2 := fmt.Sprintf("hc_2_%s", acctest.RandString(10))
 
@@ -129,7 +129,7 @@ func TestAccFastlyServiceCDNAuto_withMultipleHealthChecks(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withHealthCheckUpdate(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	healthCheckName := fmt.Sprintf("hc_%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -174,7 +174,7 @@ func TestAccFastlyServiceCDNAuto_withHealthCheckUpdate(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withHealthCheckAndBackend(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	healthCheckName := fmt.Sprintf("hc_%s", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend_%s", acctest.RandString(10))
 
@@ -199,7 +199,7 @@ func TestAccFastlyServiceCDNAuto_withHealthCheckAndBackend(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_withHealthCheck(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	healthCheckName := fmt.Sprintf("hc_%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -237,7 +237,7 @@ func TestAccFastlyServiceComputeAuto_withHealthCheck(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_withHealthCheckEmptyHeaders(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	healthCheckName := fmt.Sprintf("hc_%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -265,7 +265,7 @@ func TestAccFastlyServiceComputeAuto_withHealthCheckEmptyHeaders(t *testing.T) {
 func TestAccFastlyServiceHealthCheck_basic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	healthCheckName := fmt.Sprintf("hc-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -305,7 +305,7 @@ func TestAccFastlyServiceHealthCheck_basic(t *testing.T) {
 func TestAccFastlyServiceHealthCheck_update(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	healthCheckName := fmt.Sprintf("hc-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -354,7 +354,7 @@ func TestAccFastlyServiceHealthCheck_update(t *testing.T) {
 func TestAccFastlyServiceHealthCheck_headersRemovedForcesReplace(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	healthCheckName := fmt.Sprintf("hc-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -387,7 +387,7 @@ func TestAccFastlyServiceHealthCheck_headersRemovedForcesReplace(t *testing.T) {
 func TestAccFastlyServiceHealthCheck_withBackend(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	healthCheckName := fmt.Sprintf("hc-%s", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 
@@ -437,7 +437,7 @@ func TestAccFastlyServiceHealthCheck_computeService(t *testing.T) {
 func TestAccFastlyServiceHealthCheck_lockedVersion(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	healthCheckName := fmt.Sprintf("hc-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -492,7 +492,7 @@ func TestAccFastlyServiceHealthCheck_lockedVersion(t *testing.T) {
 func TestAccFastlyServiceHealthCheck_importBasic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	healthCheckName := fmt.Sprintf("hc-%s", acctest.RandString(10))
 
 	var serviceID string
@@ -539,7 +539,7 @@ func TestAccFastlyServiceHealthCheck_importBasic(t *testing.T) {
 func TestAccFastlyServiceHealthCheck_nameForcesReplace(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	healthCheckName1 := fmt.Sprintf("hc-%s", acctest.RandString(10))
 	healthCheckName2 := fmt.Sprintf("hc-%s", acctest.RandString(10))
 

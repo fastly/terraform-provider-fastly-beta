@@ -16,7 +16,7 @@ import (
 func TestAccFastlyServiceCDNAuto_withLoggingCloudfiles(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("cloudfiles-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -63,7 +63,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingCloudfiles(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withLoggingCloudfilesUpdate(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("cloudfiles-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -109,7 +109,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingCloudfilesUpdate(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withLoggingCloudfilesRemoved(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("cloudfiles-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -146,7 +146,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingCloudfilesRemoved(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_loggingCloudfilesPlacementUnsetVsNone(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("cloudfiles-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -204,7 +204,7 @@ func TestAccFastlyServiceCDNAuto_loggingCloudfilesPlacementUnsetVsNone(t *testin
 func TestAccFastlyServiceCDNAuto_withMultipleLoggingCloudfiles(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName1 := fmt.Sprintf("cloudfiles-logger-1-%s", acctest.RandString(10))
 	loggerName2 := fmt.Sprintf("cloudfiles-logger-2-%s", acctest.RandString(10))
 
@@ -240,7 +240,7 @@ func TestAccFastlyServiceCDNAuto_withMultipleLoggingCloudfiles(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withBackendAndLoggingCloudfiles(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	loggerName := fmt.Sprintf("cloudfiles-logger-%s", acctest.RandString(10))
 
@@ -272,7 +272,7 @@ func TestAccFastlyServiceCDNAuto_withBackendAndLoggingCloudfiles(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_withLoggingCloudfiles(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("cloudfiles-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -313,7 +313,7 @@ func TestAccFastlyServiceComputeAuto_withLoggingCloudfiles(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_loggingCloudfilesRejectsVCLOnlyFields(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("cloudfiles-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{

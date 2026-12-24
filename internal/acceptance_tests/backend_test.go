@@ -19,7 +19,7 @@ import (
 func TestAccFastlyServiceBackend_basic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -47,7 +47,7 @@ func TestAccFastlyServiceBackend_basic(t *testing.T) {
 func TestAccFastlyServiceBackend_update(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -78,7 +78,7 @@ func TestAccFastlyServiceBackend_update(t *testing.T) {
 func TestAccFastlyServiceBackend_fullConfig(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -141,7 +141,7 @@ func TestAccFastlyServiceBackend_fullConfig(t *testing.T) {
 func TestAccFastlyServiceBackend_multipleBackends(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backend1Name := fmt.Sprintf("backend-1-%s", acctest.RandString(10))
 	backend2Name := fmt.Sprintf("backend-2-%s", acctest.RandString(10))
 
@@ -166,7 +166,7 @@ func TestAccFastlyServiceBackend_multipleBackends(t *testing.T) {
 func TestAccFastlyServiceBackend_withRequestCondition(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	conditionName := fmt.Sprintf("condition-%s", acctest.RandString(10))
 
@@ -191,7 +191,7 @@ func TestAccFastlyServiceBackend_withRequestCondition(t *testing.T) {
 func TestAccFastlyServiceBackend_vclService(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-vcl-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -214,7 +214,7 @@ func TestAccFastlyServiceBackend_vclService(t *testing.T) {
 func TestAccFastlyServiceBackend_importBasic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 
 	var serviceID string
@@ -261,7 +261,7 @@ func TestAccFastlyServiceBackend_importBasic(t *testing.T) {
 func TestAccFastlyServiceBackend_importWithNameSlashes(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	// Backend name with slashes to test SplitN behavior
 	backendName := fmt.Sprintf("backend/%s/with/slashes", acctest.RandString(10))
 

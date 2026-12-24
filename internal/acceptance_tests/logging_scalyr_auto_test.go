@@ -16,7 +16,7 @@ import (
 func TestAccFastlyServiceCDNAuto_withLoggingScalyr(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("scalyr-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -62,7 +62,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingScalyr(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withLoggingScalyrUpdate(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("scalyr-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -109,7 +109,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingScalyrUpdate(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withLoggingScalyrRemoved(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("scalyr-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -146,7 +146,7 @@ func TestAccFastlyServiceCDNAuto_withLoggingScalyrRemoved(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_loggingScalyrPlacementUnsetVsNone(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("scalyr-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -204,7 +204,7 @@ func TestAccFastlyServiceCDNAuto_loggingScalyrPlacementUnsetVsNone(t *testing.T)
 func TestAccFastlyServiceCDNAuto_withMultipleLoggingScalyr(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName1 := fmt.Sprintf("scalyr-logger-1-%s", acctest.RandString(10))
 	loggerName2 := fmt.Sprintf("scalyr-logger-2-%s", acctest.RandString(10))
 
@@ -240,7 +240,7 @@ func TestAccFastlyServiceCDNAuto_withMultipleLoggingScalyr(t *testing.T) {
 func TestAccFastlyServiceCDNAuto_withBackendAndLoggingScalyr(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	loggerName := fmt.Sprintf("scalyr-logger-%s", acctest.RandString(10))
 
@@ -272,7 +272,7 @@ func TestAccFastlyServiceCDNAuto_withBackendAndLoggingScalyr(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_withLoggingScalyr(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("scalyr-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -311,7 +311,7 @@ func TestAccFastlyServiceComputeAuto_withLoggingScalyr(t *testing.T) {
 func TestAccFastlyServiceComputeAuto_loggingScalyrRejectsVCLOnlyFields(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("scalyr-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{

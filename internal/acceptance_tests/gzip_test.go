@@ -17,7 +17,7 @@ import (
 func TestAccFastlyServiceGzip_basic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	gzipName := fmt.Sprintf("gzip-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -44,7 +44,7 @@ func TestAccFastlyServiceGzip_basic(t *testing.T) {
 func TestAccFastlyServiceGzip_minimal(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	gzipName := fmt.Sprintf("gzip-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -73,7 +73,7 @@ func TestAccFastlyServiceGzip_minimal(t *testing.T) {
 func TestAccFastlyServiceGzip_update(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	gzipName := fmt.Sprintf("gzip-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -102,7 +102,7 @@ func TestAccFastlyServiceGzip_update(t *testing.T) {
 func TestAccFastlyServiceGzip_withCacheCondition(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	gzipName := fmt.Sprintf("gzip-%s", acctest.RandString(10))
 	conditionName := fmt.Sprintf("condition-%s", acctest.RandString(10))
 
@@ -151,7 +151,7 @@ func TestAccFastlyServiceGzip_computeServiceRejected(t *testing.T) {
 func TestAccFastlyServiceGzip_lockedVersion(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	gzipName := fmt.Sprintf("gzip-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -206,7 +206,7 @@ func TestAccFastlyServiceGzip_lockedVersion(t *testing.T) {
 func TestAccFastlyServiceGzip_importBasic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	gzipName := fmt.Sprintf("gzip-%s", acctest.RandString(10))
 
 	var serviceID string
@@ -250,7 +250,7 @@ func TestAccFastlyServiceGzip_importBasic(t *testing.T) {
 func TestAccFastlyServiceGzip_nameForcesReplace(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	gzipName1 := fmt.Sprintf("gzip-%s", acctest.RandString(10))
 	gzipName2 := fmt.Sprintf("gzip-%s", acctest.RandString(10))
 

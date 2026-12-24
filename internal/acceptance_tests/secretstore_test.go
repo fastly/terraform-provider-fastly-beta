@@ -58,7 +58,7 @@ func TestAccFastlySecretStore_computeAutoResourceLink(t *testing.T) {
 	t.Parallel()
 	storeName := fmt.Sprintf("tf_test_secretstore_%s", acctest.RandString(10))
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	linkName := fmt.Sprintf("secret_store_link_%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{

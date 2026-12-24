@@ -18,7 +18,7 @@ import (
 func TestAccFastlyServiceLoggingDigitalOcean_basic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("digitalocean-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -59,7 +59,7 @@ func TestAccFastlyServiceLoggingDigitalOcean_basic(t *testing.T) {
 func TestAccFastlyServiceLoggingDigitalOcean_emptyFormat(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("digitalocean-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -79,7 +79,7 @@ func TestAccFastlyServiceLoggingDigitalOcean_emptyFormat(t *testing.T) {
 func TestAccFastlyServiceLoggingDigitalOcean_emptyTimestampFormat(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("digitalocean-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -97,7 +97,7 @@ func TestAccFastlyServiceLoggingDigitalOcean_emptyTimestampFormat(t *testing.T) 
 func TestAccFastlyServiceLoggingDigitalOcean_update(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("digitalocean-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -133,7 +133,7 @@ func TestAccFastlyServiceLoggingDigitalOcean_update(t *testing.T) {
 func TestAccFastlyServiceLoggingDigitalOcean_importBasic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("digitalocean-logger-%s", acctest.RandString(10))
 
 	var serviceID string
@@ -179,7 +179,7 @@ func TestAccFastlyServiceLoggingDigitalOcean_importBasic(t *testing.T) {
 func TestAccFastlyServiceLoggingDigitalOcean_clearToDefaults(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("digitalocean-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -221,7 +221,7 @@ func TestAccFastlyServiceLoggingDigitalOcean_clearToDefaults(t *testing.T) {
 func TestAccFastlyServiceLoggingDigitalOcean_placementUnsetVsNone(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("digitalocean-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -271,7 +271,7 @@ func TestAccFastlyServiceLoggingDigitalOcean_placementUnsetVsNone(t *testing.T) 
 func TestAccFastlyServiceLoggingDigitalOcean_versionUpdateInPlace(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("digitalocean-logger-%s", acctest.RandString(10))
 
 	var serviceID string

@@ -12,7 +12,7 @@ func TestAccFastlyDataSourceVCLSnippets_Config(t *testing.T) {
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf-test-vcl-snippets-ds-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	regularNameOne := fmt.Sprintf("regular_recv_%s", acctest.RandString(10))
 	regularNameTwo := fmt.Sprintf("regular_deliver_%s", acctest.RandString(10))

@@ -60,7 +60,7 @@ func TestAccFastlyServiceCDNAuto_withVCLAndContentUpdate(t *testing.T) {
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf-test-vcl-auto-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	vclName := fmt.Sprintf("main_%s", acctest.RandString(10))
 	contentOne := readVCLFixture(t, "vcl/main.vcl")
@@ -107,7 +107,7 @@ func TestAccFastlyServiceCDNAuto_withMultipleVCLFiles(t *testing.T) {
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf-test-vcl-auto-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	mainName := fmt.Sprintf("main_%s", acctest.RandString(10))
 	includeName := fmt.Sprintf("include_%s", acctest.RandString(10))
@@ -148,7 +148,7 @@ func TestAccFastlyServiceCDNAuto_withVCLHeredocContent(t *testing.T) {
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf-test-vcl-auto-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	vclName := fmt.Sprintf("main_%s", acctest.RandString(10))
 	content := vclBoilerplate("heredoc")
@@ -183,7 +183,7 @@ func TestAccFastlyServiceCDNAuto_VCLValidation(t *testing.T) {
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf-test-vcl-invalid-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	mainFile := writeVCLFile(t, "invalid-main-one.vcl", vclBoilerplate("one"))
 	secondMainFile := writeVCLFile(t, "invalid-main-two.vcl", vclBoilerplate("two"))
@@ -205,7 +205,7 @@ func TestAccFastlyServiceCDNAuto_VCLValidationNoMain(t *testing.T) {
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf-test-vcl-invalid-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	includeFile := writeVCLFile(t, "invalid-include-only.vcl", `sub set_test_header {
   set resp.http.X-Terraform-Include = "true";
@@ -229,7 +229,7 @@ func TestAccFastlyServiceCDNAuto_VCLValidationInvalidSyntax(t *testing.T) {
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf-test-vcl-invalid-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	vclName := fmt.Sprintf("main_%s", acctest.RandString(10))
 	invalidContent := `sub vcl_recv {
@@ -260,7 +260,7 @@ func TestAccFastlyServiceCDNAuto_survivesPartialCreateFailure(t *testing.T) {
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf-test-vcl-recover-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	backendName := fmt.Sprintf("backend-%s", acctest.RandString(10))
 	vclName := fmt.Sprintf("main_%s", acctest.RandString(10))
 	invalidContent := `sub vcl_recv {

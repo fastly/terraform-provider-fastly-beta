@@ -21,7 +21,7 @@ func TestAccFastlyAPISecurityOperation_lifecycle(t *testing.T) {
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf_test_apisec_%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("tf-test-%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("tf-test-%s.fastly-example.com", acctest.RandString(10))
 	path := "/v1/things"
 	desc1 := "example"
 	desc2 := "example-updated"
@@ -207,7 +207,7 @@ func TestAccFastlyAPISecurityOperation_tagIDsSurviveDescriptionUpdate(t *testing
 	t.Parallel()
 
 	serviceName := fmt.Sprintf("tf_test_apisec_tags_%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("tf-test-%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("tf-test-%s.fastly-example.com", acctest.RandString(10))
 	tagName := fmt.Sprintf("tf-test-tag-%s", acctest.RandString(10))
 	path := "/v1/things"
 	desc1 := "example"

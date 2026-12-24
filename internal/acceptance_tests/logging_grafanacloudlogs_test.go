@@ -18,7 +18,7 @@ import (
 func TestAccFastlyServiceLoggingGrafanaCloudLogs_basic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("grafanacloudlogs-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -60,7 +60,7 @@ func TestAccFastlyServiceLoggingGrafanaCloudLogs_basic(t *testing.T) {
 func TestAccFastlyServiceLoggingGrafanaCloudLogs_emptyFormat(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("grafanacloudlogs-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -78,7 +78,7 @@ func TestAccFastlyServiceLoggingGrafanaCloudLogs_emptyFormat(t *testing.T) {
 func TestAccFastlyServiceLoggingGrafanaCloudLogs_update(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("grafanacloudlogs-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -115,7 +115,7 @@ func TestAccFastlyServiceLoggingGrafanaCloudLogs_update(t *testing.T) {
 func TestAccFastlyServiceLoggingGrafanaCloudLogs_importBasic(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("grafanacloudlogs-logger-%s", acctest.RandString(10))
 
 	var serviceID string
@@ -161,7 +161,7 @@ func TestAccFastlyServiceLoggingGrafanaCloudLogs_importBasic(t *testing.T) {
 func TestAccFastlyServiceLoggingGrafanaCloudLogs_clearToDefaults(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("grafanacloudlogs-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -201,7 +201,7 @@ func TestAccFastlyServiceLoggingGrafanaCloudLogs_clearToDefaults(t *testing.T) {
 func TestAccFastlyServiceLoggingGrafanaCloudLogs_placementUnsetVsNone(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("grafanacloudlogs-logger-%s", acctest.RandString(10))
 
 	resource.Test(t, resource.TestCase{
@@ -251,7 +251,7 @@ func TestAccFastlyServiceLoggingGrafanaCloudLogs_placementUnsetVsNone(t *testing
 func TestAccFastlyServiceLoggingGrafanaCloudLogs_versionUpdateInPlace(t *testing.T) {
 	t.Parallel()
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(10))
-	domainName := fmt.Sprintf("%s.example.com", acctest.RandString(10))
+	domainName := fmt.Sprintf("%s.fastly-example.com", acctest.RandString(10))
 	loggerName := fmt.Sprintf("grafanacloudlogs-logger-%s", acctest.RandString(10))
 
 	var serviceID string
