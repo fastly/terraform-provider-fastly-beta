@@ -2,12 +2,14 @@ package analyze
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 
 	"github.com/hashicorp/hcl/v2"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 	"github.com/zclconf/go-cty/cty"
+	"github.com/zclconf/go-cty/cty/convert"
 
 	"github.com/fastly/terraform-provider-fastly-beta/internal/migration/compatibility"
 )
@@ -106,8 +108,7 @@ func analyzeRemainingLoggingBlock(state *analysisState, block *hclsyntax.Block, 
 				reject(attrs[name].NameRange, name, `Only statically known placement = "none" is verified; expressions are checked by the target provider.`)
 			}
 		case "format_version":
-			if value.Type() != cty.Number || !value.AsBigFloat().IsInt() ||
-				value.LessThan(cty.NumberIntVal(1)).True() || value.GreaterThan(cty.NumberIntVal(2)).True() {
+			if !intBetween(value, 1, 2) {
 				reject(attrs[name].NameRange, name, "Only VCL log format versions 1 and 2 are supported.")
 			}
 		case "processing_region":
@@ -138,13 +139,11 @@ func analyzeRemainingLoggingBlock(state *analysisState, block *hclsyntax.Block, 
 				reject(attrs[name].NameRange, name, "Supply a nonempty string or omit the attribute.")
 			}
 		case "port":
-			if block.Type == "logging_papertrail" && (value.Type() != cty.Number || !value.AsBigFloat().IsInt() ||
-				value.LessThan(cty.NumberIntVal(1)).True()) {
+			if block.Type == "logging_papertrail" && !intBetween(value, 1, math.MaxInt64) {
 				reject(attrs[name].NameRange, name, "Use a positive integer for the Papertrail port.")
 			}
 		case "gzip_level":
-			if value.Type() != cty.Number || !value.AsBigFloat().IsInt() ||
-				value.LessThan(cty.NumberIntVal(0)).True() || value.GreaterThan(cty.NumberIntVal(9)).True() {
+			if !intBetween(value, 0, 9) {
 				reject(attrs[name].NameRange, name, "Omit gzip_level to use the default, or set a level between 0 and 9.")
 			}
 		}
@@ -153,4 +152,16 @@ func analyzeRemainingLoggingBlock(state *analysisState, block *hclsyntax.Block, 
 		reject(attrs["gzip_level"].NameRange, "gzip_level",
 			"Choose either a configured gzip_level or compression_codec, not both.")
 	}
+}
+
+// intBetween reports whether value is an integer in [low, high]. Terraform
+// converts a numeric string such as "6" for a number attribute, so both
+// providers accept it.
+func intBetween(value cty.Value, low, high int64) bool {
+	number, err := convert.Convert(value, cty.Number)
+	if err != nil || number.IsNull() || !number.AsBigFloat().IsInt() {
+		return false
+	}
+	return number.GreaterThanOrEqualTo(cty.NumberIntVal(low)).True() &&
+		number.LessThanOrEqualTo(cty.NumberIntVal(high)).True()
 }

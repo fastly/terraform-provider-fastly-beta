@@ -38,7 +38,7 @@ resource "fastly_service_compute" "demo" {
     path = "logs/"
     port = 2121
     period = 600
-    gzip_level = 6
+    gzip_level = "6"
     message_type = "blank"
     timestamp_format = "%Y-%m-%d"
   }
