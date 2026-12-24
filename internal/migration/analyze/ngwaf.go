@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -194,6 +195,10 @@ func checkNGWAFActions(resource *hclsyntax.Block, target string) []string {
 	if allowed == nil {
 		return nil
 	}
+	declared := ngwafrule.ActionAttributeNames(allowed, ngwafAccountTargets[target])
+	if len(allowed) > 1 {
+		declared = append(declared, "type")
+	}
 	var actions []ngwafrule.ActionModel
 	var messages []string
 	for _, block := range resource.Body.Blocks {
@@ -201,6 +206,17 @@ func checkNGWAFActions(resource *hclsyntax.Block, target string) []string {
 			continue
 		}
 		attrs := block.Body.Attributes
+		// Terraform rejects an undeclared argument whatever its value, even null.
+		undeclared := false
+		for _, name := range slices.Sorted(maps.Keys(attrs)) {
+			if !slices.Contains(declared, name) && (name != "type" || len(allowed) != 1) {
+				messages = append(messages, fmt.Sprintf("action.%s is not supported by %s; remove it before migrating", name, target))
+				undeclared = true
+			}
+		}
+		if undeclared {
+			continue
+		}
 		action := ngwafrule.ActionModel{
 			Type:             types.StringValue(allowed[0]),
 			Signal:           ngwafStringValue(attrs["signal"]),

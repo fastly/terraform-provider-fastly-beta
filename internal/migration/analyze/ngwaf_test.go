@@ -1,7 +1,20 @@
 package analyze
 
 import (
+	"maps"
+	"slices"
 	"testing"
+
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+
+	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/ngwafrequestrule"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/ngwafrule"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/ngwafsignalrule"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/ngwafworkspaceratelimitrule"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/ngwafworkspacerequestrule"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/ngwafworkspacesignalrule"
+	"github.com/fastly/terraform-provider-fastly-beta/internal/resources/ngwafworkspacetemplatedsignalrule"
 
 	"github.com/hashicorp/hcl/v2"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
@@ -42,14 +55,18 @@ action {
   type          = "block"
   redirect_url  = "https://example.com"
   response_code = "301"
+}
+action {
+  type         = "allow"
+  redirect_url = null
 }`,
 		"fastly_ngwaf_workspace_signal_rule": `action {
   type   = "exclude_signal"
   signal = local.signal
 }`,
 		"fastly_ngwaf_request_rule": `action {
-  type = var.kind
-  redirect_url = "https://example.com"
+  type   = var.kind
+  signal = "XSS"
 }
 dynamic "action" {
   for_each = []
@@ -67,6 +84,41 @@ dynamic "action" {
 		block := file.Body.(*hclsyntax.Body).Blocks[0]
 		if messages := checkNGWAFActions(block, target); len(messages) != 0 {
 			t.Errorf("%s: unexpected messages %q", target, messages)
+		}
+	}
+}
+
+// checkNGWAFActions treats ActionAttributeNames as the declared action
+// attributes, so they must match each target's real action block.
+func TestNGWAFActionAttributeNamesMatchTargetSchemas(t *testing.T) {
+	t.Parallel()
+	targets := map[string]resource.Resource{
+		"fastly_ngwaf_request_rule":                    ngwafrequestrule.NewResource(),
+		"fastly_ngwaf_signal_rule":                     ngwafsignalrule.NewResource(),
+		"fastly_ngwaf_workspace_request_rule":          ngwafworkspacerequestrule.NewResource(),
+		"fastly_ngwaf_workspace_rate_limit_rule":       ngwafworkspaceratelimitrule.NewResource(),
+		"fastly_ngwaf_workspace_signal_rule":           ngwafworkspacesignalrule.NewResource(),
+		"fastly_ngwaf_workspace_templated_signal_rule": ngwafworkspacetemplatedsignalrule.NewResource(),
+	}
+	if len(targets) != len(ngwafActionTypes) {
+		t.Fatalf("checked %d targets, ngwafActionTypes has %d", len(targets), len(ngwafActionTypes))
+	}
+	for target, r := range targets {
+		var response resource.SchemaResponse
+		r.Schema(t.Context(), resource.SchemaRequest{}, &response)
+		block, ok := response.Schema.Blocks["action"].(schema.ListNestedBlock)
+		if !ok {
+			t.Fatalf("%s has no action list block", target)
+		}
+		got := slices.Sorted(maps.Keys(block.NestedObject.Attributes))
+		allowed := ngwafActionTypes[target]
+		want := ngwafrule.ActionAttributeNames(allowed, ngwafAccountTargets[target])
+		if len(allowed) > 1 {
+			want = append(want, "type")
+		}
+		slices.Sort(want)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s action attributes = %v, want %v", target, got, want)
 		}
 	}
 }

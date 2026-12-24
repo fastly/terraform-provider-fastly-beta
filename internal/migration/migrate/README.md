@@ -225,7 +225,9 @@ the migration before any write:
   `exclude_signal` on a request rule;
 - an action that omits or leaves empty a field its type requires, such as
   `signal`, or sets a field its type does not accept, such as `redirect_url`
-  on an `allow` action or on any signal or account rule action;
+  on an `allow` action. Signal and account rule actions have no
+  `redirect_url` or `response_code` at all, so setting either blocks the
+  migration even when the value is `null`;
 - references to outputs a target drops, such as `type` or account-list and
   account-signal `applies_to`, and indexed account-rule `applies_to`, which
   is now a set.
