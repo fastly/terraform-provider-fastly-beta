@@ -96,6 +96,15 @@ For the full design, see:
 - [Dual-Model Provider Design](docs/dual-model-provider-design.md)
 - [Terraform Query Support](docs/terraform-query.md)
 
+## Migrating an existing configuration
+
+`fastly-tf-migrate` rewrites a `fastly/fastly` configuration to use this
+provider's resources. It is published as separate archives in each
+[GitHub release](https://github.com/fastly/terraform-provider-fastly-beta/releases),
+built from the same commit as that release's provider. See
+[Installing fastly-tf-migrate](docs/guides/migration_cli_install.md) for
+download, verification and usage steps.
+
 ## Examples
 
 The examples compare the two resource families by managing the same basic Fastly
