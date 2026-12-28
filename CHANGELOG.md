@@ -7,6 +7,9 @@
 ### BUG FIXES:
 
 ### Dependencies:
+- build(deps): `github.com/urfave/cli/v3` from 3.15.2 to 3.16.0 ([#310](https://github.com/fastly/terraform-provider-fastly-beta/pull/310))
+- build(deps): `github.com/zclconf/go-cty` from 1.20.0 to 1.20.1 ([#310](https://github.com/fastly/terraform-provider-fastly-beta/pull/310))
+- build(deps): `golang.org/x/crypto` from 0.61.0 to 0.62.0 ([#310](https://github.com/fastly/terraform-provider-fastly-beta/pull/310))
 
 ## 0.4.0 (December 24, 2026)
 
